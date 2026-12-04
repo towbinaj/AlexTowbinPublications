@@ -339,7 +339,7 @@
         var b = el("button", "chip " + tcls(t), t); b.type = "button";
         b.title = "Show papers on " + t;
         b.addEventListener("click", function () {
-          state.topic = [t]; update(true); window.scrollTo({ top: $("results").offsetTop - 12, behavior: reduceMotion ? "auto" : "smooth" });
+          state.topic = [t]; update(true); window.scrollTo({ top: $("results").offsetTop - 70, behavior: reduceMotion ? "auto" : "smooth" });
         });
         tp.appendChild(b);
       });
@@ -481,7 +481,7 @@
   }
 
   function resetAll() {
-    state.q = ""; $("q").value = "";
+    state.q = ""; $("q").value = ""; $("q2").value = "";
     state.kind = []; state.role = []; state.topic = []; state.pdf = [];
     state.from = 0; state.to = 0;
     update(true);
@@ -492,7 +492,7 @@
     if (!id || !BY_ID[id]) return;
     var idx = lastList.indexOf(BY_ID[id]);
     if (idx < 0) { // filtered out: clear filters so the linked paper shows
-      state.q = ""; $("q").value = ""; state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.from = state.to = 0;
+      state.q = ""; $("q").value = ""; $("q2").value = ""; state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.from = state.to = 0;
       update(true); idx = lastList.indexOf(BY_ID[id]);
     }
     if (idx >= shown) { shown = idx + BATCH; renderList(lastList, true); }
@@ -524,26 +524,46 @@
   function setupSitebar() {
     var cfg = {};
     try { cfg = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
+    if (/^https:\/\//.test(cfg.home_url || "")) $("bar-name").href = cfg.home_url;  // name links to alextowbin.com
     var sites = (cfg.sites || []).filter(function (s) { return s && s.name && /^https:\/\//.test(s.url || ""); });
-    if (!sites.length && !cfg.home_url) return;
-    var bar = $("sitebar"), inner = el("div", "wrap sitebar-in");
-    if (/^https:\/\//.test(cfg.home_url || "")) { var h = el("a", "home", cfg.name || "Home"); h.href = cfg.home_url; inner.appendChild(h); }
-    var ul = el("ul");
+    if (!sites.length) return;
+    var nav = $("sitebar");
     sites.forEach(function (s) {
-      var li = el("li"), a = el("a", null, s.name); a.href = s.url;
-      if (s.current || location.hostname && s.url.indexOf("//" + location.hostname) > 0) a.setAttribute("aria-current", "page");
-      li.appendChild(a); ul.appendChild(li);
+      var a = el("a", null, s.name); a.href = s.url;
+      if (s.current || (location.hostname && s.url.indexOf("//" + location.hostname) > 0)) a.setAttribute("aria-current", "page");
+      nav.appendChild(a);
     });
-    inner.appendChild(ul); bar.appendChild(inner); bar.hidden = false;
+    nav.hidden = false;
+    document.body.classList.add("has-sites");
+  }
+
+  // Compact search in the fixed bar, shown once the big search box scrolls away.
+  function setupBarSearch() {
+    var box = $("bar-search"), q2 = $("q2"), t;
+    q2.addEventListener("input", function () {
+      clearTimeout(t);
+      t = setTimeout(function () { $("q").value = q2.value; state.q = q2.value; update(true); }, 120);
+    });
+    q2.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); window.scrollTo({ top: $("results").offsetTop - 70, behavior: reduceMotion ? "auto" : "smooth" }); }
+    });
+    if (!("IntersectionObserver" in window)) return;
+    new IntersectionObserver(function (ents) {
+      var off = !ents[0].isIntersecting;
+      if (off) q2.value = $("q").value;
+      box.hidden = !off;
+      document.body.classList.toggle("bar-searching", off);
+    }, { rootMargin: "-60px 0px 0px 0px" }).observe($("search-form"));
   }
 
   // ------------------------------------------------------------ events
   function bind() {
     var t;
-    $("q").value = state.q;
+    $("q").value = state.q; $("q2").value = state.q;
+    setupBarSearch();
     $("q").addEventListener("input", function () {
       clearTimeout(t);
-      t = setTimeout(function () { state.q = $("q").value; update(true); }, 120);
+      t = setTimeout(function () { state.q = $("q").value; $("q2").value = state.q; update(true); }, 120);
     });
     document.addEventListener("keydown", function (e) {
       if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)) { e.preventDefault(); $("q").focus(); }

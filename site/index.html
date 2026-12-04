@@ -30,9 +30,27 @@
 <body>
 <a class="skip" href="#results">Skip to publications</a>
 
-<!-- Site bar: links to the other alextowbin.com sites. Empty for now; list
-     them in config.json "sites" ([{"name","url"}]) and "home_url" to show it. -->
-<nav class="sitebar" id="sitebar" aria-label="Alex Towbin sites" hidden></nav>
+<!-- Fixed top bar (like photo.alextowbin.com). #sitebar holds links to the
+     other alextowbin.com sites: empty for now; list them in config.json
+     "sites" ([{"name","url"}]) and "home_url" to show them. -->
+<header class="topbar" id="bar">
+  <div class="wrap bar-in">
+    <a class="bar-name" id="bar-name" href="./">{{NAME}}</a>
+    <span class="bar-sub" aria-hidden="true">Publications</span>
+    <nav class="bar-nav" id="sitebar" aria-label="Alex Towbin sites" hidden></nav>
+    <div class="bar-tools">
+      <label class="bar-search" id="bar-search" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <span class="sr">Search publications</span>
+        <input id="q2" type="search" placeholder="Search…" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="theme" id="theme" type="button" aria-label="Switch theme" title="Switch light / dark">
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
 
 <header class="masthead">
   <div class="wrap masthead-in">
@@ -41,10 +59,6 @@
       <h1>{{NAME}}</h1>
       <p class="tagline">{{TAGLINE}}</p>
     </div>
-    <button class="theme" id="theme" type="button" aria-label="Switch theme" title="Switch light / dark">
-      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
-      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>
-    </button>
   </div>
   <div class="wrap">
     <dl class="stats" id="stats" aria-label="Summary"></dl>

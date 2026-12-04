@@ -811,7 +811,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     year = date.today().year
     start = cfg.get("copyright_start_year") or year
     years = f"{start}–{year}" if start < year else str(year)
-    page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home": cfg.get("home_url", "")}
+    page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home_url": cfg.get("home_url", "")}
     desc = cfg.get("description", "")
     subs = {
         "{{TITLE}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),

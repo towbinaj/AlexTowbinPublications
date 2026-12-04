@@ -34,7 +34,9 @@ This repo will be **public** (GitHub Pages).
   the source of truth). Fallback DOI, then PubMed. Never drop a sheet link.
 - PDFs are added by dropping them into the Drive folder, named `PR-###` or
   `NPR-###`.
-- Layout: stats strip, then search, a filter sidebar (year histogram, type,
+- Layout: a **fixed top bar** like photo.alextowbin.com (name, "Publications",
+  compact search once the big one scrolls away, theme toggle; `#sitebar` nav
+  for the other sites). Then stats strip, search, a filter sidebar (year histogram, type,
   role, full text, topic), and a list grouped by year. Details **expand in
   place** (no per-paper pages). Extras: citation counts (OpenAlex) and a Cite
   menu. CV numbers show only in the expanded details.
@@ -42,7 +44,8 @@ This repo will be **public** (GitHub Pages).
   the sheet's `Topics` column overrides.
 - **Light + dark** themes (follow the device setting, plus a toggle).
 - Separate from the other alextowbin.com sites for now. **Keep the hook**:
-  `#sitebar` plus `config.json` `sites` and `home_url`.
+  `#sitebar` (in the top bar) plus `config.json` `sites` and `home_url`
+  (the bar name links to `home_url`).
 - Low maintenance: no expiring tokens. The service-account key doesn't expire.
 
 ## Conventions

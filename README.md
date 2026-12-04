@@ -102,7 +102,8 @@ site. The site doesn't show Drive file names or IDs.
 5. Merge the work branch into `main`. The first build runs automatically.
 
 ## Linking the other alextowbin.com sites (later)
-The page has a hidden site bar. Fill in `config.json` and it appears:
+The fixed top bar has a hidden slot for links to your other sites. Fill in
+`config.json` and the links appear, and your name in the bar links to `home_url`:
 
 ```json
 "home_url": "https://alextowbin.com/",
