@@ -31,7 +31,7 @@ This repo will be **public** (GitHub Pages).
   Per-journal exception in `config.json`: `share_pdf_journals` (owner may
   share them; J Pediatr Case Rep, Appl Radiol).
 - **Links:** no PDF → the sheet's *Article link* (owner's rule; the sheet is
-  the source of truth). Fallback DOI, then PubMed. Never drop a sheet link.
+  the source of truth). Fallback DOI, then PubMed. Never drop a sheet link. `none` in Article link = no journal link (owner's choice for dead pages, 2026-12-04).
 - PDFs are added by dropping them into the Drive folder, named `PR-###` or
   `NPR-###`.
 - Layout: a **fixed top bar** like photo.alextowbin.com (name, "Publications",

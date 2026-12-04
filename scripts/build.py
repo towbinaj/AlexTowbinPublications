@@ -191,6 +191,8 @@ def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
             "pmcid": clean_pmcid(row.get("pmcid")),
             "doi": clean_doi(row.get("doi")),
             "link": safe_url(row.get("link")),
+            # "none" in Article link: the journal page is gone, show no journal link.
+            "no_link": (row.get("link") or "").strip().lower() in ("none", "no link"),
             "free_text": yes(row.get("free_text")),
             "pdf_ok": "yes" if yes(row.get("pdf_ok")) else ("no" if no(row.get("pdf_ok")) else ""),
             "topics_override": [t.strip() for t in re.split(r"[;,]", row.get("topics", "")) if t.strip()],
@@ -720,7 +722,7 @@ PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journa
 def public_item(it: dict) -> dict:
     it = dict(it)
     # The sheet's Article link wins; else the DOI, else PubMed.
-    it["url"] = it.get("link") or (
+    it["url"] = "" if it.get("no_link") else it.get("link") or (
         f"https://doi.org/{it['doi']}" if it.get("doi") else
         f"https://pubmed.ncbi.nlm.nih.gov/{it['pmid']}/" if it.get("pmid") else "")
     it.setdefault("pdf", "")

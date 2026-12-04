@@ -408,6 +408,14 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
     assert cfg["goatcounter"].endswith(".goatcounter.com/count") and cfg["profiles"]
 
 
+def test_article_link_none_means_no_journal_link():
+    rows = [HEADER, row(**{"CV item #": "5", "DOI": "10.1/dead", "Short title": "Gone",
+                           "Article link (DOI or journal site)": "none"})]
+    it = build.parse_rows(rows, "other")[0]
+    assert it["no_link"] and it["link"] == ""
+    assert "url" not in build.public_item(it)
+
+
 def test_404_page_root_links_and_config(tmp_path, monkeypatch):
     out = tmp_path / "_site"
     monkeypatch.setattr(build, "OUT", out)

@@ -84,7 +84,9 @@ Per-journal exceptions in `config.json`:
 
 A paper without a posted PDF links to its **Article link** from the sheet
 (or, if that's empty, its DOI or PubMed page). To fix a link that doesn't
-work, change it in the sheet.
+work, change it in the sheet. If the journal page is gone for good, write
+`none` in *Article link*: the paper then shows no journal link (its own page,
+abstract and citation stay).
 
 ### Broken-link report
 Each build checks the sheet's *Article link* URLs (each one about every three
