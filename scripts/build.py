@@ -837,6 +837,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     cfg = load_config()
     site_url = (os.environ.get("SITE_URL") or cfg.get("site_url") or "/").rstrip("/") + "/"
+    site_url = re.sub(r"^http://", "https://", site_url)  # Pages reports http:// until HTTPS is enforced
 
     if args.demo:
         items = demo_items(args.demo, cfg["author_names"])
