@@ -43,8 +43,11 @@ order doesn't matter.
 The **Notes** column is never read or published.
 
 ### When a PDF is public
-A PDF is posted only if OpenAlex lists the paper as open access or it has a
-PMCID (it's in PubMed Central), or the row says `PDF OK` = Y. Having the file
+A PDF is posted only if the paper has an actual open license according to
+OpenAlex (Creative Commons such as CC-BY, CC0, or public domain) or it has a
+PMCID (it's in PubMed Central), or the row says `PDF OK` = Y. "Bronze" papers
+(free to read on the publisher's site but with no license) and
+"publisher-specific" access link to the journal. Having the file
 in Drive (or *Free full text downloaded* = Y) isn't enough. `PDF OK` = N
 always blocks it. Every other paper links to the journal, and a PDF that stops
 qualifying is removed from R2 on the next build.

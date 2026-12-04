@@ -460,14 +460,24 @@ def fetch_crossref(dois: list[str], cache: Cache) -> dict[str, dict]:
 
 # ---------------------------------------------------------------- OpenAlex
 
+def open_license(lic: str) -> bool:
+    """An actual open license (Creative Commons, CC0, public domain). Not
+    'publisher-specific-oa', 'other-oa' or no license (bronze)."""
+    lic = (lic or "").strip().lower()
+    return lic.startswith("cc-") or lic in {"cc0", "cc-0", "public-domain", "pd"}
+
+
 def parse_openalex(work: dict) -> dict:
     oa = work.get("open_access") or {}
-    best = work.get("best_oa_location") or {}
+    locs = [work.get("best_oa_location") or {}, work.get("primary_location") or {}] + list(work.get("locations") or [])
+    lics = [str((l or {}).get("license") or "") for l in locs]
+    lic = next((x for x in lics if open_license(x)), next((x for x in lics if x), ""))
     return {
         "cites": int(work.get("cited_by_count") or 0),
         "is_oa": bool(oa.get("is_oa")),
         "oa_status": oa.get("oa_status") or "",
-        "license": best.get("license") or "",
+        "license": lic,
+        "open_license": open_license(lic),
     }
 
 
@@ -476,7 +486,7 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
     out, need_pm, need_doi = {}, [], []
     for it in items:
         for key in ([f"pmid:{it['pmid']}"] if it.get("pmid") else []) + ([f"doi:{it['doi'].lower()}"] if it.get("doi") else []):
-            v = cache.get(f"oa:{key}", CITES_TTL)
+            v = cache.get(f"oa2:{key}", CITES_TTL)
             if v is not None:  # {} = remembered miss
                 if v:
                     out[key] = v
@@ -492,11 +502,11 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
             batch = vals[i:i + 50]
             r = http("GET", "https://api.openalex.org/works",
                      params={"filter": f"{field}:" + "|".join(batch), "per-page": 50,
-                             "select": "ids,doi,cited_by_count,open_access,best_oa_location"})
+                             "select": "ids,doi,cited_by_count,open_access,best_oa_location,primary_location,locations"})
             if r is None or r.status_code != 200:
                 warn("OpenAlex lookup failed; citation counts may be out of date.")
                 for v in batch:
-                    st = cache.stale(f"oa:{field}:{v}")
+                    st = cache.stale(f"oa2:{field}:{v}")
                     if st:
                         out[f"{field}:{v}"] = st
                 continue
@@ -510,10 +520,10 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
                     k = clean_doi(w.get("doi") or ids.get("doi") or "").lower()
                 if k in batch:
                     found.add(k)
-                    cache.put(f"oa:{field}:{k}", rec)
+                    cache.put(f"oa2:{field}:{k}", rec)
                     out[f"{field}:{k}"] = rec
             for v in set(batch) - found:
-                cache.put(f"oa:{field}:{v}", {})  # remember the miss for a day
+                cache.put(f"oa2:{field}:{v}", {})  # remember the miss for a day
             time.sleep(0.15)
 
     run("pmid", need_pm)
@@ -563,6 +573,7 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
     it["cites"] = oa["cites"] if oa else None
     it["is_oa"] = bool(oa and oa.get("is_oa"))
     it["license"] = (oa or {}).get("license", "")
+    it["open_license"] = bool(oa and oa.get("open_license"))
     return it
 
 
@@ -583,14 +594,15 @@ def topics_for(it: dict, rules: list[dict]) -> list[str]:
 # ---------------------------------------------------------------- PDFs
 
 def pdf_allowed(it: dict) -> bool:
-    """Owner's rule: post a PDF only if OpenAlex lists the paper as open
-    access or it is in PMC (or the row says PDF OK = Y). PDF OK = N always
-    blocks. Having the file (or 'Free full text downloaded') is not enough."""
+    """Owner's rule: post a PDF only if the paper is in PMC or has an actual
+    open license per OpenAlex (CC-BY etc.; bronze / publisher-specific
+    'free to read' does not count), or the row says PDF OK = Y. PDF OK = N
+    always blocks. Having the file (or 'Free full text downloaded') is not enough."""
     if it.get("pdf_ok") == "no":
         return False
     if it.get("pdf_ok") == "yes":
         return True
-    return bool(it.get("is_oa") or it.get("pmcid"))
+    return bool(it.get("open_license") or it.get("pmcid"))
 
 
 def pdf_key(pid: str, md5: str, prefix: str) -> str:

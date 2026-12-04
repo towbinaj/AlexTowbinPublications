@@ -129,8 +129,9 @@ def test_topics():
 
 
 @pytest.mark.parametrize("it,ok", [
-    ({"is_oa": True}, True), ({"pmcid": "PMC1"}, True), ({"free_text": True}, False), ({}, False),
-    ({"pdf_ok": "yes"}, True), ({"pdf_ok": "no", "is_oa": True}, False),
+    ({"is_oa": True, "open_license": True}, True), ({"is_oa": True}, False),  # bronze: free to read, no license
+    ({"pmcid": "PMC1"}, True), ({"free_text": True}, False), ({}, False),
+    ({"pdf_ok": "yes"}, True), ({"pdf_ok": "no", "open_license": True}, False),
 ])
 def test_pdf_allowed(it, ok):
     assert build.pdf_allowed(it) is ok
@@ -164,13 +165,27 @@ def test_openalex_batch_and_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(build.time, "sleep", lambda s: None)
     cache = build.Cache(tmp_path / "m.json", now=1000.0)
     got = build.fetch_openalex([{"pmid": "111", "doi": ""}, {"pmid": "999", "doi": ""}, {"pmid": "555", "doi": ""}], cache)
-    assert got["pmid:111"]["cites"] == 42 and got["pmid:111"]["is_oa"] and got["pmid:999"]["cites"] == 3
+    assert got["pmid:111"]["cites"] == 42 and got["pmid:111"]["open_license"] and got["pmid:999"]["cites"] == 3
+    assert not got["pmid:999"]["open_license"]
     assert calls == ["pmid:111|999|555"]
     # Second run within a day: cached (the miss too), no request.
     cache.save()
     cache2 = build.Cache(tmp_path / "m.json", now=2000.0)
     build.fetch_openalex([{"pmid": "111", "doi": ""}, {"pmid": "555", "doi": ""}], cache2)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("work,lic,ok", [
+    ({"best_oa_location": {"license": "cc-by-nc-nd"}}, "cc-by-nc-nd", True),
+    ({"best_oa_location": {"license": None}, "open_access": {"is_oa": True, "oa_status": "bronze"}}, "", False),
+    ({"best_oa_location": {"license": "publisher-specific-oa"}}, "publisher-specific-oa", False),
+    # green copy without a license, publisher version CC-BY: counts
+    ({"best_oa_location": {"license": None}, "locations": [{"license": None}, {"license": "cc-by"}]}, "cc-by", True),
+    ({"primary_location": {"license": "public-domain"}}, "public-domain", True),
+])
+def test_openalex_license(work, lic, ok):
+    rec = build.parse_openalex(work)
+    assert rec["license"] == lic and rec["open_license"] is ok
 
 
 def test_pubmed_failure_falls_back_to_stale_cache(tmp_path, monkeypatch):
@@ -213,7 +228,8 @@ class FakeS3:
 
 def test_sync_pdfs(monkeypatch):
     cfg = {"pdf_url": "https://img.example.org", "pdf_prefix": "pubs/"}
-    items = [{"id": "pr-1", "is_oa": True}, {"id": "pr-2"}, {"id": "npr-3", "pdf_ok": "yes"}, {"id": "pr-4", "is_oa": True}]
+    items = [{"id": "pr-1", "open_license": True}, {"id": "pr-2", "is_oa": True}, {"id": "npr-3", "pdf_ok": "yes"},
+             {"id": "pr-4", "open_license": True}]
     drive = {"pr-1": {"fid": "F1", "md5": "a" * 32}, "pr-2": {"fid": "F2", "md5": "b" * 32},
              "npr-3": {"fid": "F3", "md5": "c" * 32}}
     s3 = FakeS3({"pubs/npr-3-cccccccccc.pdf", "pubs/old-1-dddddddddd.pdf", "pubs/old-2-eeeeeeeeee.pdf",
@@ -230,7 +246,7 @@ def test_sync_pdfs(monkeypatch):
     assert "F1" not in items[0]["pdf"]
     # Empty Drive listing (read failure): nothing is deleted.
     s3b = FakeS3({"pubs/pr-9-aaaaaaaaaa.pdf"})
-    assert build.sync_pdfs([{"id": "pr-9", "is_oa": True}], {}, cfg, None, s3b, "bucket") == 0
+    assert build.sync_pdfs([{"id": "pr-9", "open_license": True}], {}, cfg, None, s3b, "bucket") == 0
     assert s3b.deleted == []
 
 

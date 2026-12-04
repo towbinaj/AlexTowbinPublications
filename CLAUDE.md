@@ -23,8 +23,10 @@ This repo will be **public** (GitHub Pages).
 ## Owner decisions (don't relitigate)
 - The source of truth is the owner's Google Sheet (*Peer-reviewed* and
   *Non-peer-reviewed* tabs; **In CV = Y** rows). Not a PubMed author search.
-- **PDFs:** post only papers OpenAlex lists as open access or that are in PMC
-  (or `PDF OK` = Y); `PDF OK` = N blocks. *Free full text downloaded* does
+- **PDFs:** post only papers in PMC or with an actual open license per
+  OpenAlex (cc-*, cc0, public domain; any location), or `PDF OK` = Y.
+  Bronze / publisher-specific "free to read" links to the journal (owner's
+  rule, 2026-12-04). `PDF OK` = N blocks. *Free full text downloaded* does
   **not** count (owner's rule, 2026-12-04). Everything else links to the journal.
 - PDFs are added by dropping them into the Drive folder, named `PR-###` or
   `NPR-###`.
