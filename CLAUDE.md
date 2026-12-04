@@ -23,9 +23,9 @@ This repo will be **public** (GitHub Pages).
 ## Owner decisions (don't relitigate)
 - The source of truth is the owner's Google Sheet (*Peer-reviewed* and
   *Non-peer-reviewed* tabs; **In CV = Y** rows). Not a PubMed author search.
-- **PDFs:** post only open-access papers (OpenAlex), papers in PMC, *Free full
-  text downloaded* = Y, or `PDF OK` = Y; `PDF OK` = N blocks. Everything else
-  links to the journal.
+- **PDFs:** post only papers OpenAlex lists as open access or that are in PMC
+  (or `PDF OK` = Y); `PDF OK` = N blocks. *Free full text downloaded* does
+  **not** count (owner's rule, 2026-12-04). Everything else links to the journal.
 - PDFs are added by dropping them into the Drive folder, named `PR-###` or
   `NPR-###`.
 - Layout: stats strip, then search, a filter sidebar (year histogram, type,

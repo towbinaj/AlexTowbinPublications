@@ -129,7 +129,7 @@ def test_topics():
 
 
 @pytest.mark.parametrize("it,ok", [
-    ({"is_oa": True}, True), ({"pmcid": "PMC1"}, True), ({"free_text": True}, True), ({}, False),
+    ({"is_oa": True}, True), ({"pmcid": "PMC1"}, True), ({"free_text": True}, False), ({}, False),
     ({"pdf_ok": "yes"}, True), ({"pdf_ok": "no", "is_oa": True}, False),
 ])
 def test_pdf_allowed(it, ok):
@@ -228,6 +228,10 @@ def test_sync_pdfs(monkeypatch):
     assert sorted(s3.deleted) == ["pubs/old-1-dddddddddd.pdf", "pubs/old-2-eeeeeeeeee.pdf", "pubs/old-3-ffffffffff.pdf"]
     # Drive file IDs never reach the public URL.
     assert "F1" not in items[0]["pdf"]
+    # Empty Drive listing (read failure): nothing is deleted.
+    s3b = FakeS3({"pubs/pr-9-aaaaaaaaaa.pdf"})
+    assert build.sync_pdfs([{"id": "pr-9", "is_oa": True}], {}, cfg, None, s3b, "bucket") == 0
+    assert s3b.deleted == []
 
 
 def test_demo_build_and_secrets_never_in_output(tmp_path, monkeypatch):

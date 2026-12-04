@@ -43,10 +43,11 @@ order doesn't matter.
 The **Notes** column is never read or published.
 
 ### When a PDF is public
-A PDF is posted only if one of these is true: OpenAlex lists the paper as
-open access, it has a PMCID (it's in PubMed Central), *Free full text
-downloaded* = Y, or `PDF OK` = Y. `PDF OK` = N always blocks it. Every other
-paper links to the journal.
+A PDF is posted only if OpenAlex lists the paper as open access or it has a
+PMCID (it's in PubMed Central), or the row says `PDF OK` = Y. Having the file
+in Drive (or *Free full text downloaded* = Y) isn't enough. `PDF OK` = N
+always blocks it. Every other paper links to the journal, and a PDF that stops
+qualifying is removed from R2 on the next build.
 
 ## Privacy
 The sheet ID, the Drive folder ID and the Google key exist only as **GitHub

@@ -583,13 +583,14 @@ def topics_for(it: dict, rules: list[dict]) -> list[str]:
 # ---------------------------------------------------------------- PDFs
 
 def pdf_allowed(it: dict) -> bool:
-    """Owner's rule: post a PDF only for open-access papers, papers in PMC, or
-    rows marked PDF OK = Y. PDF OK = N always blocks."""
+    """Owner's rule: post a PDF only if OpenAlex lists the paper as open
+    access or it is in PMC (or the row says PDF OK = Y). PDF OK = N always
+    blocks. Having the file (or 'Free full text downloaded') is not enough."""
     if it.get("pdf_ok") == "no":
         return False
     if it.get("pdf_ok") == "yes":
         return True
-    return bool(it.get("is_oa") or it.get("pmcid") or it.get("free_text"))
+    return bool(it.get("is_oa") or it.get("pmcid"))
 
 
 def pdf_key(pid: str, md5: str, prefix: str) -> str:
@@ -612,7 +613,9 @@ def r2_client(env=os.environ):
 
 def sync_pdfs(items: list[dict], drive: dict[str, dict], cfg: dict, gs, client, bucket) -> int:
     """Upload allowed PDFs that aren't in R2 yet; set item['pdf']. Removes
-    PDFs under the prefix that are no longer wanted (guarded). Returns count."""
+    PDFs under the prefix that are no longer allowed or no longer in Drive,
+    except when the Drive listing came back empty (likely a read failure).
+    Returns the number of published PDFs."""
     prefix = cfg.get("pdf_prefix", "pubs/")
     base = cfg["pdf_url"].rstrip("/")
     remote = set()
@@ -636,12 +639,12 @@ def sync_pdfs(items: list[dict], drive: dict[str, dict], cfg: dict, gs, client, 
         wanted.add(key)
         it["pdf"] = f"{base}/{key}"  # e.g. https://img.alextowbin.com/pubs/pr-76-1a2b3c4d5e.pdf
     stale = sorted(k for k in remote if k.endswith(".pdf") and k not in wanted)
-    if stale and len(stale) <= max(5, len(remote) // 2):
+    if stale and not drive:
+        warn(f"Drive folder listed no PDFs; keeping {len(stale)} PDFs in R2. Is the folder shared with the service account?")
+    elif stale:
         for i in range(0, len(stale), 1000):
             client.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in stale[i:i + 1000]]})
-        log(f"  removed {len(stale)} old PDF(s)")
-    elif stale:
-        warn(f"Not removing {len(stale)} PDFs from R2 (more than half); check the Drive folder and sheet.")
+        log(f"  removed {len(stale)} PDF(s) that are no longer allowed or no longer in Drive")
     return len(wanted)
 
 
