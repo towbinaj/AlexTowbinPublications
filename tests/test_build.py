@@ -404,6 +404,8 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
     feed = xml.dom.minidom.parse(str(out / "feed.xml"))
     assert len(feed.getElementsByTagName("entry")) == 12
     assert not (out / "paper.html").exists()
+    first = (out / data["items"][0]["page"] / "index.html").read_text()
+    assert 'class="plink i-orcid"' in first and 'href="../../feed.xml"' in first
     cfg = json.loads((out / "index.html").read_text().split('id="site-config" type="application/json">')[1].split("</script>")[0])
     assert cfg["goatcounter"].endswith(".goatcounter.com/count") and cfg["profiles"]
 

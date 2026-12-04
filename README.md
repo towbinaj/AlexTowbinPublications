@@ -26,7 +26,8 @@ Also on the site:
 - Profile links under the tagline (`profiles` in `config.json`). ORCID, Google
   Scholar, Scopus and PubMed show as icons (Academicons, SIL OFL 1.1; see
   `site/ICONS-LICENSE.txt`), with the name in the tooltip; any other name shows
-  as text.
+  as text. The same icons appear at the bottom of each paper page. Icon
+  shapes live in `scripts/icons.json`.
 - Visit counts with GoatCounter (`goatcounter` in `config.json`, the same
   account as the photo site; pages are counted under `/publications/…`). No
   cookies. Visit the site once with `#nocount` to stop counting your own

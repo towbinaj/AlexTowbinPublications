@@ -50,8 +50,8 @@ This repo will be **public** (GitHub Pages).
 - Extras (owner asked, 2026-12-04): sheet columns `Trainee mentorship`
   (badge + filter) and `Featured` (strip; falls back to most cited), New
   badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml`,
-  broken-link report in the run summary, Export, profile pills
-  (`profiles`), GoatCounter (`goatcounter`, prefix `/publications`; same
+  broken-link report in the run summary, Export, profile icons
+  (`profiles`; Academicons shapes in `scripts/icons.json`, on the main page and paper pages), GoatCounter (`goatcounter`, prefix `/publications`; same
   no-count rules as the photo site), citations-per-year sparkline.
 - Low maintenance: no expiring tokens. The service-account key doesn't expire.
 

@@ -839,10 +839,12 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     start = cfg.get("copyright_start_year") or year
     years = f"{start}–{year}" if start < year else str(year)
     counter = goatcounter_url(cfg)
-    profiles = [{"name": str(p["name"])[:40], "url": p["url"]} for p in cfg.get("profiles", [])
-                if isinstance(p, dict) and p.get("name") and safe_url(p.get("url", ""))]
+    profiles = profile_links(cfg)
+    all_icons = load_icons()
+    used = {ICON_FOR.get(p["name"].lower()) for p in profiles} | {"feed"}
+    icons = {k: v for k, v in all_icons.items() if k in used}
     page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home_url": cfg.get("home_url", ""),
-                "profiles": profiles, "goatcounter": counter, "goatcounter_prefix": cfg.get("goatcounter_prefix", "")}
+                "profiles": profiles, "icons": icons, "goatcounter": counter, "goatcounter_prefix": cfg.get("goatcounter_prefix", "")}
     desc = cfg.get("description", "")
     subs = {
         "{{TITLE}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),
@@ -852,7 +854,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
         "{{NF_CONFIG}}": json.dumps({"goatcounter": counter, "prefix": cfg.get("goatcounter_prefix", "")}).replace("</", "<\\/"),
         "{{COUNT}}": str(st["total"]), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
-            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html"))).hexdigest()[:8]),
+            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "../scripts/icons.json"))).hexdigest()[:8]),
     }
     for name in ("index.html", "404.html"):
         t = (SITE / name).read_text()
@@ -861,7 +863,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         (OUT / name).write_text(t)
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {site_url}sitemap.xml\n")
     # One page per paper (share links, Google Scholar), plus the sitemap and feed.
-    pcfg = dict(cfg, _topic_colors=colors, _years=years)
+    pcfg = dict(cfg, _topic_colors=colors, _years=years, _profiles=profiles_html(cfg, all_icons))
     template = (SITE / "paper.html").read_text()
     for it in pub:
         d = OUT / "p" / it["id"]
@@ -965,6 +967,41 @@ def report_links(broken: list[dict], env=os.environ) -> None:
                  for it in broken]
         with open(path, "a") as f:
             f.write("\n".join(rows) + "\n")
+
+
+# ---------------------------------------------------------------- profile icons
+
+ICON_FOR = {"orcid": "orcid", "google scholar": "scholar", "scholar": "scholar", "scopus": "scopus", "pubmed": "pubmed"}
+
+
+def load_icons(path: Path = ROOT / "scripts" / "icons.json") -> dict:
+    """{key: [viewBox, path d]}: Academicons (SIL OFL) plus a feed symbol."""
+    return json.loads(path.read_text())
+
+
+def profile_links(cfg: dict) -> list[dict]:
+    return [{"name": str(p["name"])[:40], "url": p["url"]} for p in cfg.get("profiles", [])
+            if isinstance(p, dict) and p.get("name") and safe_url(p.get("url", ""))
+            and p["url"].startswith("https://")]
+
+
+def profiles_html(cfg: dict, icons: dict, root: str = "../../") -> str:
+    """Static icon links for pages without app.js (same look as the main page)."""
+    def svg(key):
+        vb, d = icons[key]
+        return f'<svg viewBox="{esc(vb)}" aria-hidden="true" focusable="false"><path d="{esc(d)}"/></svg>'
+    out = []
+    for p in profile_links(cfg):
+        key = ICON_FOR.get(p["name"].lower())
+        if key in icons:
+            out.append(f'<a class="plink i-{key}" href="{esc(p["url"])}" target="_blank" rel="noopener me" '
+                       f'aria-label="{esc(p["name"])}" title="{esc(p["name"])}">{svg(key)}</a>')
+        else:
+            out.append(f'<a class="pill" href="{esc(p["url"])}" target="_blank" rel="noopener me">{esc(p["name"])} ↗</a>')
+    if "feed" in icons:
+        lab = "Feed of new publications (Atom/RSS)"
+        out.append(f'<a class="plink i-feed" href="{root}feed.xml" aria-label="{lab}" title="{lab}">{svg("feed")}</a>')
+    return "".join(out)
 
 
 # ---------------------------------------------------------------- per-paper pages + feed
@@ -1071,7 +1108,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         "{{ACTIONS}}": "".join(acts), "{{ABSTRACT}}": abstract or '<p class="noabs">No abstract available.</p>',
         "{{TOPICS}}": topics, "{{IDS}}": "".join(ids), "{{ID}}": esc(it["id"]), "{{PIXEL}}": pixel,
         "{{VERSION}}": version, "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
-        "{{YEARS}}": esc(cfg["_years"]),
+        "{{YEARS}}": esc(cfg["_years"]), "{{PROFILES}}": cfg.get("_profiles", ""),
     }
     out = template
     for k, v in vals.items():
