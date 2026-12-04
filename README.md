@@ -14,7 +14,7 @@ A GitHub Action rebuilds the site every hour (best effort), on every push to
    (by PMID) or **Crossref** (by DOI), and citation counts and open-access
    status from **OpenAlex**. Results are cached between runs.
 3. It turns MeSH terms, keywords and titles into broad topics
-   (`scripts/topics.json`).
+   (`scripts/topics.json`, where each topic also has a `color` from 0 to 7).
 4. It looks in the Google Drive PDF folder for files named `PR-076 …pdf` or
    `NPR-250 …pdf` and publishes a PDF only when the paper may be shared (see
    below). Each PDF is copied to Cloudflare R2

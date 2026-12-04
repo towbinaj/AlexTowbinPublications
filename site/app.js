@@ -26,6 +26,13 @@
     return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   }
   function num(n) { return n == null ? "–" : Number(n).toLocaleString("en-US"); }
+  // Color per topic (t0–t7): from scripts/topics.json, else from the name.
+  function tcls(name) {
+    var c = DATA && DATA.topic_colors && DATA.topic_colors[name];
+    if (typeof c === "number") return "t" + c;
+    var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return "t" + (h % 8);
+  }
   function safeHref(u) { return /^(https?:\/\/|pdf\/)/.test(u || "") ? u : ""; }
   function toast(msg) {
     var t = $("toast"); t.textContent = msg; t.classList.add("on");
@@ -184,6 +191,7 @@
         update(true);
       });
       lab.appendChild(cb);
+      if (key === "topic") lab.appendChild(el("span", "dot " + tcls(v).replace("t", "f")));
       lab.appendChild(el("span", "lbl", labels ? labels[v] : v));
       lab.appendChild(el("span", "n", num(counts[v] || 0)));
       if (!counts[v] && !cb.checked) lab.classList.add("zero");
@@ -226,7 +234,8 @@
 
   function badges(it) {
     var b = el("div", "badges");
-    if (it.kind === "other") b.appendChild(el("span", "tag", "Other"));
+    (it.topics || []).slice(0, 2).forEach(function (t) { b.appendChild(el("span", "mini " + tcls(t), t)); });
+    if (it.kind === "other") b.appendChild(el("span", "tag other", "Other"));
     if (it.status && /epub|ahead|press|accepted/i.test(it.status)) b.appendChild(el("span", "tag warn", "Ahead of print"));
     if (it.cites) {
       var c = el("span", "cites", num(it.cites));
@@ -240,7 +249,7 @@
   }
 
   function card(it, toks) {
-    var art = el("article", "pub"); art.id = it.id;
+    var art = el("article", "pub k-" + it.kind); art.id = it.id;
     var head = el("button", "pub-head"); head.type = "button";
     head.setAttribute("aria-expanded", "false");
     head.setAttribute("aria-controls", it.id + "-d");
@@ -306,7 +315,7 @@
     if ((it.topics || []).length) {
       var tp = el("div", "topics");
       it.topics.forEach(function (t) {
-        var b = el("button", "chip", t); b.type = "button";
+        var b = el("button", "chip " + tcls(t), t); b.type = "button";
         b.title = "Show papers on " + t;
         b.addEventListener("click", function () {
           state.topic = [t]; update(true); window.scrollTo({ top: $("results").offsetTop - 12, behavior: reduceMotion ? "auto" : "smooth" });
@@ -394,9 +403,9 @@
       e.appendChild(r);
       box.appendChild(e);
     }
-    var more = $("more");
-    more.hidden = list.length <= shown;
-    more.textContent = "Show more (" + num(list.length - shown) + " left)";
+    var more = $("more"), left = Math.max(0, list.length - shown);
+    more.hidden = left === 0;
+    more.textContent = "Show more (" + num(left) + " left)";
   }
 
   // ------------------------------------------------------------ update loop
@@ -515,7 +524,7 @@
       update(true);
     });
     $("reset").addEventListener("click", resetAll);
-    $("more").addEventListener("click", function () { shown += BATCH * 2; renderList(lastList, true); });
+    $("more").addEventListener("click", function () { shown = Math.min(shown + BATCH * 2, lastList.length); renderList(lastList, true); });
     $("filters-open").addEventListener("click", function () {
       document.body.classList.add("filters-on"); $("filters").setAttribute("aria-modal", "true"); $("filters-close").focus();
     });

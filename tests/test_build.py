@@ -118,6 +118,16 @@ def test_merge_enriched_and_fallback():
     assert it2["authors"] == ["Example A", "…", "Towbin AJ"] and it2["me"] == [2] and it2["cites"] is None
 
 
+def test_sheet_journal_wins():
+    rec = build.parse_rows([HEADER, row(**{"CV item #": "137", "DOI": "10.37549/JPCR-25-0002", "Short title": "Aortic Stenosis",
+                                           "Journal": "J Pediatr Case Rep", "Author position": "Last"})], "other")[0]
+    cr = dict(build.parse_crossref(json.loads((FIX / "crossref.json").read_text())), journal="AR", journal_full="Applied Radiology")
+    it = build.merge(rec, None, cr, None, NAMES)
+    assert it["journal"] == "J Pediatr Case Rep" and it["journal_full"] == ""
+    same = build.merge(dict(rec, journal="Appl Radiol"), None, dict(cr, journal="Appl Radiol"), None, NAMES)
+    assert same["journal_full"] == "Applied Radiology"
+
+
 def test_topics():
     rules = build.load_topics()
     it = {"title": "MR elastography of the liver", "mesh": ["Liver Cirrhosis", "Magnetic Resonance Imaging"], "keywords": []}
@@ -274,6 +284,7 @@ def test_demo_build_and_secrets_never_in_output(tmp_path, monkeypatch):
     assert build.main(["--demo", "25"]) == 0
     data = json.loads((out / "pubs.json").read_text())
     assert len(data["items"]) == 25 and data["demo"]
+    assert all(0 <= c <= 7 for c in data["topic_colors"].values())
     html = (out / "index.html").read_text()
     assert "{{" not in html and "Alex Towbin" in html
     blob = "".join(p.read_text(errors="ignore") for p in out.rglob("*") if p.is_file() and p.suffix in {".html", ".json", ".js", ".txt", ".xml"})

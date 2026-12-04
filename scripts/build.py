@@ -561,8 +561,13 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
                 it["authors"] = [fa, "…", names[0]]
     it["me"] = [i for i, a in enumerate(it["authors"]) if is_me(a, names)]
     it["abstract"] = src.get("abstract") or []
-    it["journal"] = src.get("journal") or rec["journal"]
-    it["journal_full"] = src.get("journal_full") or ""
+    # The sheet's journal name wins: Crossref files some DOIs under the
+    # publisher's other journal (JPCR DOIs come back as "AR" / Applied Radiology).
+    # The full name is used only when the lookup agrees on the journal.
+    src_j = src.get("journal") or ""
+    it["journal"] = rec["journal"] or src_j
+    same = not rec["journal"] or _jkey(src_j) == _jkey(rec["journal"])
+    it["journal_full"] = (src.get("journal_full") or "") if same else ""
     it["volume"], it["issue"], it["pages"] = src.get("volume", ""), src.get("issue", ""), src.get("pages", "")
     it["year"] = rec["year"] or src.get("year")
     it["doi"] = rec["doi"] or src.get("doi", "")
@@ -581,7 +586,8 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
 
 def load_topics(path: Path = ROOT / "scripts" / "topics.json") -> list[dict]:
     rules = json.loads(path.read_text())
-    return [{"name": r["name"], "re": re.compile("|".join(r["match"]), re.I)} for r in rules]
+    return [{"name": r["name"], "color": int(r.get("color", 0)) % 8, "re": re.compile("|".join(r["match"]), re.I)}
+            for r in rules]
 
 
 def topics_for(it: dict, rules: list[dict]) -> list[str]:
@@ -792,8 +798,10 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     st = stats(items)
     pub = [public_item(it) for it in items]
     topics = sorted({t for it in pub for t in it.get("topics", [])})
+    colors = {r["name"]: r["color"] for r in load_topics()}
     payload = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "demo": demo,
-               "stats": st, "topics": topics, "items": pub}
+               "stats": st, "topics": topics, "topic_colors": {t: colors[t] for t in topics if t in colors},
+               "items": pub}
     (OUT / "pubs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     if demo:
         (OUT / "pdf").mkdir(exist_ok=True)
