@@ -123,6 +123,17 @@ def year_of(*texts: str) -> int | None:
     return None
 
 
+def google_id(v: str) -> str:
+    """The bare ID from a secret that may hold a full Google address or a
+    trailing '?usp=sharing': '/d/<id>' (sheet), '/folders/<id>' (folder),
+    or the ID itself."""
+    v = (v or "").strip()
+    m = re.search(r"/(?:d|folders)/([A-Za-z0-9_-]{10,})", v)
+    if m:
+        return m.group(1)
+    return re.split(r"[?#/\s]", v, maxsplit=1)[0]
+
+
 def clean_doi(v: str) -> str:
     v = (v or "").strip()
     v = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", v, flags=re.I)
@@ -839,7 +850,7 @@ def main(argv=None) -> int:
     if args.rows:
         tabs = json.loads(args.rows.read_text())
     else:
-        sheet_id = (os.environ.get("PUBS_SHEET_ID") or "").strip()
+        sheet_id = google_id(os.environ.get("PUBS_SHEET_ID"))
         gs = google_session()
         if not sheet_id or gs is None:
             raise SystemExit("Missing PUBS_SHEET_ID or GOOGLE_SERVICE_ACCOUNT (repo secrets). "
@@ -857,7 +868,7 @@ def main(argv=None) -> int:
     items = enrich(recs, cfg, cache, args.offline)
     cache.save()
 
-    folder = (os.environ.get("PUBS_DRIVE_FOLDER") or "").strip()
+    folder = google_id(os.environ.get("PUBS_DRIVE_FOLDER"))
     client, bucket = r2_client()
     if gs and folder and client and cfg.get("pdf_url"):
         drive = list_drive_pdfs(gs, folder)

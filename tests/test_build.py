@@ -72,6 +72,15 @@ def test_pdf_id(name, pid):
     assert build.pdf_id(name) == pid
 
 
+@pytest.mark.parametrize("raw", [
+    "FAKEID_abc-1234567890", "FAKEID_abc-1234567890?usp=sharing", " FAKEID_abc-1234567890 \n",
+    "https://drive.google.com/drive/folders/FAKEID_abc-1234567890?usp=drive_link",
+    "https://docs.google.com/spreadsheets/d/FAKEID_abc-1234567890/edit?gid=0#gid=0",
+])
+def test_google_id(raw):
+    assert build.google_id(raw) == "FAKEID_abc-1234567890"
+
+
 def test_parse_pubmed_xml():
     rec = build.parse_pubmed_xml((FIX / "pubmed.xml").read_text())["111"]
     assert rec["title"] == "MR elastography of the liver in children"
