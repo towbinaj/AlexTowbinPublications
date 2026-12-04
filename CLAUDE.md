@@ -1,0 +1,51 @@
+# CLAUDE.md — Alex Towbin Publications
+
+publications.alextowbin.com: a static, PubMed-style site of the owner's
+publications. See `README.md` for how it works and the setup steps.
+This repo will be **public** (GitHub Pages).
+
+## Secrets — non-negotiable
+- The **sheet ID**, the **Drive folder ID** and the **Google service-account
+  key** live only in repo secrets (`PUBS_SHEET_ID`, `PUBS_DRIVE_FOLDER`,
+  `GOOGLE_SERVICE_ACCOUNT`). Never put them in code, config, tests, docs,
+  commit messages or fixtures, and never print them. On Google API errors,
+  log the HTTP status only (the URL contains the IDs).
+- Never publish Drive file IDs or file names; PDFs go to R2 as
+  `pubs/<id>-<md5 prefix>.pdf`.
+- The sheet's **Notes** column is never read (it isn't in `COLUMNS`). Only
+  `PUBLIC_FIELDS` reach `pubs.json`.
+- Never commit an export of the real sheet; tests use synthetic data.
+- Don't send the owner's name or email to outside services. The build looks
+  papers up by PMID/DOI only, never by author search. NCBI gets `tool=` but no email.
+- Secret-scan every diff before committing, e.g.
+  `git diff --cached | grep -nE "docs.google.com/spreadsheets/d/|drive.google.com|@gmail|private_key"`.
+
+## Owner decisions (don't relitigate)
+- The source of truth is the owner's Google Sheet (*Peer-reviewed* and
+  *Non-peer-reviewed* tabs; **In CV = Y** rows). Not a PubMed author search.
+- **PDFs:** post only open-access papers (OpenAlex), papers in PMC, *Free full
+  text downloaded* = Y, or `PDF OK` = Y; `PDF OK` = N blocks. Everything else
+  links to the journal.
+- PDFs are added by dropping them into the Drive folder, named `PR-###` or
+  `NPR-###`.
+- Layout: stats strip, then search, a filter sidebar (year histogram, type,
+  role, full text, topic), and a list grouped by year. Details **expand in
+  place** (no per-paper pages). Extras: citation counts (OpenAlex) and a Cite
+  menu. CV numbers show only in the expanded details.
+- Topics: automatic from MeSH, keywords and title via `scripts/topics.json`;
+  the sheet's `Topics` column overrides.
+- **Light + dark** themes (follow the device setting, plus a toggle).
+- Separate from the other alextowbin.com sites for now. **Keep the hook**:
+  `#sitebar` plus `config.json` `sites` and `home_url`.
+- Low maintenance: no expiring tokens. The service-account key doesn't expire.
+
+## Conventions
+- Plain HTML/CSS/JS, no framework or build step. Render data with
+  `textContent` only. Respect `prefers-reduced-motion`. No horizontal scroll at
+  phone width.
+- Engine logic gets offline tests (`tests/`). Never hit the network in tests.
+  `site/cite.js` is tested with node (`tests/cite.test.js`).
+- GUI checks: use Playwright at 1440×900 and iPhone 13, and keep those
+  scripts out of the repo.
+- A push to `main` deploys. Work on a branch unless the owner says otherwise.
+  Update `README.md` when behavior or settings change.

@@ -1,0 +1,38 @@
+<?xml version="1.0" ?>
+<PubmedArticleSet>
+<PubmedArticle>
+  <MedlineCitation Status="MEDLINE">
+    <PMID Version="1">111</PMID>
+    <Article>
+      <Journal>
+        <JournalIssue><Volume>45</Volume><Issue>3</Issue><PubDate><Year>2015</Year><Month>Mar</Month></PubDate></JournalIssue>
+        <Title>Pediatric radiology</Title>
+        <ISOAbbreviation>Pediatr Radiol</ISOAbbreviation>
+      </Journal>
+      <ArticleTitle>MR elastography of the <i>liver</i> in children.</ArticleTitle>
+      <Pagination><MedlinePgn>371-380</MedlinePgn></Pagination>
+      <Abstract>
+        <AbstractText Label="BACKGROUND">Liver stiffness rises with fibrosis.</AbstractText>
+        <AbstractText Label="RESULTS">It worked.</AbstractText>
+      </Abstract>
+      <AuthorList>
+        <Author><LastName>Example</LastName><ForeName>Ann</ForeName><Initials>A</Initials></Author>
+        <Author><LastName>Towbin</LastName><ForeName>Alexander J</ForeName><Initials>AJ</Initials></Author>
+        <Author><LastName>Towbin</LastName><ForeName>Richard B</ForeName><Initials>RB</Initials></Author>
+        <Author><CollectiveName>Test Study Group</CollectiveName></Author>
+      </AuthorList>
+      <PublicationTypeList><PublicationType>Journal Article</PublicationType></PublicationTypeList>
+    </Article>
+    <MeshHeadingList>
+      <MeshHeading><DescriptorName>Elasticity Imaging Techniques</DescriptorName></MeshHeading>
+      <MeshHeading><DescriptorName>Liver Cirrhosis</DescriptorName></MeshHeading>
+      <MeshHeading><DescriptorName>Magnetic Resonance Imaging</DescriptorName></MeshHeading>
+    </MeshHeadingList>
+  </MedlineCitation>
+  <PubmedData><ArticleIdList>
+    <ArticleId IdType="pubmed">111</ArticleId>
+    <ArticleId IdType="doi">10.1000/test.111</ArticleId>
+    <ArticleId IdType="pmc">PMC123456</ArticleId>
+  </ArticleIdList></PubmedData>
+</PubmedArticle>
+</PubmedArticleSet>

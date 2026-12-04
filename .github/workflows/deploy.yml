@@ -1,0 +1,76 @@
+name: Build & deploy site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 * * * *"   # hourly (best effort: GitHub skips slots when busy)
+  workflow_dispatch:        # "Run workflow" button for an immediate refresh
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt pytest
+
+      - run: python -m pytest -q tests
+
+      # PubMed / Crossref / OpenAlex lookups, kept between runs so an hourly
+      # build only asks about new papers (citation counts refresh daily).
+      - uses: actions/cache/restore@v6
+        with:
+          path: .cache/meta.json
+          key: meta-
+          restore-keys: meta-
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          # Private: the sheet, the PDF folder and the Google key. Never put these in the repo.
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          PUBS_SHEET_ID: ${{ secrets.PUBS_SHEET_ID }}
+          PUBS_DRIVE_FOLDER: ${{ secrets.PUBS_DRIVE_FOLDER }}
+          # Cloudflare R2 (same values as the photo site); allowed PDFs go to img.alextowbin.com/pubs/.
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: python scripts/build.py
+
+      - uses: actions/cache/save@v6
+        with:
+          path: .cache/meta.json
+          key: meta-${{ github.run_id }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

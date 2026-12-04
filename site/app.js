@@ -1,0 +1,563 @@
+/* Publications page: search, facets, year histogram, expand-in-place details,
+   cite menu, light/dark theme. Plain JS, no framework. All text from
+   pubs.json is rendered with textContent (never innerHTML). */
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var BATCH = 60;
+  var KIND = { peer: "Peer-reviewed", other: "Other publications" };
+  var ROLE = { first: "First author", senior: "Senior author", co: "Co-author" };
+  var PDF = { pdf: "PDF available", journal: "Journal link only" };
+
+  var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [];
+  var state = { q: "", kind: [], role: [], topic: [], pdf: [], from: 0, to: 0, sort: "new" };
+  var shown = BATCH, lastList = [];
+  var reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ------------------------------------------------------------ helpers
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function fold(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  }
+  function num(n) { return n == null ? "–" : Number(n).toLocaleString("en-US"); }
+  function safeHref(u) { return /^(https?:\/\/|pdf\/)/.test(u || "") ? u : ""; }
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 1800);
+  }
+  function copy(text, msg) {
+    var done = function () { toast(msg || "Copied"); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+    function fallback() {
+      var ta = el("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { toast("Couldn't copy"); }
+      ta.remove();
+    }
+  }
+
+  // Search tokens: words, or "quoted phrases".
+  function tokens(q) {
+    var out = [], re = /"([^"]+)"|(\S+)/g, m;
+    while ((m = re.exec(fold(q)))) out.push((m[1] || m[2]).trim());
+    return out.filter(Boolean);
+  }
+
+  // Append text to `parent`, wrapping search matches in <mark>.
+  function marked(parent, text, toks) {
+    text = String(text || "");
+    if (!toks.length) { parent.appendChild(document.createTextNode(text)); return parent; }
+    var f = fold(text), ranges = [];
+    toks.forEach(function (t) {
+      var i = 0;
+      while (t && (i = f.indexOf(t, i)) !== -1) { ranges.push([i, i + t.length]); i += t.length; }
+    });
+    ranges.sort(function (a, b) { return a[0] - b[0]; });
+    var pos = 0;
+    ranges.forEach(function (r) {
+      if (r[0] < pos) return;
+      parent.appendChild(document.createTextNode(text.slice(pos, r[0])));
+      parent.appendChild(el("mark", null, text.slice(r[0], r[1])));
+      pos = r[1];
+    });
+    parent.appendChild(document.createTextNode(text.slice(pos)));
+    return parent;
+  }
+
+  // ------------------------------------------------------------ URL state
+  function readURL() {
+    var p = new URLSearchParams(location.search);
+    state.q = p.get("q") || "";
+    ["kind", "role", "topic", "pdf"].forEach(function (k) { state[k] = p.get(k) ? p.get(k).split(",") : []; });
+    state.from = parseInt(p.get("from"), 10) || 0;
+    state.to = parseInt(p.get("to"), 10) || 0;
+    state.sort = p.get("sort") || "new";
+  }
+  function writeURL() {
+    var p = new URLSearchParams();
+    if (state.q) p.set("q", state.q);
+    ["kind", "role", "topic", "pdf"].forEach(function (k) { if (state[k].length) p.set(k, state[k].join(",")); });
+    if (state.from && state.from !== YEARS[0]) p.set("from", state.from);
+    if (state.to && state.to !== YEARS[YEARS.length - 1]) p.set("to", state.to);
+    if (state.sort !== "new") p.set("sort", state.sort);
+    var s = p.toString();
+    history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash);
+  }
+
+  // ------------------------------------------------------------ filtering
+  function matches(it, skip) {
+    if (skip !== "kind" && state.kind.length && state.kind.indexOf(it.kind) < 0) return false;
+    if (skip !== "role" && state.role.length && state.role.indexOf(it.role) < 0) return false;
+    if (skip !== "pdf" && state.pdf.length && state.pdf.indexOf(it.pdf ? "pdf" : "journal") < 0) return false;
+    if (skip !== "topic" && state.topic.length) {
+      var t = it.topics || [], any = false;
+      for (var i = 0; i < state.topic.length; i++) if (t.indexOf(state.topic[i]) >= 0) { any = true; break; }
+      if (!any) return false;
+    }
+    if (skip !== "year" && (state.from || state.to)) {
+      if (!it.year) return false;
+      if (state.from && it.year < state.from) return false;
+      if (state.to && it.year > state.to) return false;
+    }
+    if (state._toks.length) {
+      for (var j = 0; j < state._toks.length; j++) if (it._hay.indexOf(state._toks[j]) < 0) return false;
+    }
+    return true;
+  }
+
+  function sorted(list) {
+    var by = {
+      new: function (a, b) { return (b.year || 0) - (a.year || 0) || (a.kind === b.kind ? b.n - a.n : a.kind === "peer" ? -1 : 1); },
+      old: function (a, b) { return (a.year || 9999) - (b.year || 9999) || a.n - b.n; },
+      cites: function (a, b) { return (b.cites || 0) - (a.cites || 0) || (b.year || 0) - (a.year || 0); },
+      title: function (a, b) { return a._t.localeCompare(b._t); }
+    }[state.sort] || null;
+    return by ? list.slice().sort(by) : list;
+  }
+
+  // ------------------------------------------------------------ rendering: header
+  function renderStats() {
+    var s = DATA.stats, dl = $("stats"); dl.textContent = "";
+    var rows = [["Publications", num(s.total)], ["Peer-reviewed", num(s.peer)], ["First / senior", num(s.first) + " / " + num(s.senior)]];
+    if (s.citations != null) rows.push(["Citations", num(s.citations)], ["h-index", num(s.h_index)]);
+    rows.forEach(function (r) {
+      var d = el("div", "stat");
+      d.appendChild(el("dt", null, r[0]));
+      d.appendChild(el("dd", null, r[1]));
+      dl.appendChild(d);
+    });
+    if (DATA.generated) $("updated").textContent = "Updated " + DATA.generated.replace("T", " ").replace("Z", " UTC") + (DATA.demo ? " · demo data" : "");
+  }
+
+  function renderHist(list) {
+    var h = $("hist"); h.textContent = "";
+    if (!YEARS.length) return;
+    var counts = {}, max = 1;
+    ITEMS.forEach(function (it) { if (it.year && matches(it, "year")) counts[it.year] = (counts[it.year] || 0) + 1; });
+    for (var y = YEARS[0]; y <= YEARS[YEARS.length - 1]; y++) max = Math.max(max, counts[y] || 0);
+    var from = state.from || YEARS[0], to = state.to || YEARS[YEARS.length - 1];
+    for (y = YEARS[0]; y <= YEARS[YEARS.length - 1]; y++) {
+      var c = counts[y] || 0, b = el("button", "bar" + (y >= from && y <= to ? " in" : ""));
+      b.type = "button";
+      b.style.setProperty("--h", Math.max(c ? 6 : 2, Math.round((c / max) * 100)) + "%");
+      b.title = y + ": " + c;
+      b.setAttribute("aria-label", y + ", " + c + " publications");
+      b.dataset.year = y;
+      b.appendChild(el("span"));
+      h.appendChild(b);
+    }
+  }
+
+  function fillYears() {
+    [$("from"), $("to")].forEach(function (s, idx) {
+      s.textContent = "";
+      var list = idx ? YEARS.slice().reverse() : YEARS;
+      list.forEach(function (y) { var o = el("option", null, String(y)); o.value = y; s.appendChild(o); });
+    });
+  }
+  function syncYears() {
+    $("from").value = state.from || YEARS[0];
+    $("to").value = state.to || YEARS[YEARS.length - 1];
+  }
+
+  function facet(boxId, key, labels, values) {
+    var box = $(boxId); box.textContent = "";
+    var counts = {};
+    ITEMS.forEach(function (it) {
+      if (!matches(it, key)) return;
+      var v = key === "topic" ? (it.topics || []) : [key === "pdf" ? (it.pdf ? "pdf" : "journal") : it[key]];
+      v.forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
+    });
+    values.forEach(function (v) {
+      var lab = el("label", "check"), cb = el("input");
+      cb.type = "checkbox"; cb.value = v; cb.checked = state[key].indexOf(v) >= 0;
+      cb.addEventListener("change", function () {
+        var arr = state[key], i = arr.indexOf(v);
+        if (cb.checked && i < 0) arr.push(v); else if (!cb.checked && i >= 0) arr.splice(i, 1);
+        update(true);
+      });
+      lab.appendChild(cb);
+      lab.appendChild(el("span", "lbl", labels ? labels[v] : v));
+      lab.appendChild(el("span", "n", num(counts[v] || 0)));
+      if (!counts[v] && !cb.checked) lab.classList.add("zero");
+      box.appendChild(lab);
+    });
+  }
+
+  // ------------------------------------------------------------ rendering: list
+  function authorLine(it, full, toks) {
+    var p = el("p", "authors"), au = it.authors || [], me = it.me || [];
+    var idx = au.map(function (_, i) { return i; });
+    if (!full && au.length > 8) {
+      // First 3, me, and the last author.
+      var keep = {}; [0, 1, 2, au.length - 1].concat(me).forEach(function (i) { keep[i] = 1; });
+      idx = idx.filter(function (i) { return keep[i]; });
+    }
+    var prev = -1;
+    idx.forEach(function (i, k) {
+      if (k) p.appendChild(document.createTextNode(i - prev > 1 ? ", … " : ", "));
+      else if (i > 0) p.appendChild(document.createTextNode("… "));
+      var name = au[i];
+      if (me.indexOf(i) >= 0) marked(p.appendChild(el("strong", "me")), name, toks);
+      else marked(p, name, toks);
+      prev = i;
+    });
+    return p;
+  }
+
+  function venue(it, toks) {
+    var p = el("p", "venue");
+    if (it.journal) marked(p.appendChild(el("i")), it.journal, toks);
+    var bits = [];
+    if (it.year) bits.push(String(it.year));
+    if (it.volume) bits.push(it.volume + (it.issue ? "(" + it.issue + ")" : "") + (it.pages ? ":" + it.pages : ""));
+    else if (it.citation && !/^\d{4}$/.test(it.citation)) bits.push(it.citation.replace(/^\s*\d{4}\s*;?\s*/, ""));
+    var s = bits.filter(Boolean).join("; ");
+    if (s) p.appendChild(document.createTextNode((it.journal ? " · " : "") + s));
+    return p;
+  }
+
+  function badges(it) {
+    var b = el("div", "badges");
+    if (it.kind === "other") b.appendChild(el("span", "tag", "Other"));
+    if (it.status && /epub|ahead|press|accepted/i.test(it.status)) b.appendChild(el("span", "tag warn", "Ahead of print"));
+    if (it.cites) {
+      var c = el("span", "cites", num(it.cites));
+      c.title = it.cites + " citation" + (it.cites === 1 ? "" : "s") + " (OpenAlex)";
+      c.setAttribute("aria-label", c.title);
+      b.appendChild(c);
+    }
+    if (it.pdf) b.appendChild(el("span", "tag pdf", "PDF"));
+    else if (it.url) b.appendChild(el("span", "tag ext", "Journal ↗"));
+    return b;
+  }
+
+  function card(it, toks) {
+    var art = el("article", "pub"); art.id = it.id;
+    var head = el("button", "pub-head"); head.type = "button";
+    head.setAttribute("aria-expanded", "false");
+    head.setAttribute("aria-controls", it.id + "-d");
+    var h = el("h3", "title"); marked(h, it.title, toks);
+    head.appendChild(h);
+    head.appendChild(authorLine(it, false, toks));
+    var row = el("div", "meta");
+    row.appendChild(venue(it, toks));
+    row.appendChild(badges(it));
+    head.appendChild(row);
+    head.addEventListener("click", function () { toggle(art, it); });
+    art.appendChild(head);
+    var d = el("div", "details"); d.id = it.id + "-d"; d.hidden = true;
+    art.appendChild(d);
+    return art;
+  }
+
+  function linkBtn(cls, text, href, primary) {
+    var a = el("a", "btn " + cls + (primary ? " primary" : ""), text);
+    a.href = href; a.target = "_blank"; a.rel = "noopener";
+    return a;
+  }
+
+  function details(it, d) {
+    d.textContent = "";
+    var toks = state._toks;
+    var acts = el("div", "actions");
+    var pdf = safeHref(it.pdf), url = safeHref(it.url);
+    if (pdf) acts.appendChild(linkBtn("b-pdf", "Read PDF", pdf, true));
+    if (url) acts.appendChild(linkBtn("b-ext", "View at journal ↗", url, !pdf));
+    var cite = el("button", "btn", "Cite"); cite.type = "button";
+    cite.setAttribute("aria-expanded", "false");
+    acts.appendChild(cite);
+    var share = el("button", "btn ghost", "Copy link"); share.type = "button";
+    share.addEventListener("click", function () { copy(location.origin + location.pathname + "#" + it.id, "Link copied"); });
+    acts.appendChild(share);
+    d.appendChild(acts);
+
+    var panel = el("div", "citebox"); panel.hidden = true;
+    cite.addEventListener("click", function () {
+      panel.hidden = !panel.hidden; cite.setAttribute("aria-expanded", String(!panel.hidden));
+      if (!panel.hidden && !panel.childNodes.length) buildCite(panel, it);
+    });
+    d.appendChild(panel);
+
+    if ((it.authors || []).length > 8) d.appendChild(authorLine(it, true, toks));
+    if (it.journal_full && it.journal_full !== it.journal) d.appendChild(el("p", "jfull", it.journal_full));
+
+    if ((it.abstract || []).length) {
+      var ab = el("section", "abstract");
+      ab.appendChild(el("h4", null, "Abstract"));
+      it.abstract.forEach(function (s) {
+        var p = el("p");
+        if (s.label) p.appendChild(el("b", null, s.label + ". "));
+        marked(p, s.text, toks);
+        ab.appendChild(p);
+      });
+      d.appendChild(ab);
+    } else {
+      d.appendChild(el("p", "noabs", "No abstract available."));
+    }
+
+    if ((it.topics || []).length) {
+      var tp = el("div", "topics");
+      it.topics.forEach(function (t) {
+        var b = el("button", "chip", t); b.type = "button";
+        b.title = "Show papers on " + t;
+        b.addEventListener("click", function () {
+          state.topic = [t]; update(true); window.scrollTo({ top: $("results").offsetTop - 12, behavior: reduceMotion ? "auto" : "smooth" });
+        });
+        tp.appendChild(b);
+      });
+      d.appendChild(tp);
+    }
+
+    var ids = el("p", "ids");
+    if (it.doi) ids.appendChild(linkBtn("id", "DOI " + it.doi, "https://doi.org/" + it.doi));
+    if (it.pmid) ids.appendChild(linkBtn("id", "PMID " + it.pmid, "https://pubmed.ncbi.nlm.nih.gov/" + it.pmid + "/"));
+    if (it.pmcid) ids.appendChild(linkBtn("id", it.pmcid, "https://pmc.ncbi.nlm.nih.gov/articles/" + it.pmcid + "/"));
+    if (it.cites != null) ids.appendChild(el("span", "id plain", num(it.cites) + " citations"));
+    ids.appendChild(el("span", "id plain", (it.kind === "peer" ? "PR-" : "NPR-") + it.n));
+    d.appendChild(ids);
+  }
+
+  function buildCite(panel, it) {
+    var fmts = [["AMA", Cite.ama(it)], ["APA", Cite.apa(it)], ["BibTeX", Cite.bibtex(it)]];
+    var tabs = el("div", "ctabs"), pre = el("pre", "ctext"), cur = 0;
+    tabs.setAttribute("role", "tablist");
+    fmts.forEach(function (f, i) {
+      var t = el("button", "ctab", f[0]); t.type = "button"; t.setAttribute("role", "tab");
+      t.addEventListener("click", function () { cur = i; show(); });
+      tabs.appendChild(t);
+    });
+    function show() {
+      pre.textContent = fmts[cur][1];
+      Array.prototype.forEach.call(tabs.children, function (t, i) { t.setAttribute("aria-selected", String(i === cur)); });
+    }
+    var row = el("div", "crow");
+    var cp = el("button", "btn primary", "Copy"); cp.type = "button";
+    cp.addEventListener("click", function () { copy(fmts[cur][1], fmts[cur][0] + " citation copied"); });
+    var dl = el("button", "btn ghost", "Download .ris"); dl.type = "button";
+    dl.title = "For EndNote, Zotero, Mendeley…";
+    dl.addEventListener("click", function () {
+      var blob = new Blob([Cite.ris(it)], { type: "application/x-research-info-systems" });
+      var a = el("a"); a.href = URL.createObjectURL(blob); a.download = Cite.bibKey(it) + ".ris";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+    row.appendChild(cp); row.appendChild(dl);
+    panel.appendChild(tabs); panel.appendChild(pre); panel.appendChild(row);
+    show();
+  }
+
+  function toggle(art, it, force) {
+    var head = art.querySelector(".pub-head"), d = art.querySelector(".details");
+    var open = force != null ? force : head.getAttribute("aria-expanded") !== "true";
+    head.setAttribute("aria-expanded", String(open));
+    art.classList.toggle("open", open);
+    if (open) {
+      details(it, d);
+      d.hidden = false;
+      if (location.hash !== "#" + it.id) history.replaceState(null, "", location.pathname + location.search + "#" + it.id);
+    } else {
+      d.hidden = true;
+      if (location.hash === "#" + it.id) history.replaceState(null, "", location.pathname + location.search);
+    }
+  }
+
+  function renderList(list, keepShown) {
+    var box = $("list"); box.textContent = "";
+    if (!keepShown) shown = BATCH;
+    lastList = list;
+    var grouped = state.sort === "new" || state.sort === "old", year = null, ol = null, toks = state._toks;
+    list.slice(0, shown).forEach(function (it) {
+      if (!ol || (grouped && it.year !== year)) {
+        if (grouped) {
+          year = it.year;
+          var h = el("h2", "yr"); h.appendChild(el("span", null, year ? String(year) : "Undated"));
+          box.appendChild(h);
+        }
+        ol = el("div", "group"); box.appendChild(ol);
+      }
+      ol.appendChild(card(it, toks));
+    });
+    if (!list.length) {
+      var e = el("div", "empty");
+      e.appendChild(el("p", null, "No publications match."));
+      var r = el("button", "btn", "Clear search and filters"); r.type = "button";
+      r.addEventListener("click", resetAll);
+      e.appendChild(r);
+      box.appendChild(e);
+    }
+    var more = $("more");
+    more.hidden = list.length <= shown;
+    more.textContent = "Show more (" + num(list.length - shown) + " left)";
+  }
+
+  // ------------------------------------------------------------ update loop
+  function activeCount() {
+    return state.kind.length + state.role.length + state.topic.length + state.pdf.length +
+      ((state.from && state.from !== YEARS[0]) || (state.to && state.to !== YEARS[YEARS.length - 1]) ? 1 : 0);
+  }
+
+  function update(push) {
+    state._toks = tokens(state.q);
+    var list = sorted(ITEMS.filter(function (it) { return matches(it); }));
+    var n = list.length, total = ITEMS.length;
+    $("count").textContent = (n === total ? num(n) : num(n) + " of " + num(total)) + " publication" + (total === 1 ? "" : "s");
+    facet("f-kind", "kind", KIND, ["peer", "other"]);
+    facet("f-role", "role", ROLE, ["first", "senior", "co"]);
+    facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);
+    facet("f-topic", "topic", null, DATA.topics || []);
+    renderHist();
+    syncYears();
+    var a = activeCount();
+    $("reset").hidden = !a && !state.q;
+    $("fcount").textContent = a ? " · " + a : "";
+    renderList(list);
+    if (push) writeURL();
+  }
+
+  function resetAll() {
+    state.q = ""; $("q").value = "";
+    state.kind = []; state.role = []; state.topic = []; state.pdf = [];
+    state.from = 0; state.to = 0;
+    update(true);
+  }
+
+  function openHash() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id || !BY_ID[id]) return;
+    var idx = lastList.indexOf(BY_ID[id]);
+    if (idx < 0) { // filtered out: clear filters so the linked paper shows
+      state.q = ""; $("q").value = ""; state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.from = state.to = 0;
+      update(true); idx = lastList.indexOf(BY_ID[id]);
+    }
+    if (idx >= shown) { shown = idx + BATCH; renderList(lastList, true); }
+    var art = document.getElementById(id);
+    if (!art) return;
+    toggle(art, BY_ID[id], true);
+    art.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    art.querySelector(".pub-head").focus({ preventScroll: true });
+  }
+
+  // ------------------------------------------------------------ theme + site bar
+  function setupTheme() {
+    var btn = $("theme"), root = document.documentElement;
+    function current() {
+      return root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    }
+    function label() { btn.setAttribute("aria-label", current() === "dark" ? "Switch to light theme" : "Switch to dark theme"); }
+    btn.addEventListener("click", function () {
+      var next = current() === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch (e) {}
+      label();
+    });
+    label();
+  }
+
+  // Hook for linking the alextowbin.com sites later: config.json "sites" /
+  // "home_url" fill this bar; it stays hidden while both are empty.
+  function setupSitebar() {
+    var cfg = {};
+    try { cfg = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
+    var sites = (cfg.sites || []).filter(function (s) { return s && s.name && /^https:\/\//.test(s.url || ""); });
+    if (!sites.length && !cfg.home_url) return;
+    var bar = $("sitebar"), inner = el("div", "wrap sitebar-in");
+    if (/^https:\/\//.test(cfg.home_url || "")) { var h = el("a", "home", cfg.name || "Home"); h.href = cfg.home_url; inner.appendChild(h); }
+    var ul = el("ul");
+    sites.forEach(function (s) {
+      var li = el("li"), a = el("a", null, s.name); a.href = s.url;
+      if (s.current || location.hostname && s.url.indexOf("//" + location.hostname) > 0) a.setAttribute("aria-current", "page");
+      li.appendChild(a); ul.appendChild(li);
+    });
+    inner.appendChild(ul); bar.appendChild(inner); bar.hidden = false;
+  }
+
+  // ------------------------------------------------------------ events
+  function bind() {
+    var t;
+    $("q").value = state.q;
+    $("q").addEventListener("input", function () {
+      clearTimeout(t);
+      t = setTimeout(function () { state.q = $("q").value; update(true); }, 120);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)) { e.preventDefault(); $("q").focus(); }
+      if (e.key === "Escape" && document.body.classList.contains("filters-on")) closeFilters();
+    });
+    $("sort").value = state.sort;
+    $("sort").addEventListener("change", function () { state.sort = this.value; update(true); });
+    $("from").addEventListener("change", function () {
+      state.from = +this.value; if (state.to && state.to < state.from) state.to = state.from; update(true);
+    });
+    $("to").addEventListener("change", function () {
+      state.to = +this.value; if (state.from && state.from > state.to) state.from = state.to; update(true);
+    });
+    // Histogram: click a bar for that year; shift-click (or a second click) extends the range.
+    var anchor = null;
+    $("hist").addEventListener("click", function (e) {
+      var b = e.target.closest(".bar"); if (!b) return;
+      var y = +b.dataset.year;
+      if ((e.shiftKey || anchor) && anchor !== y && anchor != null) {
+        state.from = Math.min(anchor, y); state.to = Math.max(anchor, y); anchor = null;
+      } else if (state.from === y && state.to === y) {
+        state.from = state.to = 0; anchor = null;
+      } else {
+        state.from = state.to = y; anchor = y;
+      }
+      update(true);
+    });
+    $("reset").addEventListener("click", resetAll);
+    $("more").addEventListener("click", function () { shown += BATCH * 2; renderList(lastList, true); });
+    $("filters-open").addEventListener("click", function () {
+      document.body.classList.add("filters-on"); $("filters").setAttribute("aria-modal", "true"); $("filters-close").focus();
+    });
+    $("filters-close").addEventListener("click", closeFilters);
+    document.addEventListener("click", function (e) { // tap outside the drawer closes it
+      if (document.body.classList.contains("filters-on") && !e.target.closest("#filters, #filters-open")) closeFilters();
+    });
+    if (matchMedia("(max-width: 880px)").matches) $("q").placeholder = "Search publications…";
+    window.addEventListener("hashchange", openHash);
+  }
+  function closeFilters() {
+    document.body.classList.remove("filters-on"); $("filters").removeAttribute("aria-modal"); $("filters-open").focus();
+  }
+
+  // ------------------------------------------------------------ start
+  setupTheme();
+  setupSitebar();
+  readURL();
+  fetch("pubs.json", { cache: "no-cache" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (data) {
+    DATA = data;
+    ITEMS = data.items || [];
+    var ys = {};
+    ITEMS.forEach(function (it) {
+      BY_ID[it.id] = it;
+      it._t = fold(it.title);
+      it._hay = fold([it.title, (it.authors || []).join(" "), it.journal, it.journal_full, it.year, it.doi, it.pmid,
+        (it.topics || []).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
+      if (it.year) ys[it.year] = 1;
+    });
+    var yl = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
+    if (yl.length) for (var y = yl[0]; y <= yl[yl.length - 1]; y++) YEARS.push(y);
+    fillYears();
+    renderStats();
+    bind();
+    update(false);
+    $("results").setAttribute("aria-busy", "false");
+    document.body.classList.add("ready");
+    openHash();
+  }).catch(function () {
+    $("results").setAttribute("aria-busy", "false");
+    toast("Couldn't load the publication list");
+  });
+})();

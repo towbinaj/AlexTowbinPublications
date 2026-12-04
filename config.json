@@ -1,0 +1,15 @@
+{
+  "name": "Alex Towbin",
+  "title": "Alex Towbin · Publications",
+  "tagline": "Peer-reviewed research, reviews, case reports and commentary.",
+  "description": "Publications by Alex Towbin: searchable list with abstracts, citations, and full text where open access allows.",
+  "site_url": "https://publications.alextowbin.com/",
+  "author_names": ["Towbin AJ", "Towbin A", "Towbin Alexander J"],
+  "tabs": {"Peer-reviewed": "peer", "Non-peer-reviewed": "other"},
+  "pdf_url": "https://img.alextowbin.com",
+  "pdf_prefix": "pubs/",
+  "copyright_holder": "Alex Towbin",
+  "copyright_start_year": 2026,
+  "home_url": "",
+  "sites": []
+}

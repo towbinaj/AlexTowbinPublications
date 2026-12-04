@@ -1,0 +1,111 @@
+# Alex Towbin · Publications
+
+Source for **https://publications.alextowbin.com/**, a searchable,
+PubMed-style list of Alex Towbin's publications. Each entry expands in place
+to show the abstract, a citation in AMA, APA, BibTeX or RIS format, and
+**Read PDF** (where the license allows) or **View at journal**.
+
+A GitHub Action rebuilds the site every hour (best effort), on every push to
+`main`, and from the **Run workflow** button:
+
+1. It reads the publication list from the owner's Google Sheet (tabs
+   *Peer-reviewed* and *Non-peer-reviewed*; rows with **In CV = Y**).
+2. It fills in full titles, authors, abstracts and MeSH terms from **PubMed**
+   (by PMID) or **Crossref** (by DOI), and citation counts and open-access
+   status from **OpenAlex**. Results are cached between runs.
+3. It turns MeSH terms, keywords and titles into broad topics
+   (`scripts/topics.json`).
+4. It looks in the Google Drive PDF folder for files named `PR-076 …pdf` or
+   `NPR-250 …pdf` and publishes a PDF only when the paper may be shared (see
+   below). Each PDF is copied to Cloudflare R2
+   (`img.alextowbin.com/pubs/`) under a neutral name.
+5. It builds a static site in `_site/` and deploys it to GitHub Pages.
+
+## Keeping it up to date (owner)
+
+- **New paper:** add a row to the sheet as usual. It appears on the next build.
+- **New PDF:** drop it in the Drive folder, named with the CV number first
+  (`PR-123 Author - Title.pdf`).
+- **Publish now:** open the repo's **Actions** tab, choose **Build & deploy
+  site**, then **Run workflow**.
+
+### Optional sheet columns
+Add any of these headers to either tab. Columns are found by name, so their
+order doesn't matter.
+
+| Column | Values | Effect |
+|---|---|---|
+| `PDF OK` | `Y` / `N` | `Y` posts the PDF even if it isn't detected as open access (for example, your accepted manuscript). `N` never posts it. |
+| `Topics` | `Liver & biliary; Informatics` | Replaces the automatic topics for that paper. |
+| `Hide` | `Y` | Leaves the row off the site. |
+| `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
+
+The **Notes** column is never read or published.
+
+### When a PDF is public
+A PDF is posted only if one of these is true: OpenAlex lists the paper as
+open access, it has a PMCID (it's in PubMed Central), *Free full text
+downloaded* = Y, or `PDF OK` = Y. `PDF OK` = N always blocks it. Every other
+paper links to the journal.
+
+## Privacy
+The sheet ID, the Drive folder ID and the Google key exist only as **GitHub
+repo secrets**. They are never in the code, the config, the logs or the built
+site. The site doesn't show Drive file names or IDs.
+
+| Secret | What |
+|---|---|
+| `GOOGLE_SERVICE_ACCOUNT` | the whole JSON key file of a Google service account |
+| `PUBS_SHEET_ID` | the long ID in the sheet's URL, between `/d/` and `/edit` |
+| `PUBS_DRIVE_FOLDER` | the ID at the end of the PDF folder's URL |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | same values as the photo site |
+
+## One-time setup
+
+1. **Google service account** (a robot login for the build; it doesn't expire):
+   1. At https://console.cloud.google.com create a project (for example,
+      *alextowbin-publications*).
+   2. Go to **APIs & Services → Library** and enable the **Google Sheets API**
+      and the **Google Drive API**.
+   3. Go to **IAM & Admin → Service Accounts → Create service account**. Name
+      it `publications-site` and give it no roles. Click **Done**.
+   4. Open the account, go to **Keys → Add key → Create new key → JSON**, and
+      save the file it downloads.
+   5. Copy the account's email address (`…@….iam.gserviceaccount.com`). Share
+      the **sheet** and the **PDF folder** with it as **Viewer**, the same way
+      you'd share with a person.
+2. **GitHub secrets:** in this repo, go to **Settings → Secrets and variables
+   → Actions → New repository secret** and add the secrets in the table above.
+   For `GOOGLE_SERVICE_ACCOUNT`, paste the whole JSON file. Then delete the
+   downloaded key file.
+3. **Pages:** free GitHub Pages needs the repo to be **public**: go to
+   **Settings → General → Danger zone → Change visibility**. Then go to
+   **Settings → Pages**, set **Source** to **GitHub Actions**, and set the
+   **Custom domain** to `publications.alextowbin.com`.
+4. **DNS (Cloudflare):** add a `CNAME` record named `publications` that points
+   to `towbinaj.github.io`, set to **DNS only** (grey cloud). When GitHub
+   shows the certificate, turn on **Enforce HTTPS**.
+5. Merge the work branch into `main`. The first build runs automatically.
+
+## Linking the other alextowbin.com sites (later)
+The page has a hidden site bar. Fill in `config.json` and it appears:
+
+```json
+"home_url": "https://alextowbin.com/",
+"sites": [{"name": "Photography", "url": "https://photo.alextowbin.com/"},
+          {"name": "Publications", "url": "https://publications.alextowbin.com/"}]
+```
+
+## Development
+```
+pip install -r requirements.txt pytest
+python -m pytest -q tests              # offline; CI runs it before every build
+python scripts/build.py --demo 150     # synthetic data, no network or secrets
+python -m http.server -d _site 8000
+```
+`python scripts/build.py --rows rows.json --offline` builds from a local
+export of the sheet: `{"Peer-reviewed": [[header…], [row…]…], …}`. Keep that
+file out of the repo.
+
+Citation data comes from PubMed (NLM), Crossref and OpenAlex (CC0). Fonts are
+Geist and Instrument Serif (SIL OFL, `site/fonts/OFL.txt`).

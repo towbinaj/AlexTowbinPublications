@@ -1,0 +1,6 @@
+{"results": [
+ {"ids": {"pmid": "https://pubmed.ncbi.nlm.nih.gov/111"}, "doi": "https://doi.org/10.1000/test.111", "cited_by_count": 42,
+  "open_access": {"is_oa": true, "oa_status": "green"}, "best_oa_location": {"license": "cc-by"}},
+ {"ids": {"pmid": "https://pubmed.ncbi.nlm.nih.gov/999"}, "doi": null, "cited_by_count": 3,
+  "open_access": {"is_oa": false, "oa_status": "closed"}, "best_oa_location": null}
+]}

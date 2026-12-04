@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<meta name="author" content="{{NAME}}">
+<link rel="canonical" href="{{SITE_URL}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{DESCRIPTION}}">
+<meta property="og:url" content="{{SITE_URL}}">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>
+  // Theme before first paint: saved choice, else the device setting.
+  (function () {
+    try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  })();
+</script>
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css?v={{VERSION}}">
+<script type="application/ld+json">{{JSONLD}}</script>
+<script id="site-config" type="application/json">{{CONFIG}}</script>
+</head>
+<body>
+<a class="skip" href="#results">Skip to publications</a>
+
+<!-- Site bar: links to the other alextowbin.com sites. Empty for now; list
+     them in config.json "sites" ([{"name","url"}]) and "home_url" to show it. -->
+<nav class="sitebar" id="sitebar" aria-label="Alex Towbin sites" hidden></nav>
+
+<header class="masthead">
+  <div class="wrap masthead-in">
+    <div>
+      <p class="eyebrow">Publications</p>
+      <h1>{{NAME}}</h1>
+      <p class="tagline">{{TAGLINE}}</p>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Switch theme" title="Switch light / dark">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>
+    </button>
+  </div>
+  <div class="wrap">
+    <dl class="stats" id="stats" aria-label="Summary"></dl>
+  </div>
+  <div class="wrap">
+    <form class="search" id="search-form" role="search" onsubmit="return false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <label class="sr" for="q">Search publications</label>
+      <input id="q" type="search" placeholder="Search titles, authors, journals, abstracts…" autocomplete="off" spellcheck="false">
+      <kbd class="kbd" aria-hidden="true">/</kbd>
+    </form>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <aside class="filters" id="filters" aria-label="Filters">
+    <div class="filters-head">
+      <h2>Filters</h2>
+      <button type="button" class="link" id="reset" hidden>Reset</button>
+      <button type="button" class="close" id="filters-close" aria-label="Close filters">×</button>
+    </div>
+    <section class="fgroup">
+      <h3>Year</h3>
+      <div class="hist" id="hist" role="group" aria-label="Publications per year"></div>
+      <div class="yr-range">
+        <label><span class="sr">From</span><select id="from"></select></label>
+        <span aria-hidden="true">–</span>
+        <label><span class="sr">To</span><select id="to"></select></label>
+      </div>
+    </section>
+    <section class="fgroup"><h3>Type</h3><div id="f-kind"></div></section>
+    <section class="fgroup"><h3>My role</h3><div id="f-role"></div></section>
+    <section class="fgroup"><h3>Full text</h3><div id="f-pdf"></div></section>
+    <section class="fgroup"><h3>Topic</h3><div id="f-topic"></div></section>
+  </aside>
+
+  <section class="results" id="results" aria-live="polite" aria-busy="true">
+    <div class="toolbar">
+      <button type="button" class="filters-open" id="filters-open">Filters<span id="fcount"></span></button>
+      <p class="count" id="count">{{COUNT}} publications</p>
+      <label class="sort">Sort
+        <select id="sort">
+          <option value="new">Newest</option>
+          <option value="old">Oldest</option>
+          <option value="cites">Most cited</option>
+          <option value="title">Title A–Z</option>
+        </select>
+      </label>
+    </div>
+    <div id="list">
+{{STATIC_LIST}}
+    </div>
+    <button type="button" class="more" id="more" hidden>Show more</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Citation data from <a href="https://pubmed.ncbi.nlm.nih.gov/">PubMed</a>, <a href="https://www.crossref.org/">Crossref</a> and <a href="https://openalex.org/">OpenAlex</a>. Citation counts are approximate. Full text is posted only where the publisher's license allows; other papers link to the journal.</p>
+    <p>Articles are © their publishers or authors as noted on each article. Site © {{YEARS}} {{COPYRIGHT}}. All rights reserved.</p>
+    <p class="updated" id="updated"></p>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="cite.js?v={{VERSION}}"></script>
+<script src="app.js?v={{VERSION}}"></script>
+</body>
+</html>

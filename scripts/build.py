@@ -1,0 +1,874 @@
+#!/usr/bin/env python3
+"""Build publications.alextowbin.com into _site/.
+
+Pipeline (each run, hourly in CI):
+  1. Read the publication list from the owner's Google Sheet (two tabs:
+     peer-reviewed and non-peer-reviewed). Keep rows with "In CV" = Y.
+  2. Fill in full titles, authors, abstracts and MeSH terms from PubMed (by
+     PMID) or Crossref (by DOI); citation counts and open-access status from
+     OpenAlex. Results are cached in .cache/meta.json between runs.
+  3. Map MeSH terms / keywords / titles to broad topics (scripts/topics.json);
+     a "Topics" column in the sheet overrides.
+  4. List the owner's Drive folder of PDFs (named PR-076 …, NPR-250 …), and
+     publish a PDF only when the paper may be shared (open access, in PMC,
+     or marked "PDF OK" = Y in the sheet). Allowed PDFs are copied to
+     Cloudflare R2 under neutral names; everything else links to the journal.
+  5. Write the static site: index.html, pubs.json, sitemap, robots, 404.
+
+PRIVACY: the sheet ID, the Drive folder ID and the Google key come only from
+the environment (repo secrets PUBS_SHEET_ID, PUBS_DRIVE_FOLDER,
+GOOGLE_SERVICE_ACCOUNT). Never print, write or publish them, or any Drive
+file ID or name. The sheet's Notes column is never published.
+
+Usage:
+  python scripts/build.py                 # real build (needs the secrets)
+  python scripts/build.py --demo 120      # synthetic data, no network
+  python scripts/build.py --rows rows.json [--offline]   # local sheet export
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+import os
+import random
+import re
+import shutil
+import sys
+import time
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+OUT = ROOT / "_site"
+CACHE = ROOT / ".cache"
+META_CACHE = CACHE / "meta.json"
+
+UA = "alextowbin-publications-site/1.0 (static site build)"
+TOOL = "alextowbin-publications"
+HTTP_TIMEOUT = 40
+
+# How long cached lookups stay fresh (seconds).
+META_TTL = 30 * 86400      # PubMed / Crossref records rarely change
+CITES_TTL = 20 * 3600      # OpenAlex citation counts: about once a day
+
+KINDS = {"peer": "PR", "other": "NPR"}
+
+
+def log(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)
+
+
+def warn(msg: str) -> None:
+    # "::warning::" lines show on the GitHub Actions run summary.
+    print(f"::warning::{msg}", flush=True)
+
+
+# ---------------------------------------------------------------- config
+
+def load_config() -> dict:
+    cfg = json.loads((ROOT / "config.json").read_text())
+    cfg.setdefault("author_names", ["Towbin AJ", "Towbin A"])
+    cfg.setdefault("sites", [])
+    cfg.setdefault("tabs", {"Peer-reviewed": "peer", "Non-peer-reviewed": "other"})
+    return cfg
+
+
+# ---------------------------------------------------------------- sheet rows
+
+def _norm_header(h: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(h).lower()).strip()
+
+
+# Sheet column (normalized header) -> field. Matched by name, so columns can
+# be reordered or added in the sheet. "notes" is deliberately absent.
+COLUMNS = {
+    "cv item": "n", "cv item #": "n", "pmid": "pmid", "pmcid": "pmcid", "doi": "doi",
+    "first author": "first_author", "author position": "position", "short title": "short_title",
+    "title": "title", "journal": "journal", "status": "status", "epub date": "epub",
+    "final citation": "citation", "in cv": "in_cv",
+    "free full text downloaded": "free_text", "article link doi or journal site": "link",
+    "article link": "link", "topics": "topics", "pdf ok": "pdf_ok", "hide": "hide",
+    "show on site": "show",
+}
+
+
+def yes(v) -> bool:
+    return str(v or "").strip().lower() in {"y", "yes", "true", "1", "x", "✓"}
+
+
+def no(v) -> bool:
+    return str(v or "").strip().lower() in {"n", "no", "false", "0"}
+
+
+def role_of(position: str) -> str:
+    p = (position or "").strip().lower()
+    if p.startswith("first") or p in {"sole", "only", "single"}:
+        return "first"
+    if p.startswith("last") or p.startswith("senior"):
+        return "senior"
+    return "co"
+
+
+def year_of(*texts: str) -> int | None:
+    for t in texts:
+        m = re.search(r"\b(19[5-9]\d|20\d\d)\b", t or "")
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def clean_doi(v: str) -> str:
+    v = (v or "").strip()
+    v = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", v, flags=re.I)
+    return v if re.match(r"^10\.\d{4,9}/\S+$", v) else ""
+
+
+def clean_pmid(v: str) -> str:
+    v = str(v or "").strip()
+    return v if re.fullmatch(r"\d{1,9}", v) else ""
+
+
+def clean_pmcid(v: str) -> str:
+    v = str(v or "").strip().upper()
+    return v if re.fullmatch(r"PMC\d{3,10}", v) else ""
+
+
+def safe_url(v: str) -> str:
+    v = (v or "").strip()
+    return v if re.match(r"^https?://[^\s\"'<>]+$", v) else ""
+
+
+def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
+    """One sheet tab (header row first) -> publication records."""
+    if not values:
+        return []
+    header = [COLUMNS.get(_norm_header(h)) for h in values[0]]
+    out = []
+    for raw in values[1:]:
+        row: dict[str, str] = {}
+        for i, field in enumerate(header):
+            if field and i < len(raw) and field not in row:
+                row[field] = str(raw[i]).strip()
+        n = row.get("n", "")
+        if not re.fullmatch(r"\d{1,5}", n):
+            continue
+        if "in_cv" in row and not yes(row["in_cv"]):
+            continue
+        if yes(row.get("hide")) or ("show" in row and row["show"] and no(row["show"])):
+            continue
+        short = re.sub(r"\s*(\.\.\.|…)$", "", row.get("short_title", ""))
+        rec = {
+            "id": f"{KINDS[kind].lower()}-{int(n)}",
+            "kind": kind,
+            "n": int(n),
+            "title": row.get("title") or short,
+            "title_short": bool(not row.get("title") and re.search(r"(\.\.\.|…)$", row.get("short_title", ""))),
+            "first_author": row.get("first_author", ""),
+            "role": role_of(row.get("position", "")),
+            "journal": row.get("journal", ""),
+            "status": row.get("status", ""),
+            "citation": row.get("citation", ""),
+            "epub": row.get("epub", ""),
+            "year": year_of(row.get("citation", ""), row.get("epub", "")),
+            "pmid": clean_pmid(row.get("pmid")),
+            "pmcid": clean_pmcid(row.get("pmcid")),
+            "doi": clean_doi(row.get("doi")),
+            "link": safe_url(row.get("link")),
+            "free_text": yes(row.get("free_text")),
+            "pdf_ok": "yes" if yes(row.get("pdf_ok")) else ("no" if no(row.get("pdf_ok")) else ""),
+            "topics_override": [t.strip() for t in re.split(r"[;,]", row.get("topics", "")) if t.strip()],
+        }
+        out.append(rec)
+    return out
+
+
+# ---------------------------------------------------------------- Google APIs
+
+def google_session(env=os.environ) -> requests.Session | None:
+    """Authorized session for the Sheets + Drive APIs from the service-account
+    key in GOOGLE_SERVICE_ACCOUNT (JSON). None if not configured."""
+    raw = (env.get("GOOGLE_SERVICE_ACCOUNT") or "").strip()
+    if not raw:
+        return None
+    from google.oauth2 import service_account  # only needed in CI
+    from google.auth.transport.requests import Request
+    info = json.loads(raw)
+    creds = service_account.Credentials.from_service_account_info(
+        info, scopes=["https://www.googleapis.com/auth/spreadsheets.readonly",
+                      "https://www.googleapis.com/auth/drive.readonly"])
+    creds.refresh(Request())
+    s = requests.Session()
+    s.headers.update({"Authorization": f"Bearer {creds.token}", "User-Agent": UA})
+    return s
+
+
+def read_sheet(gs: requests.Session, sheet_id: str, tabs: dict) -> dict[str, list[list[str]]]:
+    params = [("ranges", f"'{t}'!A1:AZ5000") for t in tabs] + [("majorDimension", "ROWS")]
+    r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values:batchGet",
+               params=params, timeout=HTTP_TIMEOUT)
+    if r.status_code != 200:
+        # Status only: the URL contains the (secret) sheet ID.
+        raise SystemExit(f"Couldn't read the publications sheet (HTTP {r.status_code}). "
+                         "Is it shared with the service account's email (Viewer)?")
+    ranges = r.json().get("valueRanges", [])
+    return {t: (ranges[i].get("values", []) if i < len(ranges) else []) for i, t in enumerate(tabs)}
+
+
+PDF_NAME = re.compile(r"^\s*(N?PR)[\s_-]*0*(\d{1,5})(?!\d)", re.I)
+
+
+def pdf_id(name: str) -> str | None:
+    """'PR-076 Schwimmer JB - ….pdf' -> 'pr-76'; 'NPR-250 …' -> 'npr-250'."""
+    m = PDF_NAME.match(name or "")
+    if not m or not name.lower().endswith(".pdf"):
+        return None
+    return f"{m.group(1).lower()}-{int(m.group(2))}"
+
+
+def list_drive_pdfs(gs: requests.Session, folder: str) -> dict[str, dict]:
+    """Publication id -> {fid, md5, size} for PDFs directly in the folder."""
+    out: dict[str, dict] = {}
+    token = None
+    while True:
+        params = {"q": f"'{folder}' in parents and trashed = false and mimeType = 'application/pdf'",
+                  "fields": "nextPageToken, files(id, name, md5Checksum, size, modifiedTime)",
+                  "pageSize": 1000, "supportsAllDrives": "true", "includeItemsFromAllDrives": "true"}
+        if token:
+            params["pageToken"] = token
+        r = gs.get("https://www.googleapis.com/drive/v3/files", params=params, timeout=HTTP_TIMEOUT)
+        if r.status_code != 200:
+            warn(f"Couldn't list the PDF folder (HTTP {r.status_code}). Is it shared with the service account?")
+            return out
+        data = r.json()
+        for f in data.get("files", []):
+            pid = pdf_id(f.get("name", ""))
+            if not pid:
+                continue
+            prev = out.get(pid)
+            if prev and prev["modified"] >= f.get("modifiedTime", ""):
+                continue  # two files for one paper: newest wins
+            out[pid] = {"fid": f["id"], "md5": f.get("md5Checksum") or hashlib.md5(f["id"].encode()).hexdigest(),
+                        "size": int(f.get("size") or 0), "modified": f.get("modifiedTime", "")}
+        token = data.get("nextPageToken")
+        if not token:
+            return out
+
+
+def download_drive_file(gs: requests.Session, fid: str) -> bytes | None:
+    r = gs.get(f"https://www.googleapis.com/drive/v3/files/{fid}",
+               params={"alt": "media", "supportsAllDrives": "true"}, timeout=120)
+    if r.status_code != 200 or not r.content.startswith(b"%PDF"):
+        return None
+    return r.content
+
+
+# ---------------------------------------------------------------- metadata cache
+
+class Cache:
+    def __init__(self, path: Path | None = None, now: float | None = None):
+        self.path = path or META_CACHE
+        self.now = now or time.time()
+        try:
+            self.data = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            self.data = {}
+
+    def get(self, key: str, ttl: float):
+        e = self.data.get(key)
+        if e and self.now - e.get("t", 0) < ttl:
+            return e.get("v")
+        return None
+
+    def stale(self, key: str):
+        e = self.data.get(key)
+        return e.get("v") if e else None
+
+    def put(self, key: str, value) -> None:
+        self.data[key] = {"t": self.now, "v": value}
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(self.data, separators=(",", ":")))
+
+
+def http(method: str, url: str, **kw) -> requests.Response | None:
+    kw.setdefault("timeout", HTTP_TIMEOUT)
+    kw.setdefault("headers", {})["User-Agent"] = UA
+    for attempt in range(3):
+        try:
+            r = requests.request(method, url, **kw)
+        except requests.RequestException:
+            r = None
+        if r is not None and r.status_code < 500 and r.status_code != 429:
+            return r
+        time.sleep(1.5 * (attempt + 1))
+    return r
+
+
+# ---------------------------------------------------------------- PubMed
+
+def _text(el) -> str:
+    return re.sub(r"\s+", " ", "".join(el.itertext())).strip() if el is not None else ""
+
+
+def parse_pubmed_xml(xml: str) -> dict[str, dict]:
+    """efetch XML -> {pmid: record}."""
+    out = {}
+    root = ET.fromstring(xml)
+    for art in root.iter("PubmedArticle"):
+        mc = art.find("MedlineCitation")
+        pmid = _text(mc.find("PMID"))
+        a = mc.find("Article")
+        authors = []
+        for au in a.findall("AuthorList/Author"):
+            if au.find("CollectiveName") is not None:
+                authors.append(_text(au.find("CollectiveName")))
+                continue
+            last, ini = _text(au.find("LastName")), _text(au.find("Initials"))
+            if last:
+                authors.append(f"{last} {ini}".strip())
+        abstract = []
+        for t in a.findall("Abstract/AbstractText"):
+            txt = _text(t)
+            if txt:
+                abstract.append({"label": (t.get("Label") or "").title() if t.get("Label") else "", "text": txt})
+        j = a.find("Journal")
+        ji = j.find("JournalIssue") if j is not None else None
+        pd = ji.find("PubDate") if ji is not None else None
+        year = year_of(_text(pd.find("Year")) if pd is not None else "", _text(pd.find("MedlineDate")) if pd is not None else "")
+        if not year:
+            year = year_of(_text(a.find("ArticleDate/Year")))
+        mesh = [_text(d) for d in mc.findall("MeshHeadingList/MeshHeading/DescriptorName")]
+        kws = [_text(k) for k in mc.findall("KeywordList/Keyword")]
+        ids = {i.get("IdType"): _text(i) for i in art.findall("PubmedData/ArticleIdList/ArticleId")}
+        types = [_text(t) for t in a.findall("PublicationTypeList/PublicationType")]
+        out[pmid] = {
+            "title": re.sub(r"\.$", "", _text(a.find("ArticleTitle"))),
+            "authors": authors,
+            "abstract": abstract,
+            "journal": _text(j.find("ISOAbbreviation")) if j is not None else "",
+            "journal_full": _text(j.find("Title")) if j is not None else "",
+            "volume": _text(ji.find("Volume")) if ji is not None else "",
+            "issue": _text(ji.find("Issue")) if ji is not None else "",
+            "pages": _text(a.find("Pagination/MedlinePgn")),
+            "year": year,
+            "mesh": mesh,
+            "keywords": kws,
+            "doi": clean_doi(ids.get("doi", "")),
+            "pmcid": clean_pmcid(ids.get("pmc", "")),
+            "types": types,
+        }
+    return out
+
+
+def fetch_pubmed(pmids: list[str], cache: Cache) -> dict[str, dict]:
+    out, todo = {}, []
+    for p in pmids:
+        v = cache.get(f"pm:{p}", META_TTL)
+        if v is not None:
+            out[p] = v
+        else:
+            todo.append(p)
+    for i in range(0, len(todo), 200):
+        batch = todo[i:i + 200]
+        r = http("POST", "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi",
+                 data={"db": "pubmed", "id": ",".join(batch), "retmode": "xml", "tool": TOOL})
+        if r is None or r.status_code != 200:
+            warn(f"PubMed lookup failed for {len(batch)} papers; using cached or sheet data.")
+            for p in batch:
+                if cache.stale(f"pm:{p}"):
+                    out[p] = cache.stale(f"pm:{p}")
+            continue
+        try:
+            got = parse_pubmed_xml(r.text)
+        except ET.ParseError:
+            got = {}
+        for p, rec in got.items():
+            cache.put(f"pm:{p}", rec)
+            out[p] = rec
+        time.sleep(0.4)  # NCBI: max 3 requests/second without a key
+    return out
+
+
+# ---------------------------------------------------------------- Crossref
+
+def strip_tags(s: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
+
+
+def parse_crossref(msg: dict) -> dict:
+    authors = []
+    for a in msg.get("author", []):
+        fam = a.get("family") or a.get("name") or ""
+        ini = "".join(p[0] for p in re.split(r"[\s.-]+", a.get("given", "")) if p)
+        if fam:
+            authors.append(f"{fam} {ini.upper()}".strip())
+    parts = (msg.get("published-print") or msg.get("published-online") or msg.get("issued") or {}).get("date-parts") or [[None]]
+    abstract = strip_tags(msg.get("abstract", ""))
+    abstract = re.sub(r"^Abstract\s+", "", abstract)
+    return {
+        "title": strip_tags((msg.get("title") or [""])[0]),
+        "authors": authors,
+        "abstract": [{"label": "", "text": abstract}] if abstract else [],
+        "journal": (msg.get("short-container-title") or msg.get("container-title") or [""])[0],
+        "journal_full": (msg.get("container-title") or [""])[0],
+        "volume": msg.get("volume", ""),
+        "issue": msg.get("issue", ""),
+        "pages": msg.get("page", ""),
+        "year": parts[0][0] if parts and parts[0] else None,
+        "mesh": [], "keywords": list(msg.get("subject", [])),
+        "doi": clean_doi(msg.get("DOI", "")), "pmcid": "", "types": [msg.get("type", "")],
+    }
+
+
+def fetch_crossref(dois: list[str], cache: Cache) -> dict[str, dict]:
+    out = {}
+    for d in dois:
+        v = cache.get(f"cr:{d.lower()}", META_TTL)
+        if v is None:
+            r = http("GET", f"https://api.crossref.org/works/{requests.utils.quote(d, safe='/')}")
+            if r is not None and r.status_code == 200:
+                v = parse_crossref(r.json().get("message", {}))
+                cache.put(f"cr:{d.lower()}", v)
+            elif r is not None and r.status_code == 404:
+                cache.put(f"cr:{d.lower()}", {})
+                v = {}
+            else:
+                v = cache.stale(f"cr:{d.lower()}")
+            time.sleep(0.1)
+        if v:
+            out[d.lower()] = v
+    return out
+
+
+# ---------------------------------------------------------------- OpenAlex
+
+def parse_openalex(work: dict) -> dict:
+    oa = work.get("open_access") or {}
+    best = work.get("best_oa_location") or {}
+    return {
+        "cites": int(work.get("cited_by_count") or 0),
+        "is_oa": bool(oa.get("is_oa")),
+        "oa_status": oa.get("oa_status") or "",
+        "license": best.get("license") or "",
+    }
+
+
+def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
+    """Keyed by 'pmid:N' or 'doi:x'."""
+    out, need_pm, need_doi = {}, [], []
+    for it in items:
+        for key in ([f"pmid:{it['pmid']}"] if it.get("pmid") else []) + ([f"doi:{it['doi'].lower()}"] if it.get("doi") else []):
+            v = cache.get(f"oa:{key}", CITES_TTL)
+            if v is not None:  # {} = remembered miss
+                if v:
+                    out[key] = v
+                break
+        else:
+            if it.get("pmid"):
+                need_pm.append(it["pmid"])
+            elif it.get("doi"):
+                need_doi.append(it["doi"].lower())
+
+    def run(field: str, vals: list[str]):
+        for i in range(0, len(vals), 50):
+            batch = vals[i:i + 50]
+            r = http("GET", "https://api.openalex.org/works",
+                     params={"filter": f"{field}:" + "|".join(batch), "per-page": 50,
+                             "select": "ids,doi,cited_by_count,open_access,best_oa_location"})
+            if r is None or r.status_code != 200:
+                warn("OpenAlex lookup failed; citation counts may be out of date.")
+                for v in batch:
+                    st = cache.stale(f"oa:{field}:{v}")
+                    if st:
+                        out[f"{field}:{v}"] = st
+                continue
+            found = set()
+            for w in r.json().get("results", []):
+                rec = parse_openalex(w)
+                ids = w.get("ids") or {}
+                if field == "pmid":
+                    k = (ids.get("pmid") or "").rstrip("/").rsplit("/", 1)[-1]
+                else:
+                    k = clean_doi(w.get("doi") or ids.get("doi") or "").lower()
+                if k in batch:
+                    found.add(k)
+                    cache.put(f"oa:{field}:{k}", rec)
+                    out[f"{field}:{k}"] = rec
+            for v in set(batch) - found:
+                cache.put(f"oa:{field}:{v}", {})  # remember the miss for a day
+            time.sleep(0.15)
+
+    run("pmid", need_pm)
+    run("doi", need_doi)
+    return out
+
+
+# ---------------------------------------------------------------- merging
+
+def norm_name(s: str) -> str:
+    return re.sub(r"[^a-z ]", "", (s or "").lower().replace(".", "")).strip()
+
+
+def is_me(author: str, names: list[str]) -> bool:
+    """Exact match on 'Last Initials' (so 'Towbin RB' is someone else)."""
+    a = norm_name(author)
+    return any(a == norm_name(n) for n in names)
+
+
+def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: list[str]) -> dict:
+    src = pm or cr or {}
+    it = dict(rec)
+    if src.get("title") and (rec["title_short"] or not rec["title"] or len(src["title"]) > len(rec["title"])):
+        it["title"] = src["title"]
+        it["title_short"] = False
+    it["authors"] = src.get("authors") or []
+    if not it["authors"]:
+        # Sheet only: first author + me where known.
+        fa = rec["first_author"]
+        if rec["role"] == "first" or is_me(fa, names):
+            it["authors"] = [names[0]]
+        else:
+            it["authors"] = [fa, "…", names[0]] if fa else [names[0]]
+            if rec["role"] == "senior" and fa:
+                it["authors"] = [fa, "…", names[0]]
+    it["me"] = [i for i, a in enumerate(it["authors"]) if is_me(a, names)]
+    it["abstract"] = src.get("abstract") or []
+    it["journal"] = src.get("journal") or rec["journal"]
+    it["journal_full"] = src.get("journal_full") or ""
+    it["volume"], it["issue"], it["pages"] = src.get("volume", ""), src.get("issue", ""), src.get("pages", "")
+    it["year"] = rec["year"] or src.get("year")
+    it["doi"] = rec["doi"] or src.get("doi", "")
+    it["pmcid"] = rec["pmcid"] or src.get("pmcid", "")
+    it["mesh"] = src.get("mesh", [])
+    it["keywords"] = src.get("keywords", [])
+    it["types"] = src.get("types", [])
+    it["cites"] = oa["cites"] if oa else None
+    it["is_oa"] = bool(oa and oa.get("is_oa"))
+    it["license"] = (oa or {}).get("license", "")
+    return it
+
+
+# ---------------------------------------------------------------- topics
+
+def load_topics(path: Path = ROOT / "scripts" / "topics.json") -> list[dict]:
+    rules = json.loads(path.read_text())
+    return [{"name": r["name"], "re": re.compile("|".join(r["match"]), re.I)} for r in rules]
+
+
+def topics_for(it: dict, rules: list[dict]) -> list[str]:
+    if it.get("topics_override"):
+        return it["topics_override"]
+    hay = " | ".join([it.get("title", "")] + it.get("mesh", []) + it.get("keywords", []))
+    return [r["name"] for r in rules if r["re"].search(hay)]
+
+
+# ---------------------------------------------------------------- PDFs
+
+def pdf_allowed(it: dict) -> bool:
+    """Owner's rule: post a PDF only for open-access papers, papers in PMC, or
+    rows marked PDF OK = Y. PDF OK = N always blocks."""
+    if it.get("pdf_ok") == "no":
+        return False
+    if it.get("pdf_ok") == "yes":
+        return True
+    return bool(it.get("is_oa") or it.get("pmcid") or it.get("free_text"))
+
+
+def pdf_key(pid: str, md5: str, prefix: str) -> str:
+    return f"{prefix}{pid}-{md5[:10]}.pdf"
+
+
+R2_ENV = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET")
+
+
+def r2_client(env=os.environ):
+    vals = {k: (env.get(k) or "").strip() for k in R2_ENV}
+    if not all(vals.values()):
+        return None, None
+    import boto3  # only needed in CI
+    c = boto3.client("s3", endpoint_url=f"https://{vals['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
+                     aws_access_key_id=vals["R2_ACCESS_KEY_ID"], aws_secret_access_key=vals["R2_SECRET_ACCESS_KEY"],
+                     region_name="auto")
+    return c, vals["R2_BUCKET"]
+
+
+def sync_pdfs(items: list[dict], drive: dict[str, dict], cfg: dict, gs, client, bucket) -> int:
+    """Upload allowed PDFs that aren't in R2 yet; set item['pdf']. Removes
+    PDFs under the prefix that are no longer wanted (guarded). Returns count."""
+    prefix = cfg.get("pdf_prefix", "pubs/")
+    base = cfg["pdf_url"].rstrip("/")
+    remote = set()
+    for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        remote.update(o["Key"] for o in page.get("Contents", []))
+    wanted = set()
+    for it in items:
+        f = drive.get(it["id"])
+        if not f or not pdf_allowed(it):
+            continue
+        key = pdf_key(it["id"], f["md5"], prefix)
+        if key not in remote:
+            body = download_drive_file(gs, f["fid"])
+            if body is None:
+                warn(f"Couldn't download the PDF for {it['id'].upper()}.")
+                continue
+            client.put_object(Bucket=bucket, Key=key, Body=body, ContentType="application/pdf",
+                              ContentDisposition=f'inline; filename="{it["id"]}.pdf"',
+                              CacheControl="public, max-age=31536000, immutable")
+            log(f"  uploaded PDF {it['id']}")
+        wanted.add(key)
+        it["pdf"] = f"{base}/{key}"  # e.g. https://img.alextowbin.com/pubs/pr-76-1a2b3c4d5e.pdf
+    stale = sorted(k for k in remote if k.endswith(".pdf") and k not in wanted)
+    if stale and len(stale) <= max(5, len(remote) // 2):
+        for i in range(0, len(stale), 1000):
+            client.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in stale[i:i + 1000]]})
+        log(f"  removed {len(stale)} old PDF(s)")
+    elif stale:
+        warn(f"Not removing {len(stale)} PDFs from R2 (more than half); check the Drive folder and sheet.")
+    return len(wanted)
+
+
+# ---------------------------------------------------------------- stats
+
+def h_index(cites: list[int]) -> int:
+    c = sorted((x for x in cites if x), reverse=True)
+    return sum(1 for i, x in enumerate(c, 1) if x >= i)
+
+
+def stats(items: list[dict]) -> dict:
+    years: dict[int, int] = {}
+    for it in items:
+        if it.get("year"):
+            years[it["year"]] = years.get(it["year"], 0) + 1
+    cites = [it["cites"] for it in items if it.get("cites") is not None]
+    return {
+        "total": len(items),
+        "peer": sum(1 for it in items if it["kind"] == "peer"),
+        "other": sum(1 for it in items if it["kind"] == "other"),
+        "first": sum(1 for it in items if it["role"] == "first"),
+        "senior": sum(1 for it in items if it["role"] == "senior"),
+        "pdfs": sum(1 for it in items if it.get("pdf")),
+        "citations": sum(cites) if cites else None,
+        "h_index": h_index(cites) if cites else None,
+        "years": {str(y): years[y] for y in sorted(years)},
+    }
+
+
+# Fields published in pubs.json (sheet notes, Drive data, etc. never are).
+PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
+                 "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
+                 "pdf", "cites", "topics", "role", "is_oa")
+
+
+def public_item(it: dict) -> dict:
+    it = dict(it)
+    it["url"] = it.get("link") or (f"https://doi.org/{it['doi']}" if it.get("doi") else
+                                    f"https://pubmed.ncbi.nlm.nih.gov/{it['pmid']}/" if it.get("pmid") else "")
+    it.setdefault("pdf", "")
+    return {k: it.get(k) for k in PUBLIC_FIELDS if it.get(k) not in (None, "", [])} | {"cites": it.get("cites")}
+
+
+# ---------------------------------------------------------------- demo data
+
+def demo_items(count: int, names: list[str]) -> list[dict]:
+    rnd = random.Random(7)
+    journals = ["Pediatr Radiol", "AJR Am J Roentgenol", "Radiographics", "J Digit Imaging", "Radiology",
+                "J Am Coll Radiol", "Acad Radiol", "Hepatology", "J Pediatr", "Appl Radiol", "Abdom Radiol (NY)"]
+    words = ["liver", "MR elastography", "informatics", "workflow", "children", "hepatoblastoma", "ultrasound",
+             "radiology report", "machine learning", "quality improvement", "fibrosis", "fatty liver disease",
+             "imaging", "dashboard", "enterprise imaging", "resident education", "social media", "CT dose",
+             "appendicitis", "kidney stones", "craniosynostosis", "radiation safety"]
+    surnames = ["Dillman JR", "Trout AT", "Zhang B", "Smith EA", "Lee J", "Patel S", "Garcia M", "Nguyen T",
+                "Brown K", "Kim H", "Rossi L", "Chen W", "Ali N", "Moore P"]
+    items = []
+    for i in range(count):
+        kind = "peer" if rnd.random() < 0.6 else "other"
+        year = rnd.choice(range(1998, 2027)) if rnd.random() < 0.3 else rnd.choice(range(2010, 2027))
+        k = rnd.randint(2, 8)
+        authors = rnd.sample(surnames, k)
+        pos = rnd.random()
+        role = "first" if pos < 0.3 else "senior" if pos < 0.6 else "co"
+        idx = 0 if role == "first" else k if role == "senior" else rnd.randint(1, k - 1)
+        authors.insert(idx, names[0])
+        w = rnd.sample(words, 3)
+        title = f"{w[0].capitalize()} and {w[1]} in pediatric {w[2]}: a {rnd.choice(['review', 'retrospective study', 'pictorial essay', 'single-center experience', 'case report'])}"
+        n = i + 1
+        pid = f"{'pr' if kind == 'peer' else 'npr'}-{n}"
+        cites = rnd.choice([0, 1, 2, 3, 5, 8, 12, 20, 35, 60, 110]) if rnd.random() < 0.9 else None
+        has_pdf = rnd.random() < 0.35
+        items.append({
+            "id": pid, "kind": kind, "n": n, "title": title, "authors": authors,
+            "me": [authors.index(names[0])], "journal": rnd.choice(journals), "year": year,
+            "volume": str(rnd.randint(10, 60)), "issue": str(rnd.randint(1, 12)),
+            "pages": f"{(p := rnd.randint(100, 2000))}-{p + rnd.randint(3, 12)}",
+            "citation": "", "status": "Final",
+            "abstract": [{"label": "Background", "text": "Placeholder abstract for the layout preview. " * 3},
+                         {"label": "Results", "text": "Demo data only; the real site uses PubMed abstracts. " * 2}],
+            "doi": f"10.0000/demo.{n}", "pmid": str(10000000 + n), "pmcid": "",
+            "url": f"https://doi.org/10.0000/demo.{n}", "pdf": "pdf/demo.pdf" if has_pdf else "",
+            "cites": cites, "topics": [], "role": role, "is_oa": has_pdf,
+            "mesh": [], "keywords": w, "topics_override": [],
+        })
+    return items
+
+
+DEMO_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
+            b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+
+
+# ---------------------------------------------------------------- site output
+
+def esc(s) -> str:
+    return html.escape(str(s if s is not None else ""), quote=True)
+
+
+def static_list(items: list[dict]) -> str:
+    """Plain HTML list for search engines and no-JS visitors (app.js replaces it)."""
+    out, year = [], None
+    for it in items:
+        if it.get("year") != year:
+            if year is not None:
+                out.append("</ol>")
+            year = it.get("year")
+            out.append(f'<h2 class="yr">{esc(year or "Undated")}</h2><ol class="static">')
+        url = it.get("pdf") or it.get("url") or ""
+        authors = ", ".join(it.get("authors", [])[:6]) + (" et al." if len(it.get("authors", [])) > 6 else "")
+        t = f'<a href="{esc(url)}">{esc(it["title"])}</a>' if url else esc(it["title"])
+        out.append(f'<li id="{esc(it["id"])}">{t}. {esc(authors)}. <i>{esc(it.get("journal", ""))}</i> {esc(it.get("year") or "")}.</li>')
+    if year is not None or items:
+        out.append("</ol>")
+    return "\n".join(out)
+
+
+def json_ld(cfg: dict, site_url: str) -> str:
+    data = {"@context": "https://schema.org", "@type": "ProfilePage", "url": site_url,
+            "name": f"{cfg['name']}: Publications",
+            "mainEntity": {"@type": "Person", "name": cfg["name"], "url": site_url}}
+    return json.dumps(data).replace("</", "<\\/")
+
+
+def sort_items(items: list[dict]) -> list[dict]:
+    return sorted(items, key=lambda it: (-(it.get("year") or 0), it["kind"] != "peer", -it["n"]))
+
+
+def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) -> None:
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "*.md"))
+    items = sort_items(items)
+    st = stats(items)
+    pub = [public_item(it) for it in items]
+    topics = sorted({t for it in pub for t in it.get("topics", [])})
+    payload = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "demo": demo,
+               "stats": st, "topics": topics, "items": pub}
+    (OUT / "pubs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    if demo:
+        (OUT / "pdf").mkdir(exist_ok=True)
+        (OUT / "pdf" / "demo.pdf").write_bytes(DEMO_PDF)
+
+    year = date.today().year
+    start = cfg.get("copyright_start_year") or year
+    years = f"{start}–{year}" if start < year else str(year)
+    page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home": cfg.get("home_url", "")}
+    desc = cfg.get("description", "")
+    subs = {
+        "{{TITLE}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),
+        "{{DESCRIPTION}}": esc(desc), "{{SITE_URL}}": esc(site_url), "{{YEARS}}": esc(years),
+        "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
+        "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),
+        "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
+        "{{COUNT}}": str(st["total"]), "{{VERSION}}": hashlib.sha1(json.dumps(payload).encode()).hexdigest()[:8],
+    }
+    for name in ("index.html", "404.html"):
+        t = (SITE / name).read_text()
+        for k, v in subs.items():
+            t = t.replace(k, v)
+        (OUT / name).write_text(t)
+    (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {site_url}sitemap.xml\n")
+    (OUT / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"<url><loc>{esc(site_url)}</loc><lastmod>{date.today().isoformat()}</lastmod></url></urlset>\n")
+    log(f"Built {OUT} — {st['total']} publications ({st['peer']} peer-reviewed), {st['pdfs']} PDFs")
+
+
+# ---------------------------------------------------------------- main
+
+def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dict]:
+    rules = load_topics()
+    names = cfg["author_names"]
+    pm, cr, oa = {}, {}, {}
+    if not offline:
+        pm = fetch_pubmed(sorted({r["pmid"] for r in recs if r["pmid"]}), cache)
+        cr = fetch_crossref(sorted({r["doi"] for r in recs if r["doi"] and not r["pmid"]}), cache)
+        oa = fetch_openalex(recs, cache)
+    items = []
+    for r in recs:
+        o = oa.get(f"pmid:{r['pmid']}") if r["pmid"] else None
+        if o is None and r["doi"]:
+            o = oa.get(f"doi:{r['doi'].lower()}")
+        it = merge(r, pm.get(r["pmid"]), cr.get(r["doi"].lower()) if r["doi"] else None, o, names)
+        it["topics"] = topics_for(it, rules)
+        items.append(it)
+    return items
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--demo", type=int, metavar="N", help="build with N synthetic publications (no network)")
+    ap.add_argument("--rows", type=Path, help="JSON file {tab name: [[header…], [row…]…]} instead of the sheet")
+    ap.add_argument("--offline", action="store_true", help="skip PubMed/Crossref/OpenAlex lookups")
+    args = ap.parse_args(argv)
+    cfg = load_config()
+    site_url = (os.environ.get("SITE_URL") or cfg.get("site_url") or "/").rstrip("/") + "/"
+
+    if args.demo:
+        items = demo_items(args.demo, cfg["author_names"])
+        rules = load_topics()
+        for it in items:
+            it["topics"] = topics_for(it, rules)
+        write_site(items, cfg, site_url, demo=True)
+        return 0
+
+    gs = None
+    if args.rows:
+        tabs = json.loads(args.rows.read_text())
+    else:
+        sheet_id = (os.environ.get("PUBS_SHEET_ID") or "").strip()
+        gs = google_session()
+        if not sheet_id or gs is None:
+            raise SystemExit("Missing PUBS_SHEET_ID or GOOGLE_SERVICE_ACCOUNT (repo secrets). "
+                             "For a preview without them: python scripts/build.py --demo 120")
+        tabs = read_sheet(gs, sheet_id, cfg["tabs"])
+    recs = []
+    for tab, kind in cfg["tabs"].items():
+        got = parse_rows(tabs.get(tab, []), kind)
+        log(f"{tab}: {len(got)} publications")
+        recs += got
+    if not recs:
+        raise SystemExit("No publications found in the sheet (check the tab names in config.json).")
+
+    cache = Cache()
+    items = enrich(recs, cfg, cache, args.offline)
+    cache.save()
+
+    folder = (os.environ.get("PUBS_DRIVE_FOLDER") or "").strip()
+    client, bucket = r2_client()
+    if gs and folder and client and cfg.get("pdf_url"):
+        drive = list_drive_pdfs(gs, folder)
+        log(f"Drive: {len(drive)} PDFs named PR-/NPR-")
+        n = sync_pdfs(items, drive, cfg, gs, client, bucket)
+        log(f"PDFs published: {n}")
+    elif not args.rows:
+        warn("PDFs skipped: needs PUBS_DRIVE_FOLDER, the R2_* secrets and config pdf_url.")
+    write_site(items, cfg, site_url)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
