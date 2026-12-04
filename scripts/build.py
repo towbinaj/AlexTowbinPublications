@@ -94,7 +94,7 @@ COLUMNS = {
     "final citation": "citation", "in cv": "in_cv",
     "free full text downloaded": "free_text", "article link doi or journal site": "link",
     "article link": "link", "topics": "topics", "pdf ok": "pdf_ok", "hide": "hide",
-    "show on site": "show",
+    "show on site": "show", "trainee mentorship": "trainee", "trainee": "trainee", "featured": "featured",
 }
 
 
@@ -194,6 +194,8 @@ def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
             "free_text": yes(row.get("free_text")),
             "pdf_ok": "yes" if yes(row.get("pdf_ok")) else ("no" if no(row.get("pdf_ok")) else ""),
             "topics_override": [t.strip() for t in re.split(r"[;,]", row.get("topics", "")) if t.strip()],
+            "trainee": yes(row.get("trainee")),
+            "featured": yes(row.get("featured")),
         }
         out.append(rec)
     return out
@@ -477,6 +479,8 @@ def parse_openalex(work: dict) -> dict:
         "is_oa": bool(oa.get("is_oa")),
         "oa_status": oa.get("oa_status") or "",
         "license": lic,
+        "by_year": {str(c["year"]): int(c.get("cited_by_count") or 0)
+                    for c in (work.get("counts_by_year") or []) if c.get("year") and c.get("cited_by_count")},
         "open_license": open_license(lic),
     }
 
@@ -486,7 +490,7 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
     out, need_pm, need_doi = {}, [], []
     for it in items:
         for key in ([f"pmid:{it['pmid']}"] if it.get("pmid") else []) + ([f"doi:{it['doi'].lower()}"] if it.get("doi") else []):
-            v = cache.get(f"oa2:{key}", CITES_TTL)
+            v = cache.get(f"oa3:{key}", CITES_TTL)
             if v is not None:  # {} = remembered miss
                 if v:
                     out[key] = v
@@ -502,11 +506,11 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
             batch = vals[i:i + 50]
             r = http("GET", "https://api.openalex.org/works",
                      params={"filter": f"{field}:" + "|".join(batch), "per-page": 50,
-                             "select": "ids,doi,cited_by_count,open_access,best_oa_location,primary_location,locations"})
+                             "select": "ids,doi,cited_by_count,counts_by_year,open_access,best_oa_location,primary_location,locations"})
             if r is None or r.status_code != 200:
                 warn("OpenAlex lookup failed; citation counts may be out of date.")
                 for v in batch:
-                    st = cache.stale(f"oa2:{field}:{v}")
+                    st = cache.stale(f"oa3:{field}:{v}")
                     if st:
                         out[f"{field}:{v}"] = st
                 continue
@@ -520,10 +524,10 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
                     k = clean_doi(w.get("doi") or ids.get("doi") or "").lower()
                 if k in batch:
                     found.add(k)
-                    cache.put(f"oa2:{field}:{k}", rec)
+                    cache.put(f"oa3:{field}:{k}", rec)
                     out[f"{field}:{k}"] = rec
             for v in set(batch) - found:
-                cache.put(f"oa2:{field}:{v}", {})  # remember the miss for a day
+                cache.put(f"oa3:{field}:{v}", {})  # remember the miss for a day
             time.sleep(0.15)
 
     run("pmid", need_pm)
@@ -579,6 +583,7 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
     it["is_oa"] = bool(oa and oa.get("is_oa"))
     it["license"] = (oa or {}).get("license", "")
     it["open_license"] = bool(oa and oa.get("open_license"))
+    it["cites_by_year"] = (oa or {}).get("by_year") or {}
     return it
 
 
@@ -689,13 +694,27 @@ def stats(items: list[dict]) -> dict:
         "citations": sum(cites) if cites else None,
         "h_index": h_index(cites) if cites else None,
         "years": {str(y): years[y] for y in sorted(years)},
+        "trainee": sum(1 for it in items if it.get("trainee")),
+        "cites_by_year": cites_by_year(items),
     }
+
+
+def cites_by_year(items: list[dict], span: int = 12) -> dict:
+    """Citations received per year across all papers (OpenAlex), last `span` years."""
+    tot: dict[int, int] = {}
+    for it in items:
+        for y, n in (it.get("cites_by_year") or {}).items():
+            tot[int(y)] = tot.get(int(y), 0) + int(n)
+    if not tot:
+        return {}
+    last = max(tot)
+    return {str(y): tot.get(y, 0) for y in range(last - span + 1, last + 1)}
 
 
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "topics", "role", "is_oa")
+                 "pdf", "cites", "topics", "role", "is_oa", "trainee", "featured", "new", "page")
 
 
 def public_item(it: dict) -> dict:
@@ -705,7 +724,8 @@ def public_item(it: dict) -> dict:
         f"https://doi.org/{it['doi']}" if it.get("doi") else
         f"https://pubmed.ncbi.nlm.nih.gov/{it['pmid']}/" if it.get("pmid") else "")
     it.setdefault("pdf", "")
-    return {k: it.get(k) for k in PUBLIC_FIELDS if it.get(k) not in (None, "", [])} | {"cites": it.get("cites")}
+    it["page"] = f"p/{it['id']}/"
+    return {k: it.get(k) for k in PUBLIC_FIELDS if it.get(k) not in (None, "", [], False)} | {"cites": it.get("cites")}
 
 
 # ---------------------------------------------------------------- demo data
@@ -748,6 +768,9 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "url": f"https://doi.org/10.0000/demo.{n}", "pdf": "pdf/demo.pdf" if has_pdf else "",
             "cites": cites, "topics": [], "role": role, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
+            "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40),
+            "new": year >= 2025 and rnd.random() < 0.5,
+            "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
         })
     return items
 
@@ -771,9 +794,8 @@ def static_list(items: list[dict]) -> str:
                 out.append("</ol>")
             year = it.get("year")
             out.append(f'<h2 class="yr">{esc(year or "Undated")}</h2><ol class="static">')
-        url = it.get("pdf") or it.get("url") or ""
         authors = ", ".join(it.get("authors", [])[:6]) + (" et al." if len(it.get("authors", [])) > 6 else "")
-        t = f'<a href="{esc(url)}">{esc(it["title"])}</a>' if url else esc(it["title"])
+        t = f'<a href="p/{esc(it["id"])}/">{esc(it["title"])}</a>'
         out.append(f'<li id="{esc(it["id"])}">{t}. {esc(authors)}. <i>{esc(it.get("journal", ""))}</i> {esc(it.get("year") or "")}.</li>')
     if year is not None or items:
         out.append("</ol>")
@@ -794,7 +816,7 @@ def sort_items(items: list[dict]) -> list[dict]:
 def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
-    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "*.md"))
+    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "*.md"))
     items = sort_items(items)
     st = stats(items)
     pub = [public_item(it) for it in items]
@@ -811,7 +833,11 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     year = date.today().year
     start = cfg.get("copyright_start_year") or year
     years = f"{start}–{year}" if start < year else str(year)
-    page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home_url": cfg.get("home_url", "")}
+    counter = goatcounter_url(cfg)
+    profiles = [{"name": str(p["name"])[:40], "url": p["url"]} for p in cfg.get("profiles", [])
+                if isinstance(p, dict) and p.get("name") and safe_url(p.get("url", ""))]
+    page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home_url": cfg.get("home_url", ""),
+                "profiles": profiles, "goatcounter": counter, "goatcounter_prefix": cfg.get("goatcounter_prefix", "")}
     desc = cfg.get("description", "")
     subs = {
         "{{TITLE}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),
@@ -819,7 +845,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),
         "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
-        "{{COUNT}}": str(st["total"]), "{{VERSION}}": hashlib.sha1(json.dumps(payload).encode()).hexdigest()[:8],
+        "{{COUNT}}": str(st["total"]), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
+            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html"))).hexdigest()[:8]),
     }
     for name in ("index.html", "404.html"):
         t = (SITE / name).read_text()
@@ -827,10 +854,246 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
             t = t.replace(k, v)
         (OUT / name).write_text(t)
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {site_url}sitemap.xml\n")
+    # One page per paper (share links, Google Scholar), plus the sitemap and feed.
+    pcfg = dict(cfg, _topic_colors=colors, _years=years)
+    template = (SITE / "paper.html").read_text()
+    for it in pub:
+        d = OUT / "p" / it["id"]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "index.html").write_text(paper_page(it, pcfg, site_url, template, version))
+    today = date.today().isoformat()
+    urls = [site_url] + [f"{site_url}p/{it['id']}/" for it in pub]
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f"<url><loc>{esc(site_url)}</loc><lastmod>{date.today().isoformat()}</lastmod></url></urlset>\n")
+        + "".join(f"<url><loc>{esc(u)}</loc><lastmod>{today}</lastmod></url>" for u in urls) + "</urlset>\n")
+    (OUT / "feed.xml").write_text(atom_feed(items, cfg, site_url))
     log(f"Built {OUT} — {st['total']} publications ({st['peer']} peer-reviewed), {st['pdfs']} PDFs")
+
+
+# ---------------------------------------------------------------- "new" papers
+
+NEW_DAYS = 60
+
+
+def mark_new(items: list[dict], cache: "Cache", now: float | None = None) -> int:
+    """Remember when each paper first appeared (kept in the metadata cache).
+    'New' = first seen in the last NEW_DAYS days and from this year or last
+    (so old papers added to the sheet later aren't flagged). The first run
+    records everything as already known."""
+    now = now or time.time()
+    seen = cache.data.get("_seen")
+    first_run = not isinstance(seen, dict)
+    if first_run:
+        seen = {}
+    this_year = datetime.fromtimestamp(now, timezone.utc).year
+    n = 0
+    for it in items:
+        t = seen.setdefault(it["id"], 0 if first_run else now)
+        it["first_seen"] = t
+        it["new"] = bool(t and now - t < NEW_DAYS * 86400 and (it.get("year") or 0) >= this_year - 1)
+        n += it["new"]
+    cache.data["_seen"] = seen
+    return n
+
+
+# ---------------------------------------------------------------- link check
+
+LINK_OK_TTL = 3 * 86400
+LINK_BAD_TTL = 86400
+
+
+def link_status(url: str) -> str:
+    """'ok', 'broken' (404/410, or the site doesn't exist) or 'unknown'
+    (blocked, rate-limited, timed out, server error: not reported)."""
+    try:
+        r = requests.get(url, timeout=20, allow_redirects=True, stream=True,
+                         headers={"User-Agent": "Mozilla/5.0 (compatible; link-check; +https://publications.alextowbin.com/)"})
+        r.close()
+    except requests.exceptions.ConnectionError as e:
+        return "broken" if "Name or service not known" in str(e) or "NameResolution" in str(e) or "getaddrinfo" in str(e) else "unknown"
+    except requests.RequestException:
+        return "unknown"
+    if r.status_code in (404, 410):
+        return "broken"
+    return "ok" if r.status_code < 400 else "unknown"
+
+
+def check_links(items: list[dict], cache: "Cache", check=link_status, workers: int = 12) -> list[dict]:
+    """Check each sheet Article link (cached for days); return broken items."""
+    from concurrent.futures import ThreadPoolExecutor
+    urls = sorted({it["link"] for it in items if it.get("link")})
+    status, todo = {}, []
+    for u in urls:
+        st = cache.get(f"lk:{u}", LINK_OK_TTL)
+        if st == "broken" and cache.get(f"lk:{u}", LINK_BAD_TTL) is None:
+            st = None  # re-check broken ones daily
+        if st is None:
+            todo.append(u)
+        else:
+            status[u] = st
+    if todo:
+        with ThreadPoolExecutor(workers) as ex:
+            for u, st in zip(todo, ex.map(check, todo)):
+                status[u] = st
+                cache.put(f"lk:{u}", st)
+    return [it for it in items if it.get("link") and status.get(it["link"]) == "broken"]
+
+
+def report_links(broken: list[dict], env=os.environ) -> None:
+    """Warnings on the Actions run, plus a table in the run's summary page."""
+    if not broken:
+        log("Links: no broken Article links found")
+        return
+    broken = sorted(broken, key=lambda it: (it["kind"], it["n"]))
+    warn(f"{len(broken)} Article link(s) in the sheet look broken (404 or site gone); see the run summary.")
+    for it in broken[:20]:
+        print(f"::warning::Broken link {KINDS[it['kind']]}-{it['n']}: {it['link']}", flush=True)
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path:
+        def cell(s):
+            return str(s).replace("|", "\\|").replace("\n", " ")
+        rows = ["## Broken Article links", "", f"{len(broken)} link(s) returned 404 or point to a site that no longer exists. "
+                "Fix them in the sheet's *Article link* column (or add the PDF to the Drive folder).", "",
+                "| CV # | Title | Link | PDF on site |", "|---|---|---|---|"]
+        rows += [f"| {KINDS[it['kind']]}-{it['n']} | {cell(it['title'][:90])} | {cell(it['link'])} | {'yes' if it.get('pdf') else 'no'} |"
+                 for it in broken]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
+
+
+# ---------------------------------------------------------------- per-paper pages + feed
+
+GOATCOUNTER_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,48}")
+
+
+def goatcounter_url(cfg: dict) -> str:
+    code = str(cfg.get("goatcounter") or "").strip().lower()
+    return f"https://{code}.goatcounter.com/count" if GOATCOUNTER_RE.fullmatch(code) else ""
+
+
+def scholar_name(a: str) -> str:
+    """'Towbin AJ' -> 'Towbin, AJ' (Google Scholar's citation_author)."""
+    m = re.match(r"^(.*\S)\s+([A-Z]{1,4})$", a.strip())
+    return f"{m.group(1)}, {m.group(2)}" if m else a.strip()
+
+
+def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) -> str:
+    authors = [a for a in it.get("authors", []) if a and a != "…"]
+    page_url = f"{site_url}p/{it['id']}/"
+    kind = "Peer-reviewed" if it["kind"] == "peer" else "Publication"
+    venue_bits = [it.get("journal") or ""]
+    if it.get("year"):
+        venue_bits.append(str(it["year"]))
+    src = ""
+    if it.get("volume"):
+        src = it["volume"] + (f"({it['issue']})" if it.get("issue") else "") + (f":{it['pages']}" if it.get("pages") else "")
+    abstract_txt = " ".join(s["text"] for s in it.get("abstract", []))
+    desc = (abstract_txt[:290].rsplit(" ", 1)[0] + "…") if len(abstract_txt) > 300 else abstract_txt
+    desc = desc or f"{', '.join(authors[:4])}{' et al.' if len(authors) > 4 else ''}. {it.get('journal', '')} {it.get('year') or ''}."
+    meta = [("citation_title", it["title"])] + [("citation_author", scholar_name(a)) for a in authors]
+    if it.get("year"):
+        meta.append(("citation_publication_date", str(it["year"])))
+    for k, v in (("citation_journal_title", it.get("journal_full") or it.get("journal")),
+                 ("citation_journal_abbrev", it.get("journal")), ("citation_volume", it.get("volume")),
+                 ("citation_issue", it.get("issue")), ("citation_doi", it.get("doi")), ("citation_pmid", it.get("pmid")),
+                 ("citation_abstract_html_url", page_url), ("citation_pdf_url", it.get("pdf"))):
+        if v:
+            meta.append((k, v))
+    pg = (it.get("pages") or "").split("-")
+    if pg[0]:
+        meta.append(("citation_firstpage", pg[0]))
+    if len(pg) > 1 and pg[1]:
+        meta.append(("citation_lastpage", pg[1]))
+    scholar = "\n".join(f'<meta name="{k}" content="{esc(v)}">' for k, v in meta)
+    ld = {"@context": "https://schema.org", "@type": "ScholarlyArticle", "headline": it["title"][:250], "url": page_url,
+          "author": [{"@type": "Person", "name": a} for a in authors[:50]],
+          "isPartOf": {"@type": "Periodical", "name": it.get("journal_full") or it.get("journal") or ""}}
+    if it.get("year"):
+        ld["datePublished"] = str(it["year"])
+    if it.get("doi"):
+        ld["sameAs"] = f"https://doi.org/{it['doi']}"
+    if abstract_txt:
+        ld["abstract"] = abstract_txt[:5000]
+    me = set(it.get("me", []))
+    au_html = ", ".join(f'<strong class="me">{esc(a)}</strong>' if i in me else esc(a)
+                        for i, a in enumerate(it.get("authors", [])))
+    venue = f"<i>{esc(it.get('journal', ''))}</i>" + (" · " + esc("; ".join(x for x in [str(it.get('year') or ''), src] if x)) if it.get("year") or src else "")
+    acts = []
+    pdf = it.get("pdf") or ""
+    if pdf and not re.match(r"^https?://", pdf):
+        pdf = "../../" + pdf  # demo builds use a relative path
+    if pdf:
+        acts.append(f'<a class="btn primary b-pdf" href="{esc(pdf)}">Read PDF</a>')
+    if it.get("url"):
+        acts.append(f'<a class="btn{" primary" if not it.get("pdf") else ""}" href="{esc(it["url"])}" rel="noopener">View at journal ↗</a>')
+    acts.append(f'<a class="btn ghost" href="../../#{esc(it["id"])}">Cite &amp; share</a>')
+    abstract = ""
+    if it.get("abstract"):
+        ps = "".join(f"<p>{'<b>' + esc(s['label']) + '.</b> ' if s.get('label') else ''}{esc(s['text'])}</p>" for s in it["abstract"])
+        abstract = f'<section class="abstract"><h2>Abstract</h2>{ps}</section>'
+    topics = "".join(f'<a class="chip t{cfg["_topic_colors"].get(t, 7)}" href="../../?topic={esc(requests.utils.quote(t))}">{esc(t)}</a>'
+                     for t in it.get("topics", []))
+    ids = []
+    if it.get("doi"):
+        ids.append(f'<a class="id" href="https://doi.org/{esc(it["doi"])}">DOI {esc(it["doi"])}</a>')
+    if it.get("pmid"):
+        ids.append(f'<a class="id" href="https://pubmed.ncbi.nlm.nih.gov/{esc(it["pmid"])}/">PMID {esc(it["pmid"])}</a>')
+    if it.get("pmcid"):
+        ids.append(f'<a class="id" href="https://pmc.ncbi.nlm.nih.gov/articles/{esc(it["pmcid"])}/">{esc(it["pmcid"])}</a>')
+    if it.get("cites") is not None:
+        ids.append(f'<span class="id">{it["cites"]:,} citations</span>')
+    counter = goatcounter_url(cfg)
+    prefix = cfg.get("goatcounter_prefix", "")
+    title = f"{it['title']} · {cfg['name']}"
+    # Same rules as app.js: skip Do Not Track, local previews and the owner's browser (#nocount).
+    pixel = ("<script>(function(){try{if(localStorage.getItem('at-no-count')==='1')return}catch(e){}"
+             "if(navigator.doNotTrack==='1'||/^(localhost|127\\.|\\[::1\\])/.test(location.hostname))return;"
+             "var q=new URLSearchParams({p:" + json.dumps(prefix + "/p/" + it["id"] + "/") + ",t:document.title,"
+             "s:screen.width+','+screen.height+','+(devicePixelRatio||1),r:document.referrer,rnd:Math.random().toString(36).slice(2)});"
+             "var i=new Image();i.referrerPolicy='no-referrer-when-downgrade';i.src=" + json.dumps(counter) + "+'?'+q})();</script>") if counter else ""
+    badges = []
+    if it.get("trainee"):
+        badges.append('<span class="tag trainee">Trainee</span>')
+    if it.get("new"):
+        badges.append('<span class="tag new">New</span>')
+    vals = {
+        "{{PAGE_TITLE}}": esc(title), "{{DESCRIPTION}}": esc(desc), "{{PAGE_URL}}": esc(page_url),
+        "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{OG_TITLE}}": esc(it["title"]),
+        "{{SCHOLAR}}": scholar, "{{JSONLD}}": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"),
+        "{{EYEBROW}}": esc(" · ".join(x for x in [kind, str(it.get("year") or "")] if x)),
+        "{{TITLE}}": esc(it["title"]), "{{AUTHORS}}": au_html, "{{VENUE}}": venue, "{{BADGES}}": "".join(badges),
+        "{{ACTIONS}}": "".join(acts), "{{ABSTRACT}}": abstract or '<p class="noabs">No abstract available.</p>',
+        "{{TOPICS}}": topics, "{{IDS}}": "".join(ids), "{{ID}}": esc(it["id"]), "{{PIXEL}}": pixel,
+        "{{VERSION}}": version, "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
+        "{{YEARS}}": esc(cfg["_years"]),
+    }
+    out = template
+    for k, v in vals.items():
+        out = out.replace(k, v)
+    return out
+
+
+def atom_feed(items: list[dict], cfg: dict, site_url: str, limit: int = 40) -> str:
+    """Newest papers first (first seen, then year)."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    top = sorted(items, key=lambda it: (-(it.get("first_seen") or 0), -(it.get("year") or 0), it["kind"] != "peer", -it["n"]))[:limit]
+
+    def ts(it):
+        t = it.get("first_seen") or 0
+        if t:
+            return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return f"{it.get('year') or 2000}-01-01T00:00:00Z"
+    entries = []
+    for it in top:
+        url = f"{site_url}p/{it['id']}/"
+        au = [a for a in it.get("authors", []) if a != "…"]
+        summ = f"{', '.join(au[:6])}{' et al.' if len(au) > 6 else ''}. {it.get('journal', '')} {it.get('year') or ''}."
+        entries.append(f"<entry><title>{esc(it['title'])}</title><link href=\"{esc(url)}\"/><id>{esc(url)}</id>"
+                       f"<updated>{ts(it)}</updated><summary>{esc(summ)}</summary></entry>")
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">'
+            f"<title>{esc(cfg['title'])}</title><link href=\"{esc(site_url)}\"/>"
+            f"<link rel=\"self\" href=\"{esc(site_url)}feed.xml\"/><id>{esc(site_url)}</id><updated>{now}</updated>"
+            f"<author><name>{esc(cfg['name'])}</name></author>" + "".join(entries) + "</feed>\n")
 
 
 # ---------------------------------------------------------------- main
@@ -906,6 +1169,14 @@ def main(argv=None) -> int:
 
     cache = Cache()
     items = enrich(recs, cfg, cache, args.offline)
+    n_new = mark_new(items, cache)
+    log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")
+    broken = None
+    if not args.offline:
+        try:
+            broken = check_links(items, cache)
+        except Exception as e:  # never fail the build over the link report
+            warn(f"Link check skipped: {type(e).__name__}")
     cache.save()
 
     folder = google_id(os.environ.get("PUBS_DRIVE_FOLDER"))
@@ -917,6 +1188,8 @@ def main(argv=None) -> int:
         log(f"PDFs published: {n}")
     elif not args.rows:
         warn("PDFs skipped: needs PUBS_DRIVE_FOLDER, the R2_* secrets and config pdf_url.")
+    if broken is not None:
+        report_links(broken)
     write_site(items, cfg, site_url)
     return 0
 

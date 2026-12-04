@@ -7,6 +7,24 @@ to show the abstract, a citation in AMA, APA, BibTeX or RIS format, a
 **Copy link**, and
 **Read PDF** (where the license allows) or **View at journal**.
 
+Also on the site:
+- **A page per paper** (`/p/pr-76/`): what Share and Copy link point to. Each
+  has a preview card for social media and the `citation_*` tags Google
+  Scholar reads, and all of them are listed in `sitemap.xml`.
+- **Selected publications**: papers marked `Featured` = Y in the sheet (up to
+  six), or the six most cited if none are marked.
+- **Quick filters** (Most cited, New, Full text, With trainees), a
+  **Mentorship** filter, and **Export** of the papers shown (BibTeX, RIS or
+  AMA text).
+- **New** badges for papers first seen in the last 60 days (and from this year
+  or last), and an Atom feed of new papers at `/feed.xml`.
+- A citations-per-year chart under the Citations count (OpenAlex).
+- Profile links under the tagline (`profiles` in `config.json`).
+- Visit counts with GoatCounter (`goatcounter` in `config.json`, the same
+  account as the photo site; pages are counted under `/publications/…`). No
+  cookies. Visit the site once with `#nocount` to stop counting your own
+  browser.
+
 A GitHub Action rebuilds the site every hour (best effort), on every push to
 `main`, and from the **Run workflow** button:
 
@@ -41,6 +59,8 @@ order doesn't matter.
 | `Topics` | `Liver & biliary; Informatics` | Replaces the automatic topics for that paper. |
 | `Hide` | `Y` | Leaves the row off the site. |
 | `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
+| `Featured` | `Y` | Shows the paper under *Selected publications* (up to six). |
+| `Trainee mentorship` | `Y` | Adds a *Trainee* badge and includes it in the *With trainees* filter. |
 
 The **Notes** column is never read or published.
 
@@ -61,6 +81,12 @@ Per-journal exceptions in `config.json`:
 A paper without a posted PDF links to its **Article link** from the sheet
 (or, if that's empty, its DOI or PubMed page). To fix a link that doesn't
 work, change it in the sheet.
+
+### Broken-link report
+Each build checks the sheet's *Article link* URLs (each one about every three
+days). Links that return 404 or point to a site that no longer exists appear
+as warnings on the Actions run and in a table on the run's summary page. Links
+that block robots or time out aren't reported.
 
 ## Privacy
 The sheet ID, the Drive folder ID and the Google key exist only as **GitHub

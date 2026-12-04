@@ -310,3 +310,99 @@ def test_rows_build_offline(tmp_path, monkeypatch):
 def test_cite_js():
     r = subprocess.run(["node", str(ROOT / "tests" / "cite.test.js")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# ---------------------------------------------------------------- features: new, links, paper pages, feed
+
+def test_mark_new_first_run_then_new(tmp_path):
+    now = 1_800_000_000  # 2027
+    c = build.Cache(tmp_path / "m.json", now=now)
+    items = [{"id": "pr-1", "year": 2027}, {"id": "pr-2", "year": 2010}]
+    assert build.mark_new(items, c, now=now) == 0  # first run: everything is already known
+    items += [{"id": "pr-3", "year": 2027}, {"id": "pr-4", "year": 2001}]
+    assert build.mark_new(items, c, now=now + 86400) == 1
+    assert [it["new"] for it in items] == [False, False, True, False]  # old paper added late isn't "new"
+    later = [dict(it) for it in items]
+    build.mark_new(later, c, now=now + 90 * 86400)
+    assert not any(it["new"] for it in later)  # expires after NEW_DAYS
+
+
+def test_check_links_reports_only_broken_and_caches(tmp_path):
+    c = build.Cache(tmp_path / "m.json", now=1000)
+    items = [{"id": "pr-1", "kind": "peer", "n": 1, "link": "https://a.example/ok"},
+             {"id": "pr-2", "kind": "peer", "n": 2, "link": "https://a.example/gone"},
+             {"id": "pr-3", "kind": "other", "n": 3, "link": "https://a.example/blocked"},
+             {"id": "pr-4", "kind": "peer", "n": 4, "link": ""}]
+    seen = []
+
+    def fake(u):
+        seen.append(u)
+        return {"ok": "ok", "gone": "broken", "blocked": "unknown"}[u.rsplit("/", 1)[1]]
+    broken = build.check_links(items, c, check=fake, workers=2)
+    assert [it["id"] for it in broken] == ["pr-2"] and len(seen) == 3
+    seen.clear()
+    assert [it["id"] for it in build.check_links(items, c, check=fake)] == ["pr-2"]
+    assert seen == []  # cached
+
+
+def test_report_links_writes_summary(tmp_path, capsys):
+    summ = tmp_path / "summary.md"
+    build.report_links([{"kind": "peer", "n": 7, "title": "A | title", "link": "https://x.example/1", "pdf": ""}],
+                       env={"GITHUB_STEP_SUMMARY": str(summ)})
+    out = capsys.readouterr().out
+    assert "::warning::Broken link PR-7: https://x.example/1" in out
+    text = summ.read_text()
+    assert "| PR-7 | A \\| title | https://x.example/1 | no |" in text
+
+
+def test_scholar_name_and_goatcounter():
+    assert build.scholar_name("Towbin AJ") == "Towbin, AJ"
+    assert build.scholar_name("van der Berg JA") == "van der Berg, JA"
+    assert build.scholar_name("Consortium") == "Consortium"
+    assert build.goatcounter_url({"goatcounter": "towbinaj"}) == "https://towbinaj.goatcounter.com/count"
+    assert build.goatcounter_url({"goatcounter": "evil.com/x"}) == ""
+    assert build.goatcounter_url({}) == ""
+
+
+def test_cites_by_year():
+    items = [{"cites_by_year": {"2020": 2, "2022": 5}}, {"cites_by_year": {"2022": 1}}, {}]
+    assert build.cites_by_year(items, span=4) == {"2019": 0, "2020": 2, "2021": 0, "2022": 6}
+    assert build.cites_by_year([{}]) == {}
+
+
+def test_paper_page_scholar_meta_and_escaping():
+    it = {"id": "pr-9", "kind": "peer", "n": 9, "title": 'Liver <b>MR</b> "elastography"', "authors": ["Smith J", "Towbin AJ"],
+          "me": [1], "journal": "Pediatr Radiol", "journal_full": "Pediatric radiology", "year": 2021, "volume": "51",
+          "issue": "3", "pages": "100-108", "doi": "10.1/x", "pmid": "123", "pdf": "https://img.example/pubs/pr-9-abc.pdf",
+          "url": "https://doi.org/10.1/x", "abstract": [{"label": "Purpose", "text": "To test."}], "topics": ["MRI"],
+          "cites": 12, "trainee": True}
+    cfg = {"name": "Alex Towbin", "title": "Pubs", "_topic_colors": {"MRI": 1}, "_years": "2026",
+           "goatcounter": "towbinaj", "goatcounter_prefix": "/publications"}
+    tpl = (build.SITE / "paper.html").read_text()
+    out = build.paper_page(it, cfg, "https://pubs.example/", tpl, "v1")
+    assert "{{" not in out and "<b>MR</b>" not in out
+    for m in ('name="citation_author" content="Towbin, AJ"', 'name="citation_firstpage" content="100"',
+              'name="citation_lastpage" content="108"', 'name="citation_pdf_url" content="https://img.example/pubs/pr-9-abc.pdf"',
+              'name="citation_journal_title" content="Pediatric radiology"', 'href="https://pubs.example/p/pr-9/"',
+              '<strong class="me">Towbin AJ</strong>', "Trainee", "/publications/p/pr-9/"):
+        assert m in out, m
+    ld = json.loads(out.split('<script type="application/ld+json">')[1].split("</script>")[0])
+    assert ld["@type"] == "ScholarlyArticle" and ld["sameAs"] == "https://doi.org/10.1/x"
+
+
+def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
+    out = tmp_path / "_site"
+    monkeypatch.setattr(build, "OUT", out)
+    assert build.main(["--demo", "12"]) == 0
+    data = json.loads((out / "pubs.json").read_text())
+    for it in data["items"]:
+        page = (out / it["page"] / "index.html").read_text()
+        assert "{{" not in page and "citation_title" in page
+    import xml.dom.minidom
+    sm = xml.dom.minidom.parse(str(out / "sitemap.xml"))
+    assert len(sm.getElementsByTagName("url")) == 13
+    feed = xml.dom.minidom.parse(str(out / "feed.xml"))
+    assert len(feed.getElementsByTagName("entry")) == 12
+    assert not (out / "paper.html").exists()
+    cfg = json.loads((out / "index.html").read_text().split('id="site-config" type="application/json">')[1].split("</script>")[0])
+    assert cfg["goatcounter"].endswith(".goatcounter.com/count") and cfg["profiles"]

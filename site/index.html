@@ -15,6 +15,7 @@
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/atom+xml" title="New publications" href="feed.xml">
 <script>
   // Theme before first paint: saved choice, else the device setting.
   (function () {
@@ -58,6 +59,7 @@
       <p class="eyebrow">Publications</p>
       <h1>{{NAME}}</h1>
       <p class="tagline">{{TAGLINE}}</p>
+      <p class="profiles" id="profiles"></p>
     </div>
   </div>
   <div class="wrap">
@@ -92,13 +94,24 @@
     <section class="fgroup"><h3>Type</h3><div id="f-kind"></div></section>
     <section class="fgroup"><h3>My role</h3><div id="f-role"></div></section>
     <section class="fgroup"><h3>Full text</h3><div id="f-pdf"></div></section>
+    <section class="fgroup" id="g-trainee" hidden><h3>Mentorship</h3><div id="f-trainee"></div></section>
     <section class="fgroup"><h3>Topic</h3><div id="f-topic"></div></section>
   </aside>
 
-  <section class="results" id="results" aria-live="polite" aria-busy="true">
+  <section class="results" id="results" aria-busy="true">
+    <section class="featured" id="featured" aria-label="Featured publications" hidden></section>
+    <div class="quick" id="quick" role="group" aria-label="Quick filters"></div>
     <div class="toolbar">
       <button type="button" class="filters-open" id="filters-open">Filters<span id="fcount"></span></button>
-      <p class="count" id="count">{{COUNT}} publications</p>
+      <p class="count" id="count" aria-live="polite">{{COUNT}} publications</p>
+      <div class="export">
+        <button type="button" class="btn ghost small" id="export" aria-expanded="false" aria-controls="export-menu" title="Download the publications shown">Export</button>
+        <div class="export-menu" id="export-menu" hidden>
+          <button type="button" data-f="bib">BibTeX (.bib)</button>
+          <button type="button" data-f="ris">RIS (EndNote, Zotero)</button>
+          <button type="button" data-f="txt">Text (AMA style)</button>
+        </div>
+      </div>
       <label class="sort">Sort
         <select id="sort">
           <option value="new">Newest</option>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{PAGE_TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<link rel="canonical" href="{{PAGE_URL}}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="{{SITE_NAME}}">
+<meta property="og:title" content="{{OG_TITLE}}">
+<meta property="og:description" content="{{DESCRIPTION}}">
+<meta property="og:url" content="{{PAGE_URL}}">
+<meta name="twitter:card" content="summary">
+<meta name="color-scheme" content="light dark">
+<!-- Google Scholar -->
+{{SCHOLAR}}
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/atom+xml" title="New publications" href="../../feed.xml">
+<script>
+  (function () {
+    try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  })();
+</script>
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<link rel="stylesheet" href="../../style.css?v={{VERSION}}">
+<script type="application/ld+json">{{JSONLD}}</script>
+</head>
+<body class="paper-page">
+<header class="topbar" id="bar">
+  <div class="wrap bar-in">
+    <a class="bar-name" href="../../">{{NAME}}</a>
+    <span class="bar-sub">Publications</span>
+    <div class="bar-tools"><a class="pill" href="../../">All publications</a></div>
+  </div>
+</header>
+
+<main class="wrap paper">
+  <p class="eyebrow">{{EYEBROW}}</p>
+  <h1 class="ptitle">{{TITLE}}</h1>
+  <p class="authors">{{AUTHORS}}</p>
+  <p class="venue">{{VENUE}}</p>
+  <div class="badges">{{BADGES}}</div>
+  <div class="actions">{{ACTIONS}}</div>
+  {{ABSTRACT}}
+  <div class="topics">{{TOPICS}}</div>
+  <p class="ids">{{IDS}}</p>
+  <p class="back"><a href="../../#{{ID}}">← See it in the full list</a></p>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Citation data from PubMed, Crossref and OpenAlex. Full text is posted only where the publisher's license allows.</p>
+    <p>Articles are © their publishers or authors as noted on each article. Site © {{YEARS}} {{COPYRIGHT}}. All rights reserved.</p>
+  </div>
+</footer>
+{{PIXEL}}
+</body>
+</html>

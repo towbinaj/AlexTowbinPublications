@@ -38,7 +38,8 @@ This repo will be **public** (GitHub Pages).
   compact search once the big one scrolls away, theme toggle; `#sitebar` nav
   for the other sites). Then stats strip, search, a filter sidebar (year histogram, type,
   role, full text, topic), and a list grouped by year. Details **expand in
-  place** (no per-paper pages). Extras: citation counts (OpenAlex) and a Cite
+  place**. Each paper also gets a static page `p/<id>/` (owner asked,
+  2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
   menu. CV numbers show only in the expanded details.
 - Topics: automatic from MeSH, keywords and title via `scripts/topics.json`;
   the sheet's `Topics` column overrides.
@@ -46,6 +47,12 @@ This repo will be **public** (GitHub Pages).
 - Separate from the other alextowbin.com sites for now. **Keep the hook**:
   `#sitebar` (in the top bar) plus `config.json` `sites` and `home_url`
   (the bar name links to `home_url`).
+- Extras (owner asked, 2026-12-04): sheet columns `Trainee mentorship`
+  (badge + filter) and `Featured` (strip; falls back to most cited), New
+  badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml`,
+  broken-link report in the run summary, Export, profile pills
+  (`profiles`), GoatCounter (`goatcounter`, prefix `/publications`; same
+  no-count rules as the photo site), citations-per-year sparkline.
 - Low maintenance: no expiring tokens. The service-account key doesn't expire.
 
 ## Conventions
