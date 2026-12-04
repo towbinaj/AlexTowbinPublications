@@ -1005,6 +1005,26 @@ def profiles_html(cfg: dict, icons: dict, root: str = "../../") -> str:
     return "".join(out)
 
 
+def report_top_cited(items: list[dict], env=os.environ, n: int = 25) -> None:
+    """Most-cited papers in the log and run summary (to help pick Featured rows)."""
+    top = sorted((it for it in items if it.get("cites")), key=lambda it: -it["cites"])[:n]
+    if not top:
+        return
+    feat = sum(1 for it in items if it.get("featured"))
+    log(f"Most cited ({feat} marked Featured in the sheet):")
+    for it in top:
+        log(f"  {KINDS[it['kind']]}-{it['n']} {it['cites']} cites {it.get('year') or ''} {it.get('role', '')}"
+            f"{' [featured]' if it.get('featured') else ''}: {it['title'][:100]}")
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path:
+        rows = ["## Most cited", "", "Mark up to six rows `Featured` = Y in the sheet to choose the *Selected publications* strip.", "",
+                "| CV # | Citations | Year | Role | Featured | Title |", "|---|---|---|---|---|---|"]
+        rows += [f"| {KINDS[it['kind']]}-{it['n']} | {it['cites']} | {it.get('year') or ''} | {it.get('role', '')} | "
+                 f"{'Y' if it.get('featured') else ''} | {str(it['title'][:100]).replace('|', '/')} |" for it in top]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
+
+
 # ---------------------------------------------------------------- per-paper pages + feed
 
 GOATCOUNTER_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,48}")
@@ -1234,6 +1254,7 @@ def main(argv=None) -> int:
         warn("PDFs skipped: needs PUBS_DRIVE_FOLDER, the R2_* secrets and config pdf_url.")
     if broken is not None:
         report_links(broken)
+    report_top_cited(items)
     write_site(items, cfg, site_url)
     return 0
 

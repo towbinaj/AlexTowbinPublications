@@ -427,3 +427,14 @@ def test_404_page_root_links_and_config(tmp_path, monkeypatch):
     assert 'href="/style.css' in page and 'action="/"' in page  # works at any depth
     cfg = json.loads(page.split('id="nf-config" type="application/json">')[1].split("</script>")[0])
     assert cfg["goatcounter"].endswith(".goatcounter.com/count") and cfg["prefix"] == "/publications"
+
+
+def test_report_top_cited(tmp_path, capsys):
+    summ = tmp_path / "s.md"
+    items = [{"kind": "peer", "n": 1, "cites": 5, "year": 2020, "role": "first", "title": "A|B", "featured": True},
+             {"kind": "other", "n": 2, "cites": 50, "year": 2021, "role": "co", "title": "C"},
+             {"kind": "peer", "n": 3, "cites": None, "title": "D"}]
+    build.report_top_cited(items, env={"GITHUB_STEP_SUMMARY": str(summ)})
+    cap = capsys.readouterr(); out = cap.out + cap.err
+    assert out.index("NPR-2 50") < out.index("PR-1 5") and "[featured]" in out and "PR-3" not in out
+    assert "| PR-1 | 5 | 2020 | first | Y | A/B |" in summ.read_text()
