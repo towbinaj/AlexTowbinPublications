@@ -19,6 +19,10 @@ Also on the site:
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml`.
 - A citations-per-year chart under the Citations count (OpenAlex).
+- A **page not found** screen with a search box, links to browse, and
+  suggested papers from the words in the broken address (`/pr-76` goes
+  straight to that paper). Broken incoming links are counted in GoatCounter
+  under `/publications/404/…`.
 - Profile links under the tagline (`profiles` in `config.json`).
 - Visit counts with GoatCounter (`goatcounter` in `config.json`, the same
   account as the photo site; pages are counted under `/publications/…`). No

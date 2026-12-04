@@ -406,3 +406,14 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
     assert not (out / "paper.html").exists()
     cfg = json.loads((out / "index.html").read_text().split('id="site-config" type="application/json">')[1].split("</script>")[0])
     assert cfg["goatcounter"].endswith(".goatcounter.com/count") and cfg["profiles"]
+
+
+def test_404_page_root_links_and_config(tmp_path, monkeypatch):
+    out = tmp_path / "_site"
+    monkeypatch.setattr(build, "OUT", out)
+    assert build.main(["--demo", "5"]) == 0
+    page = (out / "404.html").read_text()
+    assert "{{" not in page and 'name="robots" content="noindex"' in page
+    assert 'href="/style.css' in page and 'action="/"' in page  # works at any depth
+    cfg = json.loads(page.split('id="nf-config" type="application/json">')[1].split("</script>")[0])
+    assert cfg["goatcounter"].endswith(".goatcounter.com/count") and cfg["prefix"] == "/publications"

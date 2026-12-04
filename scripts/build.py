@@ -13,7 +13,7 @@ Pipeline (each run, hourly in CI):
      publish a PDF only when the paper may be shared (open access, in PMC,
      or marked "PDF OK" = Y in the sheet). Allowed PDFs are copied to
      Cloudflare R2 under neutral names; everything else links to the journal.
-  5. Write the static site: index.html, pubs.json, sitemap, robots, 404.
+  5. Write the static site: index.html, p/<id>/ pages, pubs.json, sitemap, feed, robots, 404.
 
 PRIVACY: the sheet ID, the Drive folder ID and the Google key come only from
 the environment (repo secrets PUBS_SHEET_ID, PUBS_DRIVE_FOLDER,
@@ -845,6 +845,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),
         "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
+        "{{NF_CONFIG}}": json.dumps({"goatcounter": counter, "prefix": cfg.get("goatcounter_prefix", "")}).replace("</", "<\\/"),
         "{{COUNT}}": str(st["total"]), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
             (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html"))).hexdigest()[:8]),
     }

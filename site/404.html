@@ -3,17 +3,121 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- "Page not found". GitHub Pages serves this for any missing path at any
+     depth, so every link starts at the site root ("/"). -->
 <title>Page not found · {{TITLE}}</title>
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+  (function () {
+    try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  })();
+</script>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/style.css?v={{VERSION}}">
 </head>
-<body>
-<header class="masthead"><div class="wrap">
-  <p class="eyebrow">404</p>
-  <h1>Page not found</h1>
-  <p class="tagline">That page doesn't exist. <a href="/">Browse all publications by {{NAME}}</a>.</p>
-</div></header>
+<body class="missing-page">
+<header class="topbar">
+  <div class="wrap bar-in">
+    <a class="bar-name" href="/">{{NAME}}</a>
+    <span class="bar-sub">Publications</span>
+    <div class="bar-tools"><a class="pill" href="/">All publications</a></div>
+  </div>
+</header>
+
+<main class="masthead missing">
+  <div class="wrap">
+    <p class="eyebrow">Error 404</p>
+    <h1>This page isn't here</h1>
+    <p class="tagline">The link may be old or mistyped, or the paper may have moved. Try a search, or start from the full list.</p>
+    <form class="search" action="/" method="get" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <label class="sr" for="q404">Search publications</label>
+      <input id="q404" name="q" type="search" placeholder="Search titles, authors, journals…" autocomplete="off" spellcheck="false">
+    </form>
+    <section class="guess" id="guess" hidden>
+      <h2 class="fhead" id="guess-head">Were you looking for one of these?</h2>
+      <div class="frow" id="guess-list"></div>
+    </section>
+    <nav class="profiles" aria-label="Browse">
+      <a class="pill" href="/">All publications</a>
+      <a class="pill" href="/?sort=cites">Most cited</a>
+      <a class="pill" href="/?pdf=pdf">Full text available</a>
+      <a class="pill" href="/?kind=peer">Peer-reviewed</a>
+      <a class="pill feed" href="/feed.xml">Feed</a>
+    </nav>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><p>Site © {{YEARS}} {{COPYRIGHT}}. All rights reserved.</p></div>
+</footer>
+<script id="nf-config" type="application/json">{{NF_CONFIG}}</script>
+<script>
+/* Suggest papers from the words in the missing address (old links, typos,
+   a CV number like /pr-76). Text from pubs.json is set with textContent. */
+(function () {
+  "use strict";
+  var cfg = {};
+  try { cfg = JSON.parse(document.getElementById("nf-config").textContent || "{}"); } catch (e) {}
+  var path = "";
+  try { path = decodeURIComponent(location.pathname); } catch (e) { path = location.pathname; }
+
+  // Count broken incoming links in GoatCounter (same rules as the main page).
+  (function () {
+    var url = cfg.goatcounter || "";
+    if (!/^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/.test(url)) return;
+    try { if (localStorage.getItem("at-no-count") === "1") return; } catch (e) {}
+    if (navigator.doNotTrack === "1" || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return;
+    var q = new URLSearchParams({ p: (cfg.prefix || "") + "/404" + location.pathname, t: "Page not found", e: "true",
+      rnd: Math.random().toString(36).slice(2) });
+    var i = new Image(); i.referrerPolicy = "no-referrer-when-downgrade"; i.src = url + "?" + q;
+  })();
+
+  function fold(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+  var STOP = { the: 1, and: 1, of: 1, in: 1, a: 1, an: 1, for: 1, to: 1, with: 1, on: 1, p: 1, html: 1, index: 1, pdf: 1, www: 1 };
+  var words = fold(path).split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && !STOP[w] && !/^\d+$/.test(w); });
+  var cv = fold(path).match(/\b(n?pr)[-_ ]?0*(\d{1,5})\b/);
+  if (words.length && !cv) document.getElementById("q404").value = words.slice(0, 6).join(" ");
+
+  fetch("/pubs.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    if (!d || !d.items) return;
+    var items = d.items, picks = [], exact = null;
+    if (cv) {
+      exact = items.filter(function (it) { return it.id === cv[1] + "-" + cv[2]; })[0];
+      if (exact) picks = [exact];
+    }
+    if (!picks.length && words.length) {
+      var hit = {};
+      picks = items.map(function (it) {
+        var hay = fold([it.title, (it.authors || []).join(" "), it.journal, (it.topics || []).join(" ")].join(" "));
+        var s = 0; words.forEach(function (w) { if (hay.indexOf(w) >= 0) { s++; hit[w] = 1; } });
+        return [s, it];
+      }).filter(function (x) { return x[0] > 0; })
+        .sort(function (a, b) { return b[0] - a[0] || (b[1].year || 0) - (a[1].year || 0); })
+        .slice(0, 3).map(function (x) { return x[1]; });
+      // Keep only the words that match something, so the search isn't empty.
+      document.getElementById("q404").value = words.filter(function (w) { return hit[w]; }).slice(0, 6).join(" ");
+    }
+    if (!picks.length) {
+      picks = items.slice().sort(function (a, b) { return (b.year || 0) - (a.year || 0); }).slice(0, 3);
+      document.getElementById("guess-head").textContent = "Recent publications";
+    } else if (exact) {
+      document.getElementById("guess-head").textContent = "Here's that paper";
+    }
+    var box = document.getElementById("guess-list");
+    picks.forEach(function (it) {
+      if (!/^[a-z]+-\d+$/.test(it.id)) return;
+      var a = document.createElement("a"); a.className = "fcard k-" + (it.kind === "other" ? "other" : "peer");
+      a.href = "/p/" + it.id + "/";
+      var t = document.createElement("span"); t.className = "ftitle"; t.textContent = it.title; a.appendChild(t);
+      var m = document.createElement("span"); m.className = "fmeta"; m.textContent = [it.journal, it.year].filter(Boolean).join(" · "); a.appendChild(m);
+      box.appendChild(a);
+    });
+    if (box.childNodes.length) document.getElementById("guess").hidden = false;
+  }).catch(function () {});
+})();
+</script>
 </body>
 </html>

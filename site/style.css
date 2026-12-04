@@ -335,3 +335,9 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
   .toolbar .count { order: -1; flex-basis: 100%; }
   .toolbar .export { margin-left: auto; }
 }
+/* 404 page */
+.missing { min-height: calc(100vh - var(--barh) - 120px); padding-bottom: 56px; }
+.missing h1 { font-size: clamp(40px, 7vw, 72px); }
+.missing .search { margin: 34px 0 0; }
+.missing .guess { margin: 34px 0 0; }
+.missing .profiles { margin-top: 30px; }
