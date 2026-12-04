@@ -41,6 +41,14 @@
     {
       "name": "PubMed",
       "url": "https://pubmed.ncbi.nlm.nih.gov/?term=Towbin+AJ%5BAuthor%5D&sort=date"
+    },
+    {
+      "name": "Doximity",
+      "url": "https://www.doximity.com/pub/alexander-towbin-md"
+    },
+    {
+      "name": "LinkedIn",
+      "url": "https://www.linkedin.com/in/alex-towbin"
     }
   ]
 }

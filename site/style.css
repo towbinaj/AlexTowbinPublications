@@ -356,3 +356,6 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .paper-profiles { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin: 30px 0 0; padding-top: 22px; border-top: 1px solid var(--line); }
 .paper-profiles .profiles { margin: 0; }
 .plabel { font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.i-doximity { color: #1a73c8; } .i-linkedin { color: #0a66c2; }
+:root[data-theme="dark"] .i-doximity, :root[data-theme="dark"] .i-linkedin { color: #79b4ef; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .i-doximity, :root:not([data-theme="light"]) .i-linkedin { color: #79b4ef; } }

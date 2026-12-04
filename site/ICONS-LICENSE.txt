@@ -1,5 +1,8 @@
 Profile icons (ORCID, Google Scholar, Scopus, PubMed) in site/app.js are path data from
 Academicons 1.9.5, Copyright James Walsh (https://github.com/jpswalsh/academicons).
+The LinkedIn icon is from Font Awesome Free 7.3.1 by Fonticons, Inc. (https://fontawesome.com),
+licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+The Doximity mark is a simple "d" drawn for this site.
 The logos remain trademarks of their owners and are used only to link to the author's profiles.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
