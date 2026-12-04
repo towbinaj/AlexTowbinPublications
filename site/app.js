@@ -317,7 +317,8 @@
     }
 
     var ids = el("p", "ids");
-    if (it.doi) ids.appendChild(linkBtn("id", "DOI " + it.doi, "https://doi.org/" + it.doi));
+    if (it.doi && it.no_link) ids.appendChild(el("span", "id plain", "DOI " + it.doi));  // publisher page is gone
+    else if (it.doi) ids.appendChild(linkBtn("id", "DOI " + it.doi, "https://doi.org/" + it.doi));
     if (it.pmid) ids.appendChild(linkBtn("id", "PMID " + it.pmid, "https://pubmed.ncbi.nlm.nih.gov/" + it.pmid + "/"));
     if (it.pmcid) ids.appendChild(linkBtn("id", it.pmcid, "https://pmc.ncbi.nlm.nih.gov/articles/" + it.pmcid + "/"));
     if (it.cites != null) ids.appendChild(el("span", "id plain", num(it.cites) + " citations"));

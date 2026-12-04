@@ -52,6 +52,12 @@ in Drive (or *Free full text downloaded* = Y) isn't enough. `PDF OK` = N
 always blocks it. Every other paper links to the journal, and a PDF that stops
 qualifying is removed from R2 on the next build.
 
+Per-journal exceptions in `config.json`:
+- `share_pdf_journals`: journals whose PDFs you may share. They're posted as
+  if `PDF OK` = Y (a row's `PDF OK` = N still wins). Currently *J Pediatr Case Rep*.
+- `no_link_journals`: journals whose publisher pages are gone (the DOIs return
+  404). Those papers show their PDF, or no link at all. Currently *J Pediatr Case Rep*.
+
 ## Privacy
 The sheet ID, the Drive folder ID and the Google key exist only as **GitHub
 repo secrets**. They are never in the code, the config, the logs or the built
