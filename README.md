@@ -23,7 +23,10 @@ Also on the site:
   suggested papers from the words in the broken address (`/pr-76` goes
   straight to that paper). Broken incoming links are counted in GoatCounter
   under `/publications/404/…`.
-- Profile links under the tagline (`profiles` in `config.json`).
+- Profile links under the tagline (`profiles` in `config.json`). ORCID, Google
+  Scholar, Scopus and PubMed show as icons (Academicons, SIL OFL 1.1; see
+  `site/ICONS-LICENSE.txt`), with the name in the tooltip; any other name shows
+  as text.
 - Visit counts with GoatCounter (`goatcounter` in `config.json`, the same
   account as the photo site; pages are counted under `/publications/…`). No
   cookies. Visit the site once with `#nocount` to stop counting your own
@@ -155,4 +158,5 @@ export of the sheet: `{"Peer-reviewed": [[header…], [row…]…], …}`. Keep 
 file out of the repo.
 
 Citation data comes from PubMed (NLM), Crossref and OpenAlex (CC0). Fonts are
-Geist and Instrument Serif (SIL OFL, `site/fonts/OFL.txt`).
+Geist and Instrument Serif (SIL OFL, `site/fonts/OFL.txt`). Profile icons are
+from Academicons (SIL OFL, `site/ICONS-LICENSE.txt`).
