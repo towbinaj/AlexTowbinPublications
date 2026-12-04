@@ -2,7 +2,9 @@
 
 Source for **https://publications.alextowbin.com/**, a searchable,
 PubMed-style list of Alex Towbin's publications. Each entry expands in place
-to show the abstract, a citation in AMA, APA, BibTeX or RIS format, and
+to show the abstract, a citation in AMA, APA, BibTeX or RIS format, a
+**Share** button (the device's share sheet, or Email/LinkedIn/X/Bluesky/Facebook),
+**Copy link**, and
 **Read PDF** (where the license allows) or **View at journal**.
 
 A GitHub Action rebuilds the site every hour (best effort), on every push to

@@ -283,10 +283,31 @@
     var cite = el("button", "btn", "Cite"); cite.type = "button";
     cite.setAttribute("aria-expanded", "false");
     acts.appendChild(cite);
-    var share = el("button", "btn ghost", "Copy link"); share.type = "button";
-    share.addEventListener("click", function () { copy(location.origin + location.pathname + "#" + it.id, "Link copied"); });
-    acts.appendChild(share);
+    var link = permalink(it);
+    var shareBtn = el("button", "btn", "Share"); shareBtn.type = "button";
+    shareBtn.setAttribute("aria-expanded", "false");
+    acts.appendChild(shareBtn);
+    var copyBtn = el("button", "btn ghost", "Copy link"); copyBtn.type = "button";
+    copyBtn.addEventListener("click", function () { copy(link, "Link copied"); });
+    acts.appendChild(copyBtn);
     d.appendChild(acts);
+
+    var sharePanel = el("div", "sharebox"); sharePanel.hidden = true;
+    shareBtn.addEventListener("click", function () {
+      // The device's share sheet where there is one (phones, Safari, Edge…); else the panel.
+      if (navigator.share && sharePanel.hidden) {
+        navigator.share({ title: it.title, text: shareText(it), url: link }).catch(function (e) {
+          if (!e || e.name !== "AbortError") openPanel();
+        });
+        return;
+      }
+      if (sharePanel.hidden) openPanel(); else { sharePanel.hidden = true; shareBtn.setAttribute("aria-expanded", "false"); }
+    });
+    function openPanel() {
+      if (!sharePanel.childNodes.length) buildShare(sharePanel, it, link);
+      sharePanel.hidden = false; shareBtn.setAttribute("aria-expanded", "true");
+    }
+    d.appendChild(sharePanel);
 
     var panel = el("div", "citebox"); panel.hidden = true;
     cite.addEventListener("click", function () {
@@ -332,6 +353,34 @@
     if (it.cites != null) ids.appendChild(el("span", "id plain", num(it.cites) + " citations"));
     ids.appendChild(el("span", "id plain", (it.kind === "peer" ? "PR-" : "NPR-") + it.n));
     d.appendChild(ids);
+  }
+
+  function permalink(it) { return location.origin + location.pathname + "#" + it.id; }
+
+  // "Title. Smith A, Towbin AJ, et al. Journal 2020."
+  function shareText(it) {
+    var au = (it.authors || []).filter(function (a) { return a && a !== "…"; });
+    var who = au.length > 3 ? au.slice(0, 2).join(", ") + ", et al" : au.join(", ");
+    return [it.title.replace(/\.$/, "") + ".", who ? who + "." : "", [it.journal, it.year].filter(Boolean).join(" ") + "."]
+      .filter(function (s) { return s && s !== "."; }).join(" ");
+  }
+
+  function buildShare(panel, it, link) {
+    var text = shareText(it), e = encodeURIComponent;
+    var targets = [
+      ["Email", "mailto:?subject=" + e(it.title) + "&body=" + e(text + "\n\n" + link)],
+      ["LinkedIn", "https://www.linkedin.com/sharing/share-offsite/?url=" + e(link)],
+      ["X", "https://x.com/intent/post?text=" + e(it.title) + "&url=" + e(link)],
+      ["Bluesky", "https://bsky.app/intent/compose?text=" + e(it.title + " " + link)],
+      ["Facebook", "https://www.facebook.com/sharer/sharer.php?u=" + e(link)]
+    ];
+    var row = el("div", "srow");
+    targets.forEach(function (t) {
+      var a = el("a", "btn ghost", t[0]); a.href = t[1];
+      if (t[0] !== "Email") { a.target = "_blank"; a.rel = "noopener"; }
+      row.appendChild(a);
+    });
+    panel.appendChild(row);
   }
 
   function buildCite(panel, it) {

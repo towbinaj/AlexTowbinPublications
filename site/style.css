@@ -164,7 +164,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .btn.b-pdf.primary { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, var(--accent-2))); }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.ghost { background: transparent; }
-.citebox { background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+.citebox, .sharebox { background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
 .ctabs { display: flex; gap: 4px; margin-bottom: 8px; }
 .ctab { border: 0; background: none; padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 13px; color: var(--muted); }
 .ctab[aria-selected="true"] { background: var(--sunk); color: var(--ink); font-weight: 600; }
@@ -244,3 +244,4 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .f4 { color: var(--t4f); } .f5 { color: var(--t5f); } .f6 { color: var(--t6f); } .f7 { color: var(--t7f); }
 /* DOI / PMID links are plain text links, not buttons */
 .ids .btn { height: auto; padding: 0; border: 0; background: none; font: inherit; border-radius: 0; }
+.srow { display: flex; flex-wrap: wrap; gap: 8px; }
