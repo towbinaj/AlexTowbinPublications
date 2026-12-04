@@ -448,3 +448,29 @@ def test_tags_column_cleaned_to_standard_list():
     assert build.clean_tags(rec["tags_raw"], allowed, "PR-9") == ["Multicenter trial", "Invited"]
     assert build.clean_tags([], allowed) == []
     assert build.public_item({"id": "pr-9", "kind": "peer", "n": 9, "title": "T", "tags": ["Invited"]})["tags"] == ["Invited"]
+
+
+def test_tag_options_from_dropdowns_and_col_letter():
+    v = lambda *xs: {"dataValidation": {"condition": {"type": "ONE_OF_LIST", "values": [{"userEnteredValue": x} for x in xs]}}}
+    meta = {"sheets": [{"data": [{"rowData": [{"values": [v("Invited", "Liver ", "LI-RADS")]}]}]},
+                       {"data": [{"rowData": [{"values": [v("invited", "Bowel")]}]}]},
+                       {"data": [{"rowData": [{"values": [{}]}]}]}]}
+    assert build.tag_options_from(meta) == ["Invited", "Liver", "LI-RADS", "Bowel"]
+    assert [build.col_letter(i) for i in (0, 19, 20, 25, 26, 51)] == ["A", "T", "U", "Z", "AA", "AZ"]
+
+
+def test_read_tag_options_uses_tags_column(monkeypatch):
+    seen = {}
+
+    class S:
+        def get(self, url, params=None, timeout=None):
+            seen["params"] = params
+            class R:
+                status_code = 200
+                def json(self):
+                    return {"sheets": [{"data": [{"rowData": [{"values": [{"dataValidation": {"condition": {
+                        "type": "ONE_OF_LIST", "values": [{"userEnteredValue": "Liver"}]}}}]}]}]}]}
+            return R()
+    tabs = {"Peer-reviewed": [["CV item #"] * 20 + ["Tags"]], "Non-peer-reviewed": [["CV item #"]]}
+    assert build.read_tag_options(S(), "ID", tabs) == ["Liver"]
+    assert ("ranges", "'Peer-reviewed'!U2") in seen["params"] and len([p for p in seen["params"] if p[0] == "ranges"]) == 1

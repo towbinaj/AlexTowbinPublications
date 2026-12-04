@@ -236,6 +236,49 @@ def read_sheet(gs: requests.Session, sheet_id: str, tabs: dict) -> dict[str, lis
     return {t: (ranges[i].get("values", []) if i < len(ranges) else []) for i, t in enumerate(tabs)}
 
 
+def col_letter(i: int) -> str:
+    s = ""
+    i += 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def tag_options_from(meta: dict) -> list[str]:
+    """Dropdown choices (ONE_OF_LIST) from a spreadsheets.get response, in order, no repeats."""
+    out = []
+    for sh in meta.get("sheets", []):
+        for block in sh.get("data", []):
+            for row in block.get("rowData", []):
+                for cell in row.get("values", []):
+                    cond = (cell.get("dataValidation") or {}).get("condition") or {}
+                    if cond.get("type") == "ONE_OF_LIST":
+                        for v in cond.get("values", []):
+                            t = re.sub(r"\s+", " ", str(v.get("userEnteredValue", ""))).strip()
+                            if t and t.lower() not in {o.lower() for o in out}:
+                                out.append(t[:40])
+    return out
+
+
+def read_tag_options(gs: requests.Session, sheet_id: str, tabs: dict[str, list[list[str]]]) -> list[str]:
+    """The owner's tag list = the choices in each tab's Tags dropdown (row 2)."""
+    ranges = []
+    for tab, rows in tabs.items():
+        header = [_norm_header(h) for h in (rows[0] if rows else [])]
+        if "tags" in header:
+            ranges.append(("ranges", f"'{tab}'!{col_letter(header.index('tags'))}2"))
+    if not ranges:
+        return []
+    r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}",
+               params=ranges + [("includeGridData", "true"), ("fields", "sheets.data.rowData.values.dataValidation")],
+               timeout=HTTP_TIMEOUT)
+    if r.status_code != 200:
+        warn(f"Couldn't read the Tags dropdown (HTTP {r.status_code}); using config.json tags.")
+        return []
+    return tag_options_from(r.json())
+
+
 PDF_NAME = re.compile(r"^\s*(N?PR)[\s_-]*0*(\d{1,5})(?!\d)", re.I)
 
 
@@ -1240,6 +1283,10 @@ def main(argv=None) -> int:
             raise SystemExit("Missing PUBS_SHEET_ID or GOOGLE_SERVICE_ACCOUNT (repo secrets). "
                              "For a preview without them: python scripts/build.py --demo 120")
         tabs = read_sheet(gs, sheet_id, cfg["tabs"])
+        opts = read_tag_options(gs, sheet_id, tabs)
+        if opts:  # the sheet's dropdown is the tag list; config.json "tags" is the fallback
+            cfg["tags"] = opts
+            log(f"Tags (from the sheet's dropdown): {', '.join(opts)}")
     recs = []
     for tab, kind in cfg["tabs"].items():
         got = parse_rows(tabs.get(tab, []), kind)
