@@ -806,6 +806,9 @@ def json_ld(cfg: dict, site_url: str) -> str:
     data = {"@context": "https://schema.org", "@type": "ProfilePage", "url": site_url,
             "name": f"{cfg['name']}: Publications",
             "mainEntity": {"@type": "Person", "name": cfg["name"], "url": site_url}}
+    same = [p["url"] for p in cfg.get("profiles", []) if isinstance(p, dict) and safe_url(p.get("url", ""))]
+    if same:
+        data["mainEntity"]["sameAs"] = same  # ORCID etc.: helps search engines link the profiles
     return json.dumps(data).replace("</", "<\\/")
 
 
