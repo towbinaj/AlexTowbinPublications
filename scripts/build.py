@@ -94,7 +94,7 @@ COLUMNS = {
     "final citation": "citation", "in cv": "in_cv",
     "free full text downloaded": "free_text", "article link doi or journal site": "link",
     "article link": "link", "topics": "topics", "pdf ok": "pdf_ok", "hide": "hide",
-    "show on site": "show", "trainee mentorship": "trainee", "trainee": "trainee", "featured": "featured",
+    "show on site": "show", "trainee mentorship": "trainee", "trainee": "trainee", "featured": "featured", "tags": "tags",
 }
 
 
@@ -198,6 +198,7 @@ def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
             "topics_override": [t.strip() for t in re.split(r"[;,]", row.get("topics", "")) if t.strip()],
             "trainee": yes(row.get("trainee")),
             "featured": yes(row.get("featured")),
+            "tags_raw": [t.strip() for t in re.split(r"[;,]", row.get("tags", "")) if t.strip()],
         }
         out.append(rec)
     return out
@@ -597,6 +598,19 @@ def load_topics(path: Path = ROOT / "scripts" / "topics.json") -> list[dict]:
             for r in rules]
 
 
+def clean_tags(raw: list[str], allowed: list[str], where: str = "") -> list[str]:
+    """Keep the standard tags (config.json "tags"), in their spelling and order."""
+    canon = {re.sub(r"\s+", " ", t).strip().lower(): t for t in allowed}
+    got = set()
+    for t in raw:
+        k = re.sub(r"\s+", " ", t).strip().lower()
+        if k in canon:
+            got.add(canon[k])
+        elif k:
+            warn(f"{where}: tag '{t[:40]}' isn't in config.json tags; ignored")
+    return [t for t in allowed if t in got]
+
+
 def topics_for(it: dict, rules: list[dict]) -> list[str]:
     if it.get("topics_override"):
         return it["topics_override"]
@@ -716,7 +730,7 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "topics", "role", "is_oa", "trainee", "featured", "new", "page")
+                 "pdf", "cites", "topics", "tags", "role", "is_oa", "trainee", "featured", "new", "page")
 
 
 def public_item(it: dict) -> dict:
@@ -771,6 +785,7 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "cites": cites, "topics": [], "role": role, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40),
+            "tags": [t for t in ("Guideline/consensus", "Multicenter trial", "Invited") if rnd.random() < 0.12],
             "new": year >= 2025 and rnd.random() < 0.5,
             "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
         })
@@ -828,7 +843,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     topics = sorted({t for it in pub for t in it.get("topics", [])})
     colors = {r["name"]: r["color"] for r in load_topics()}
     payload = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "demo": demo,
-               "stats": st, "topics": topics, "topic_colors": {t: colors[t] for t in topics if t in colors},
+               "stats": st, "topics": topics, "tag_list": [t for t in cfg.get("tags", []) if any(t in it.get("tags", []) for it in pub)], "topic_colors": {t: colors[t] for t in topics if t in colors},
                "items": pub}
     (OUT / "pubs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     if demo:
@@ -1120,6 +1135,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         badges.append('<span class="tag trainee">Trainee</span>')
     if it.get("new"):
         badges.append('<span class="tag new">New</span>')
+    badges += [f'<a class="tag std" href="../../?tag={esc(requests.utils.quote(t))}">{esc(t)}</a>' for t in it.get("tags", [])]
     vals = {
         "{{PAGE_TITLE}}": esc(title), "{{DESCRIPTION}}": esc(desc), "{{PAGE_URL}}": esc(page_url),
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{OG_TITLE}}": esc(it["title"]),
@@ -1177,6 +1193,7 @@ def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dic
             o = oa.get(f"doi:{r['doi'].lower()}")
         it = merge(r, pm.get(r["pmid"]), cr.get(r["doi"].lower()) if r["doi"] else None, o, names)
         it["topics"] = topics_for(it, rules)
+        it["tags"] = clean_tags(r.get("tags_raw", []), cfg.get("tags", []), f"{KINDS[r['kind']]}-{r['n']}")
         apply_journal_rules(it, r["journal"], cfg)
         items.append(it)
     return items

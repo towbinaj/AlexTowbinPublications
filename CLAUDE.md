@@ -53,6 +53,10 @@ This repo will be **public** (GitHub Pages).
   broken-link report in the run summary, Export, profile icons
   (`profiles`; Academicons shapes in `scripts/icons.json`, on the main page and paper pages), GoatCounter (`goatcounter`, prefix `/publications`; same
   no-count rules as the photo site), citations-per-year sparkline.
+- **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select
+  dropdown, comma or semicolon separated. Standard list in `config.json`
+  `tags` (Guideline/consensus, Multicenter trial, Invited); keep it in step
+  with the sheet's dropdown. Unknown names are dropped with a warning.
 - Low maintenance: no expiring tokens. The service-account key doesn't expire.
 
 ## Conventions

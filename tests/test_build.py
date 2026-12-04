@@ -438,3 +438,13 @@ def test_report_top_cited(tmp_path, capsys):
     cap = capsys.readouterr(); out = cap.out + cap.err
     assert out.index("NPR-2 50") < out.index("PR-1 5") and "[featured]" in out and "PR-3" not in out
     assert "| PR-1 | 5 | 2020 | first | Y | A/B |" in summ.read_text()
+
+
+def test_tags_column_cleaned_to_standard_list():
+    rows = [HEADER + ["Tags"], row(**{"CV item #": "9", "Short title": "T"}) + ["multicenter  TRIAL; Invited, Bogus"]]
+    rec = build.parse_rows(rows, "peer")[0]
+    assert rec["tags_raw"] == ["multicenter  TRIAL", "Invited", "Bogus"]
+    allowed = ["Guideline/consensus", "Multicenter trial", "Invited"]
+    assert build.clean_tags(rec["tags_raw"], allowed, "PR-9") == ["Multicenter trial", "Invited"]
+    assert build.clean_tags([], allowed) == []
+    assert build.public_item({"id": "pr-9", "kind": "peer", "n": 9, "title": "T", "tags": ["Invited"]})["tags"] == ["Invited"]

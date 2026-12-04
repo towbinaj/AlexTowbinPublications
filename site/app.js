@@ -12,8 +12,8 @@
   var TRAINEE = { trainee: "With a trainee" };
 
   var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [];
-  var FACETS = ["kind", "role", "topic", "pdf", "trainee"];
-  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], fresh: false, from: 0, to: 0, sort: "new" };
+  var FACETS = ["kind", "role", "topic", "pdf", "trainee", "tag"];
+  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], tag: [], fresh: false, from: 0, to: 0, sort: "new" };
   var CFG = {};
   try { CFG = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
   var shown = BATCH, lastList = [];
@@ -147,6 +147,11 @@
     if (skip !== "role" && state.role.length && state.role.indexOf(it.role) < 0) return false;
     if (skip !== "pdf" && state.pdf.length && state.pdf.indexOf(it.pdf ? "pdf" : "journal") < 0) return false;
     if (skip !== "trainee" && state.trainee.length && !it.trainee) return false;
+    if (skip !== "tag" && state.tag.length) {
+      var tg = it.tags || [], hit = false;
+      for (var k = 0; k < state.tag.length; k++) if (tg.indexOf(state.tag[k]) >= 0) { hit = true; break; }
+      if (!hit) return false;
+    }
     if (state.fresh && !it.new) return false;
     if (skip !== "topic" && state.topic.length) {
       var t = it.topics || [], any = false;
@@ -323,7 +328,7 @@
     var counts = {};
     ITEMS.forEach(function (it) {
       if (!matches(it, key)) return;
-      var v = key === "topic" ? (it.topics || []) : [key === "pdf" ? (it.pdf ? "pdf" : "journal") : key === "trainee" ? (it.trainee ? "trainee" : "") : it[key]];
+      var v = key === "topic" ? (it.topics || []) : key === "tag" ? (it.tags || []) : [key === "pdf" ? (it.pdf ? "pdf" : "journal") : key === "trainee" ? (it.trainee ? "trainee" : "") : it[key]];
       v.forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
     });
     values.forEach(function (v) {
@@ -380,6 +385,7 @@
     var b = el("div", "badges");
     if (it.new) b.appendChild(el("span", "tag new", "New"));
     (it.topics || []).slice(0, 2).forEach(function (t) { b.appendChild(el("span", "mini " + tcls(t), t)); });
+    (it.tags || []).forEach(function (t) { b.appendChild(el("span", "tag std", t)); });
     if (it.trainee) { var tr = el("span", "tag trainee", "Trainee"); tr.title = "Written with a trainee I mentored"; b.appendChild(tr); }
     if (it.kind === "other") b.appendChild(el("span", "tag other", "Other"));
     if (it.status && /epub|ahead|press|accepted/i.test(it.status)) b.appendChild(el("span", "tag warn", "Ahead of print"));
@@ -480,6 +486,15 @@
       d.appendChild(el("p", "noabs", "No abstract available."));
     }
 
+    if ((it.tags || []).length) {
+      var tgs = el("div", "topics");
+      it.tags.forEach(function (t) {
+        var b = el("button", "chip std", t); b.type = "button"; b.title = "Show all " + t + " papers";
+        b.addEventListener("click", function () { state.tag = [t]; update(true); window.scrollTo({ top: $("results").offsetTop - 70, behavior: reduceMotion ? "auto" : "smooth" }); });
+        tgs.appendChild(b);
+      });
+      d.appendChild(tgs);
+    }
     if ((it.topics || []).length) {
       var tp = el("div", "topics");
       it.topics.forEach(function (t) {
@@ -604,7 +619,7 @@
 
   // ------------------------------------------------------------ update loop
   function activeCount() {
-    return state.kind.length + state.role.length + state.topic.length + state.pdf.length + state.trainee.length + (state.fresh ? 1 : 0) +
+    return state.kind.length + state.role.length + state.topic.length + state.pdf.length + state.trainee.length + state.tag.length + (state.fresh ? 1 : 0) +
       ((state.from && state.from !== YEARS[0]) || (state.to && state.to !== YEARS[YEARS.length - 1]) ? 1 : 0);
   }
 
@@ -617,6 +632,7 @@
     facet("f-role", "role", ROLE, ["first", "senior", "co"]);
     facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);
     facet("f-topic", "topic", null, DATA.topics || []);
+    if ((DATA.tag_list || []).length) { facet("f-tag", "tag", null, DATA.tag_list); $("g-tags").hidden = false; }
     if (ITEMS.some(function (it) { return it.trainee; })) { facet("f-trainee", "trainee", TRAINEE, ["trainee"]); $("g-trainee").hidden = false; }
     renderQuick();
     var f = $("featured"); if (f && f.dataset.ready) f.hidden = !!(activeCount() || state.q || state.sort !== "new");
@@ -631,7 +647,7 @@
 
   function resetAll() {
     state.q = ""; $("q").value = ""; $("q2").value = "";
-    state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.trainee = []; state.fresh = false;
+    state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.trainee = []; state.tag = []; state.fresh = false;
     state.from = 0; state.to = 0;
     update(true);
   }
@@ -641,7 +657,7 @@
     if (!id || !BY_ID[id]) return;
     var idx = lastList.indexOf(BY_ID[id]);
     if (idx < 0) { // filtered out: clear filters so the linked paper shows
-      state.q = ""; $("q").value = ""; $("q2").value = ""; state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.trainee = []; state.fresh = false; state.from = state.to = 0;
+      state.q = ""; $("q").value = ""; $("q2").value = ""; state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.trainee = []; state.tag = []; state.fresh = false; state.from = state.to = 0;
       update(true); idx = lastList.indexOf(BY_ID[id]);
     }
     if (idx >= shown) { shown = idx + BATCH; renderList(lastList, true); }
@@ -806,7 +822,7 @@
       BY_ID[it.id] = it;
       it._t = fold(it.title);
       it._hay = fold([it.title, (it.authors || []).join(" "), it.journal, it.journal_full, it.year, it.doi, it.pmid,
-        (it.topics || []).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
+        (it.topics || []).join(" "), (it.tags || []).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
       if (it.year) ys[it.year] = 1;
     });
     var yl = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });

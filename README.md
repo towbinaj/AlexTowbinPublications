@@ -68,6 +68,7 @@ order doesn't matter.
 | `Hide` | `Y` | Leaves the row off the site. |
 | `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
 | `Featured` | `Y` | Shows the paper under *Selected publications* (up to six). |
+| `Tags` | `Invited, Multicenter trial` | Standard tags (dropdown in the sheet). Each gets a filter under *Type of work*, a badge, and a link on the paper page. Only names listed in `config.json` `tags` count; others are ignored with a warning in the build log. To add a tag, add it to both the sheet's dropdown and `tags`. |
 | `Trainee mentorship` | `Y` | Adds a *Trainee* badge and includes it in the *With trainees* filter. |
 
 The **Notes** column is never read or published.
