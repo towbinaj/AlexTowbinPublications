@@ -28,9 +28,10 @@ This repo will be **public** (GitHub Pages).
   Bronze / publisher-specific "free to read" links to the journal (owner's
   rule, 2026-12-04). `PDF OK` = N blocks. *Free full text downloaded* does
   **not** count (owner's rule, 2026-12-04). Everything else links to the journal.
-  Per-journal exceptions in `config.json`: `share_pdf_journals` (owner may
-  share them; J Pediatr Case Rep, Appl Radiol) and `no_link_journals` (publisher pages
-  404, so no journal/DOI link; J Pediatr Case Rep, Appl Radiol).
+  Per-journal exception in `config.json`: `share_pdf_journals` (owner may
+  share them; J Pediatr Case Rep, Appl Radiol).
+- **Links:** no PDF → the sheet's *Article link* (owner's rule; the sheet is
+  the source of truth). Fallback DOI, then PubMed. Never drop a sheet link.
 - PDFs are added by dropping them into the Drive folder, named `PR-###` or
   `NPR-###`.
 - Layout: stats strip, then search, a filter sidebar (year histogram, type,

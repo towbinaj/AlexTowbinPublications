@@ -148,13 +148,13 @@ def test_pdf_allowed(it, ok):
 
 
 def test_journal_rules():
-    cfg = {"share_pdf_journals": ["J Pediatr Case Rep"], "no_link_journals": ["J Pediatr Case Rep"]}
-    it = {"journal": "Journal of Pediatric Case Reports", "link": "https://doi.org/10.1/x", "doi": "10.1/x", "pdf_ok": ""}
+    cfg = {"share_pdf_journals": ["J Pediatr Case Rep"]}
+    it = {"journal": "Journal of Pediatric Case Reports", "link": "https://example.org/case", "doi": "10.1/x", "pdf_ok": ""}
     build.apply_journal_rules(it, "J Pediatr Case Rep", cfg)
-    assert it["pdf_ok"] == "yes" and it["link"] == "" and it["no_link"]
-    assert build.pdf_allowed(it)
+    assert it["pdf_ok"] == "yes" and build.pdf_allowed(it)
+    # The sheet's Article link is kept (used when there's no PDF).
     pub = build.public_item(dict(it, id="npr-1", kind="other", n=1, title="T", role="co"))
-    assert not pub.get("url") and pub["no_link"] and pub["doi"] == "10.1/x"
+    assert pub["url"] == "https://example.org/case"
     blocked = {"journal": "J Pediatr Case Rep", "pdf_ok": "no"}
     build.apply_journal_rules(blocked, "J Pediatr Case Rep", cfg)
     assert blocked["pdf_ok"] == "no"  # the row's PDF OK = N still wins

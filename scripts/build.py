@@ -695,12 +695,13 @@ def stats(items: list[dict]) -> dict:
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "topics", "role", "is_oa", "no_link")
+                 "pdf", "cites", "topics", "role", "is_oa")
 
 
 def public_item(it: dict) -> dict:
     it = dict(it)
-    it["url"] = "" if it.get("no_link") else it.get("link") or (
+    # The sheet's Article link wins; else the DOI, else PubMed.
+    it["url"] = it.get("link") or (
         f"https://doi.org/{it['doi']}" if it.get("doi") else
         f"https://pubmed.ncbi.nlm.nih.gov/{it['pmid']}/" if it.get("pmid") else "")
     it.setdefault("pdf", "")
@@ -859,17 +860,12 @@ def _jkey(s: str) -> str:
 
 
 def apply_journal_rules(it: dict, sheet_journal: str, cfg: dict) -> None:
-    """Owner's per-journal rules from config.json:
-    share_pdf_journals: the owner may share these PDFs (like PDF OK = Y,
-      unless the row says PDF OK = N).
-    no_link_journals: the publisher's pages are gone (DOIs 404), so don't
-      link to them; the paper shows its PDF, or no link at all."""
+    """Owner's per-journal rule from config.json: share_pdf_journals = the
+    owner may share these PDFs (like PDF OK = Y, unless the row says
+    PDF OK = N). Links always come from the sheet's Article link column."""
     names = {_jkey(sheet_journal), _jkey(it.get("journal")), _jkey(it.get("journal_full"))} - {""}
     if names & {_jkey(j) for j in cfg.get("share_pdf_journals", [])} and it.get("pdf_ok") != "no":
         it["pdf_ok"] = "yes"
-    if names & {_jkey(j) for j in cfg.get("no_link_journals", [])}:
-        it["link"] = ""
-        it["no_link"] = True
 
 
 def main(argv=None) -> int:

@@ -55,8 +55,10 @@ qualifying is removed from R2 on the next build.
 Per-journal exceptions in `config.json`:
 - `share_pdf_journals`: journals whose PDFs you may share. They're posted as
   if `PDF OK` = Y (a row's `PDF OK` = N still wins). Currently *J Pediatr Case Rep* and *Appl Radiol*.
-- `no_link_journals`: journals whose publisher pages are gone (the DOIs return
-  404). Those papers show their PDF, or no link at all. Currently *J Pediatr Case Rep* and *Appl Radiol*.
+
+A paper without a posted PDF links to its **Article link** from the sheet
+(or, if that's empty, its DOI or PubMed page). To fix a link that doesn't
+work, change it in the sheet.
 
 ## Privacy
 The sheet ID, the Drive folder ID and the Google key exist only as **GitHub
