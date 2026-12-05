@@ -13,7 +13,7 @@
 
   var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [], JOURNALS = [], JFULL = {};
   var FACETS = ["kind", "role", "topic", "journal", "pdf", "trainee"];
-  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, top: 0, c100: false, from: 0, to: 0, sort: "new" };
+  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, top: 0, c100: false, sel: false, from: 0, to: 0, sort: "new" };
   var CFG = {};
   try { CFG = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
   var shown = BATCH, lastList = [];
@@ -127,6 +127,7 @@
     state.fresh = p.get("new") === "1";
     state.top = p.get("top") === "1" ? 1 : p.get("top") === "10" ? 10 : 0;
     state.c100 = p.get("cites") === "100";
+    state.sel = p.get("selected") === "1";
     state.from = parseInt(p.get("from"), 10) || 0;
     state.to = parseInt(p.get("to"), 10) || 0;
     state.sort = p.get("sort") || "new";
@@ -138,6 +139,7 @@
     if (state.fresh) p.set("new", "1");
     if (state.top) p.set("top", String(state.top));
     if (state.c100) p.set("cites", "100");
+    if (state.sel) p.set("selected", "1");
     if (state.from && state.from !== YEARS[0]) p.set("from", state.from);
     if (state.to && state.to !== YEARS[YEARS.length - 1]) p.set("to", state.to);
     if (state.sort !== "new") p.set("sort", state.sort);
@@ -155,6 +157,7 @@
     if (state.fresh && !it.new) return false;
     if (state.top && !(it.top && it.top <= state.top)) return false;
     if (state.c100 && !((it.cites || 0) >= 100)) return false;
+    if (state.sel && !it.featured) return false;
     if (skip !== "topic" && state.topic.length) {
       var t = it.topics || [], any = false;
       for (var i = 0; i < state.topic.length; i++) if (t.indexOf(state.topic[i]) >= 0) { any = true; break; }
@@ -225,10 +228,21 @@
       list = ITEMS.filter(function (it) { return it.cites; }).sort(function (a, b) { return b.cites - a.cites; });
       title = "Most cited";
     }
+    var total = list.length;
     list = list.slice(0, 6);
     if (!list.length) return;
     box.textContent = "";
-    box.appendChild(el("h2", "fhead", title));
+    var hd = el("div", "fhd");
+    hd.appendChild(el("h2", "fhead", title));
+    if (title === "Selected publications" && total > 6) {
+      var all = el("button", "fall", "All " + total + " selected →"); all.type = "button";
+      all.addEventListener("click", function () {
+        state.sel = true; update(true);
+        window.scrollTo({ top: $("results").offsetTop - 70, behavior: reduceMotion ? "auto" : "smooth" });
+      });
+      hd.appendChild(all);
+    }
+    box.appendChild(hd);
     var row = el("div", "frow");
     list.forEach(function (it) {
       var a = el("a", "fcard k-" + it.kind); a.href = "#" + it.id;
@@ -245,12 +259,15 @@
     box.dataset.ready = "1";
   }
 
-  // Quick chips: Lead author, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text (owner asked, 2026-12-05;
+  // Quick chips: Selected (all Featured rows), Lead author, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text (owner asked, 2026-12-05;
   // Most cited, New and With trainees were dropped).
   function renderQuick() {
     var box = $("quick"); if (!box) return;
     box.textContent = "";
     var chips = [];
+    // Every paper marked Featured in the sheet (the strip shows only six).
+    if (ITEMS.some(function (it) { return it.featured; }))
+      chips.push(["Selected", state.sel, function () { state.sel = !state.sel; }]);
     var lead = state.role.length === 2 && state.role.indexOf("first") >= 0 && state.role.indexOf("senior") >= 0;
     if (ITEMS.some(function (it) { return it.role === "first" || it.role === "senior"; }))
       chips.push(["Lead author", lead, function () { state.role = lead ? [] : ["first", "senior"]; }]);
@@ -647,7 +664,7 @@
   // ------------------------------------------------------------ update loop
   function activeCount() {
     var n = 0; FACETS.forEach(function (k) { n += state[k].length; });
-    return n + (state.fresh ? 1 : 0) + (state.top ? 1 : 0) + (state.c100 ? 1 : 0) +
+    return n + (state.fresh ? 1 : 0) + (state.top ? 1 : 0) + (state.c100 ? 1 : 0) + (state.sel ? 1 : 0) +
       ((state.from && state.from !== YEARS[0]) || (state.to && state.to !== YEARS[YEARS.length - 1]) ? 1 : 0);
   }
 
@@ -679,7 +696,7 @@
     document.querySelectorAll("#bar, .masthead, #results, .foot").forEach(function (e) { e.inert = on; });
   }
 
-  function clearFacets() { FACETS.forEach(function (k) { state[k] = []; }); state.fresh = false; state.top = 0; state.c100 = false; }
+  function clearFacets() { FACETS.forEach(function (k) { state[k] = []; }); state.fresh = false; state.top = 0; state.c100 = false; state.sel = false; }
 
   function resetAll() {
     state.q = ""; $("q").value = ""; $("q2").value = "";

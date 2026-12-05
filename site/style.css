@@ -321,7 +321,10 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .sparkcap { font: 400 10px/1 var(--mono); line-height: 1; color: var(--muted); white-space: nowrap; }
 /* featured / most cited */
 .featured { margin: 0 0 22px; }
-.fhead { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 12px; }
+.fhd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.fhead { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); margin: 0; }
+.fall { border: 0; background: none; padding: 4px 0; color: var(--accent); font: 500 13px/1 var(--sans); cursor: pointer; }
+.fall:hover { text-decoration: underline; text-underline-offset: 3px; }
 .frow { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .fcard { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; overflow: hidden; }
 .fcard::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--kind-peer); }

@@ -1277,7 +1277,7 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "url": f"https://doi.org/10.0000/demo.{n}", "pdf": "pdf/demo.pdf" if has_pdf else "",
             "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
-            "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40),
+            "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40, 45, 50, 55, 58),
             "new": year >= 2025 and rnd.random() < 0.5,
             "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
             "fwci": round(rnd.lognormvariate(0.3, 0.8), 2) if cites is not None else None,
