@@ -53,7 +53,7 @@ This repo will be **public** (GitHub Pages).
   (badge + filter) and `Featured` (strip; falls back to most cited), New
   badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml` (no visible icon, owner's choice 2026-12-05; kept in `<head>`),
   broken-link report in the run summary, Export, profile icons
-  (`profiles`; Academicons shapes in `scripts/icons.json`, on the main page and paper pages), GoatCounter (`goatcounter`, prefix `/publications`; same
+  (`profiles`; Academicons shapes in `scripts/icons.json`, on the main page and paper pages; 32px on desktop, 38px on phones, owner's choice 2026-12-05), GoatCounter (`goatcounter`, prefix `/publications`; same
   no-count rules as the photo site), citations-per-year sparkline.
 - **Impact report page** (owner chose, 2026-12-05, after rejecting a stats strip
   of counts and then one of impact figures): no stats on the main page, just
@@ -76,7 +76,8 @@ This repo will be **public** (GitHub Pages).
   `tags` is only the fallback. Unknown names are dropped with a warning.
   **Tags are the site's only topics** (owner chose, 2026-12-05): one
   *Topics* filter and chips; automatic MeSH topics were dropped. Untagged
-  papers have none. Colors follow the dropdown order (`topic_colors`, 20 colors).
+  papers have none. In the list rows topics are quiet mono text, not colored pills (owner chose, 2026-12-05,
+  after a Juice review; may revert); colored chips stay in the expanded details and filters. Colors follow the dropdown order (`topic_colors`, 20 colors).
 - Topic and Journal filters fold to the 8 most common + *Show all* (owner asked,
   2026-12-05). Share image `site/og.jpg` is static (re-render if name/tagline change).
 - Low maintenance: no expiring tokens. The service-account key doesn't expire.

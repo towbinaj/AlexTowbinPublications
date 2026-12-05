@@ -373,9 +373,9 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .missing .guess { margin: 34px 0 0; }
 .missing .profiles { margin-top: 30px; }
 /* profile icon links */
-.profiles { gap: 10px; }
-.plink { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); transition: border-color .15s, transform .15s; }
-.plink svg { width: 20px; height: 20px; fill: currentColor; }
+.profiles { gap: 8px; }
+.plink { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); transition: border-color .15s, transform .15s; }
+.plink svg { width: 16px; height: 16px; fill: currentColor; }
 .plink:hover { border-color: currentColor; transform: translateY(-1px); }
 .i-orcid { color: #6e9a1e; } .i-scholar { color: #3b78e7; } .i-scopus { color: #d9661a; } .i-pubmed { color: #2f6aa5; }
 :root[data-theme="dark"] .i-orcid { color: #a6ce39; } :root[data-theme="dark"] .i-scholar { color: #7baaf7; }
