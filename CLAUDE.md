@@ -42,7 +42,7 @@ This repo will be **public** (GitHub Pages).
   place**. Each paper also gets a static page `p/<id>/` (owner asked,
   2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
   menu. CV numbers show only in the expanded details.
-- **One left edge on desktop** (owner asked, 2026-12-05): Impact, About and paper pages use the full `.wrap` like the main page, with content in a left-aligned column (Impact 932px, About/paper 772px), not a centered narrower column. The eyebrow and h1 sit at the same spot on every page (same top padding). About: photo floats right beside the name, bio wraps around it.
+- **One left edge on desktop** (owner asked, 2026-12-05): Impact, About and paper pages use the full `.wrap` like the main page, with content in a left-aligned column (Impact 932px, About/paper 772px), not a centered narrower column. The eyebrow and h1 sit at the same spot on every page (same top padding). About: photo floats right beside the name, bio wraps around it. Impact, About and paper pages carry the main page's top color wash (body.paper-page).
 - **Light + dark** themes (follow the device setting, plus a toggle).
 - **Type matches photo.alextowbin.com** (owner asked, 2026-12-05): same font
   files (`site/fonts/`, byte-identical), stacks, body weight 300 + antialiased,

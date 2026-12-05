@@ -94,6 +94,12 @@ body.has-sites .bar-sub { display: none; }
   background: radial-gradient(900px 360px at 88% -8%, var(--wash-1), transparent 62%),
               radial-gradient(700px 320px at 4% -4%, var(--wash-2), transparent 60%),
               radial-gradient(600px 260px at 50% 30%, var(--wash-3), transparent 65%); }
+/* The same wash at the top of the other pages (owner asked, 2026-12-05). */
+body.paper-page {
+  background: radial-gradient(900px 360px at 88% -8%, var(--wash-1), transparent 62%) 0 var(--barh) / 100% 520px no-repeat,
+              radial-gradient(700px 320px at 4% -4%, var(--wash-2), transparent 60%) 0 var(--barh) / 100% 520px no-repeat,
+              radial-gradient(600px 260px at 50% 30%, var(--wash-3), transparent 65%) 0 var(--barh) / 100% 520px no-repeat,
+              var(--bg); }
 .masthead-in { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .eyebrow { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 14px; }
 h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; margin: 0; }
