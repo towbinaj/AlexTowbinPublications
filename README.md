@@ -12,7 +12,7 @@ Also on the site:
   has a preview card for social media and the `citation_*` tags Google
   Scholar reads, and all of them are listed in `sitemap.xml`.
 - **Selected publications**: papers marked `Featured` = Y in the sheet (a random six
-  show in the strip, new on each visit; "All N selected →" and the *Selected* chip list every one),
+  show in the strip, new on each visit; "All selected →" and the *Selected* chip list every one),
   or the six most cited if none are marked.
 - **Quick filters** (Selected, Lead author = first or senior, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text; sorting by citations is in *Sort*), a
   *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or

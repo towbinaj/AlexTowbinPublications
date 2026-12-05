@@ -246,7 +246,7 @@
     var hd = el("div", "fhd");
     hd.appendChild(el("h2", "fhead", title));
     if (title === "Selected publications" && total > 6) {
-      var all = el("button", "fall", "All " + total + " selected →"); all.type = "button";
+      var all = el("button", "fall", "All selected →"); all.type = "button";
       all.addEventListener("click", function () {
         state.sel = true; update(true);
         window.scrollTo({ top: $("results").offsetTop - 70, behavior: reduceMotion ? "auto" : "smooth" });
