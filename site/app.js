@@ -224,7 +224,8 @@
     return svg;
   }
 
-  // Profile links (config.json "profiles") and the feed, under the tagline.
+  // Profile links (config.json "profiles"), under the tagline. The feed has
+  // no icon (owner's choice); it's advertised in <head> for feed readers.
   function renderProfiles() {
     var box = $("profiles"); if (!box) return;
     // Known profiles show as icons (name in the tooltip and for screen readers); others as text.
@@ -239,8 +240,6 @@
       var a = el("a", "pill", key ? null : p.name + " ↗"); a.href = p.url; a.target = "_blank"; a.rel = "noopener me";
       add(a, key, p.name);
     });
-    var f = el("a", ICONS.feed ? null : "pill feed", ICONS.feed ? null : "Feed"); f.href = "feed.xml";
-    add(f, ICONS.feed ? "feed" : "", "Feed of new publications (Atom/RSS)");
   }
 
   // Selected papers (sheet column "Featured" = Y), else the most cited.

@@ -17,7 +17,8 @@ Also on the site:
   **Mentorship** filter, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
 - **New** badges for papers first seen in the last 60 days (and from this year
-  or last), and an Atom feed of new papers at `/feed.xml`.
+  or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
+  readers find it from the page header).
 - A citations-per-year chart under the Citations count (OpenAlex).
 - A **page not found** screen with a search box, links to browse, and
   suggested papers from the words in the broken address (`/pr-76` goes

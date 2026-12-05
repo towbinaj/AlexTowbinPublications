@@ -893,7 +893,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     counter = goatcounter_url(cfg)
     profiles = profile_links(cfg)
     all_icons = load_icons()
-    used = {ICON_FOR.get(p["name"].lower()) for p in profiles} | {"feed"}
+    used = {ICON_FOR.get(p["name"].lower()) for p in profiles}
     icons = {k: v for k, v in all_icons.items() if k in used}
     page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home_url": cfg.get("home_url", ""),
                 "profiles": profiles, "icons": icons, "goatcounter": counter, "goatcounter_prefix": cfg.get("goatcounter_prefix", "")}
@@ -1028,7 +1028,7 @@ ICON_FOR = {"orcid": "orcid", "google scholar": "scholar", "scholar": "scholar",
 
 
 def load_icons(path: Path = ROOT / "scripts" / "icons.json") -> dict:
-    """{key: [viewBox, path d]}: Academicons (SIL OFL) plus a feed symbol."""
+    """{key: [viewBox, path d]}: Academicons (SIL OFL) and others; see site/ICONS-LICENSE.txt."""
     return json.loads(path.read_text())
 
 
@@ -1051,9 +1051,6 @@ def profiles_html(cfg: dict, icons: dict, root: str = "../../") -> str:
                        f'aria-label="{esc(p["name"])}" title="{esc(p["name"])}">{svg(key)}</a>')
         else:
             out.append(f'<a class="pill" href="{esc(p["url"])}" target="_blank" rel="noopener me">{esc(p["name"])} ↗</a>')
-    if "feed" in icons:
-        lab = "Feed of new publications (Atom/RSS)"
-        out.append(f'<a class="plink i-feed" href="{root}feed.xml" aria-label="{lab}" title="{lab}">{svg("feed")}</a>')
     return "".join(out)
 
 

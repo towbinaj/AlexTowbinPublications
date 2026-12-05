@@ -47,7 +47,7 @@ This repo will be **public** (GitHub Pages).
   (the bar name links to `home_url`).
 - Extras (owner asked, 2026-12-04): sheet columns `Trainee mentorship`
   (badge + filter) and `Featured` (strip; falls back to most cited), New
-  badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml`,
+  badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml` (no visible icon, owner's choice 2026-12-05; kept in `<head>`),
   broken-link report in the run summary, Export, profile icons
   (`profiles`; Academicons shapes in `scripts/icons.json`, on the main page and paper pages), GoatCounter (`goatcounter`, prefix `/publications`; same
   no-count rules as the photo site), citations-per-year sparkline.
