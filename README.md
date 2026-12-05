@@ -13,7 +13,7 @@ Also on the site:
   Scholar reads, and all of them are listed in `sitemap.xml`.
 - **Selected publications**: papers marked `Featured` = Y in the sheet (up to
   six), or the six most cited if none are marked.
-- **Quick filters** (Lead author = first or senior, Last 5 years, Top 10%, Top 1%, Full text; sorting by citations is in *Sort*), a
+- **Quick filters** (Lead author = first or senior, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text; sorting by citations is in *Sort*), a
   *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
 - **New** badges for papers first seen in the last 60 days (and from this year
