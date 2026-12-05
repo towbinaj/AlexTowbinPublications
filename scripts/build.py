@@ -684,18 +684,21 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
     return out
 
 
-def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> dict[str, str] | None:
+def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> dict[str, tuple[str, int]] | None:
     """Countries of the institutions of authors citing these works (OpenAlex
     group_by on the citing works). Looks up by OpenAlex work IDs only.
-    {ISO alpha-2 code: name} sorted by name, or None when unknown."""
+    {ISO alpha-2 code: (name, citing papers)} sorted by name, or None when
+    unknown. Counts are summed over batches of 50 works, so a paper citing
+    works in two batches counts twice (close enough for shading)."""
     ids = sorted({i for i in oa_ids if re.fullmatch(r"W\d+", i or "")})
     if not ids:
         return None
     names: dict[str, str] = {}
+    counts: dict[str, int] = {}
     ok = True
     for i in range(0, len(ids), 50):
         batch = ids[i:i + 50]
-        key = "cc2:" + hashlib.sha1("|".join(batch).encode()).hexdigest()[:16]
+        key = "cc3:" + hashlib.sha1("|".join(batch).encode()).hexdigest()[:16]
         got = cache.get(key, CITES_TTL)
         if got is None:
             r = http("GET", "https://api.openalex.org/works",
@@ -706,7 +709,11 @@ def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> dict[str, str] | 
                 for g in r.json().get("group_by", []):
                     code = str(g.get("key") or "").rstrip("/").rsplit("/", 1)[-1].upper()
                     if code and code not in ("UNKNOWN", "NULL"):
-                        got.append([code, str(g.get("key_display_name") or code)[:60]])
+                        try:
+                            c = max(0, int(g.get("count") or 0))
+                        except (TypeError, ValueError):
+                            c = 0
+                        got.append([code, str(g.get("key_display_name") or code)[:60], c])
                 cache.put(key, got)
             else:
                 got = cache.stale(key)
@@ -714,38 +721,56 @@ def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> dict[str, str] | 
                     ok = False
                     continue
             time.sleep(0.15)
-        for code, name in got:
+        for code, name, c in got:
             names[code] = name
+            counts[code] = counts.get(code, 0) + c
     if not ok:
         warn("OpenAlex citing-country lookup failed for some papers; the count may be low.")
-    return dict(sorted(names.items(), key=lambda kv: kv[1])) or None
+    return {c: (names[c], counts[c]) for c in sorted(names, key=names.get)} or None
 
 
-def world_map(countries: dict[str, str], path: Path = ROOT / "scripts" / "world.json") -> str:
-    """Inline SVG world map with the citing countries filled (owner asked,
-    2026-12-05). Shapes: Natural Earth (public domain) via world-atlas,
-    pre-projected in scripts/world.json; tiny countries get a dot."""
+MAP_BINS = (1, 10, 100, 1_000, 10_000)  # citing papers: 1–9, 10–99, … 10,000+
+
+
+def map_bin(n: int) -> int:
+    """Shade step 1–5 for a country's count of citing papers (decades)."""
+    return max(1, sum(n >= t for t in MAP_BINS))
+
+
+def world_map(countries: dict[str, tuple[str, int]], path: Path = ROOT / "scripts" / "world.json") -> str:
+    """Inline SVG world map, citing countries shaded by how many papers from
+    there cite the work (owner asked, 2026-12-05). One hue, light to dark,
+    in decade steps with a legend. Shapes: Natural Earth (public domain) via
+    world-atlas, pre-projected in scripts/world.json; tiny countries get a dot."""
     try:
         m = json.loads(path.read_text())
     except (OSError, ValueError):
         return ""
-    on = {c for c in countries if re.fullmatch(r"[A-Z]{2}", c)}
+    on = {c: v for c, v in countries.items() if re.fullmatch(r"[A-Z]{2}", c)}
+    tip = lambda c: f"<title>{esc(on[c][0])}: {on[c][1]:,} citing paper{'s' * (on[c][1] != 1)}</title>"
     parts = []
     for code, d in m["paths"].items():
         if not re.fullmatch(r"[A-Z]{2}", code) or not re.fullmatch(r"[-0-9MLZmlz.,]+", d):
             continue
         if code in on:
-            parts.append(f'<path class="on" d="{d}"><title>{esc(countries[code])}</title></path>')
+            parts.append(f'<path class="on q{map_bin(on[code][1])}" d="{d}">{tip(code)}</path>')
         else:
             parts.append(f'<path d="{d}"/>')
     for code, (x, y) in m.get("dots", {}).items():
         if code in on:
-            parts.append(f'<circle class="on" cx="{float(x):g}" cy="{float(y):g}" r="4">'
-                         f'<title>{esc(countries[code])}</title></circle>')
+            parts.append(f'<circle class="on q{map_bin(on[code][1])}" cx="{float(x):g}" cy="{float(y):g}" r="4">'
+                         f'{tip(code)}</circle>')
+    top = max((map_bin(v[1]) for v in on.values()), default=1)
+    keys = []
+    for i in range(1, top + 1):
+        lo = MAP_BINS[i - 1]
+        label = f"{lo:,}+" if i == top else (f"{lo:,}" if MAP_BINS[i] - 1 == lo else f"{lo:,}–{MAP_BINS[i] - 1:,}")
+        keys.append(f'<li><i class="on q{i}"></i>{label}</li>')
     n = len(countries)
     return (f'<figure class="worldmap"><svg viewBox="0 0 {int(m["w"])} {int(m["h"])}" role="img" '
-            f'aria-label="World map: cited by authors in {n:,} countries" focusable="false">'
-            + "".join(parts) + "</svg></figure>")
+            f'aria-label="World map: cited by authors in {n:,} countries, shaded by number of citing papers" '
+            f'focusable="false">' + "".join(parts) + "</svg>"
+            f'<figcaption><span>Citing papers</span><ul class="mapkey">{"".join(keys)}</ul></figcaption></figure>')
 
 
 # ---------------------------------------------------------------- merging
@@ -965,7 +990,7 @@ def count_pixel(counter: str, path: str) -> str:
             "var i=new Image();i.referrerPolicy='no-referrer-when-downgrade';i.src=" + json.dumps(counter) + "+'?'+q})();</script>")
 
 
-def impact_body(items: list[dict], st: dict, countries: dict[str, str] | None, root: str = "../") -> str:
+def impact_body(items: list[dict], st: dict, countries: dict[str, tuple[str, int]] | None, root: str = "../") -> str:
     """The impact report (owner asked, 2026-12-05): counts and impact on their
     own page instead of a strip on the main page."""
     n = lambda v: "–" if v is None else f"{v:,}"
@@ -1028,7 +1053,7 @@ def impact_body(items: list[dict], st: dict, countries: dict[str, str] | None, r
         out.append(sec("reach", "Reach", tiles([("Cited in", f"{len(countries):,} countries", "where citing authors work")])
                        + world_map(countries)
                        + f'<details class="countries"><summary>Show as a list</summary>'
-                         f'<p>{esc(", ".join(countries.values()))}</p></details>'))
+                         f'<p>{esc(", ".join(f"{nm} ({c:,})" for nm, c in sorted(countries.values(), key=lambda v: (-v[1], v[0]))))}</p></details>'))
     # Most cited
     mc = sorted((it for it in items if it.get("cites")), key=lambda it: (-it["cites"], -(it.get("year") or 0)))[:10]
     out.append(sec("cited", "Most cited", plist(mc, lambda it: f'{it["cites"]:,} citations'
@@ -1048,7 +1073,7 @@ def impact_body(items: list[dict], st: dict, countries: dict[str, str] | None, r
     return "".join(out)
 
 
-def impact_page(items: list[dict], st: dict, countries: dict[str, str] | None, cfg: dict, site_url: str,
+def impact_page(items: list[dict], st: dict, countries: dict[str, tuple[str, int]] | None, cfg: dict, site_url: str,
                 template: str, version: str, years: str, profiles: str, counter: str) -> str:
     vals = {
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
@@ -1145,7 +1170,7 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
     return template
 
 
-def stats(items: list[dict], countries: dict[str, str] | None = None) -> dict:
+def stats(items: list[dict], countries: dict[str, tuple[str, int]] | None = None) -> dict:
     years: dict[int, int] = {}
     for it in items:
         if it.get("year"):
@@ -1698,11 +1723,13 @@ def main(argv=None) -> int:
 
     if args.demo:
         items = demo_items(args.demo, cfg["author_names"])
-        cfg["_countries"] = {"AU": "Australia", "BR": "Brazil", "CA": "Canada", "CN": "China", "EG": "Egypt",
-                             "FR": "France", "DE": "Germany", "IN": "India", "IL": "Israel", "IT": "Italy",
-                             "JP": "Japan", "KR": "Korea", "MX": "Mexico", "NL": "Netherlands", "SG": "Singapore",
-                             "ES": "Spain", "SE": "Sweden", "CH": "Switzerland", "TR": "Turkey", "GB": "United Kingdom",
-                             "US": "United States"}
+        cfg["_countries"] = {c: (nm, k) for c, nm, k in [
+            ("AU", "Australia", 640), ("BR", "Brazil", 410), ("CA", "Canada", 1300), ("CN", "China", 2100),
+            ("EG", "Egypt", 35), ("FR", "France", 520), ("DE", "Germany", 980), ("IN", "India", 760),
+            ("IL", "Israel", 90), ("IT", "Italy", 700), ("JP", "Japan", 450), ("KR", "Korea", 380),
+            ("MX", "Mexico", 60), ("NL", "Netherlands", 330), ("SG", "Singapore", 25), ("ES", "Spain", 290),
+            ("SE", "Sweden", 120), ("CH", "Switzerland", 210), ("TR", "Turkey", 180), ("GB", "United Kingdom", 1500),
+            ("US", "United States", 12000), ("IS", "Iceland", 4), ("KE", "Kenya", 8)]}
         from io import BytesIO
         from PIL import Image
         b = BytesIO()

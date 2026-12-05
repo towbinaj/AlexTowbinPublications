@@ -440,10 +440,25 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .hn { font: 400 12.5px/1 var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 figure.worldmap { margin: 18px 0 4px; }
 .worldmap svg { display: block; width: 100%; height: auto; }
-.worldmap path { fill: var(--line-2); stroke: var(--bg); stroke-width: .5; stroke-linejoin: round; }
+.worldmap path { fill: color-mix(in srgb, var(--line) 75%, var(--bg)); stroke: var(--bg); stroke-width: .5; stroke-linejoin: round; }
 .worldmap .on { fill: var(--accent); }
+.worldmap .q1 { fill: color-mix(in srgb, var(--accent) 36%, var(--bg)); }
+.worldmap .q2 { fill: color-mix(in srgb, var(--accent) 52%, var(--bg)); }
+.worldmap .q3 { fill: color-mix(in srgb, var(--accent) 68%, var(--bg)); }
+.worldmap .q4 { fill: color-mix(in srgb, var(--accent) 83%, var(--bg)); }
+.worldmap .q5 { fill: var(--accent); }
 .worldmap circle.on { stroke: var(--bg); stroke-width: 1; }
-.worldmap .on:hover { fill: var(--ink); }
+.worldmap svg .on:hover { fill: var(--ink); }
+.worldmap figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px;
+  font: 400 11.5px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mapkey { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none;
+  letter-spacing: 0; text-transform: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mapkey li { display: flex; align-items: center; gap: 5px; }
+.mapkey i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); }
+.mapkey i.q1 { background: color-mix(in srgb, var(--accent) 36%, var(--bg)); }
+.mapkey i.q2 { background: color-mix(in srgb, var(--accent) 52%, var(--bg)); }
+.mapkey i.q3 { background: color-mix(in srgb, var(--accent) 68%, var(--bg)); }
+.mapkey i.q4 { background: color-mix(in srgb, var(--accent) 83%, var(--bg)); }
 details.countries { margin-top: 10px; }
 details.countries summary { cursor: pointer; color: var(--accent); font-size: 14px; }
 details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; }
