@@ -55,7 +55,7 @@ This repo will be **public** (GitHub Pages).
   badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml` (no visible icon, owner's choice 2026-12-05; kept in `<head>`),
   broken-link report in the run summary, Export, profile icons
   (`profiles`; Academicons shapes in `scripts/icons.json`, on the main page and paper pages; 32px on desktop, 38px on phones, owner's choice 2026-12-05), GoatCounter (`goatcounter`, prefix `/publications`; same
-  no-count rules as the photo site), citations-per-year sparkline. Quick chips: Most cited, Top 10%, Full text (New and With trainees chips removed, owner asked 2026-12-05; New badges stay).
+  no-count rules as the photo site), citations-per-year sparkline. Quick chips: Top 10%, Top 1%, Full text (Most cited, New and With trainees chips removed, owner asked 2026-12-05; New badges and the Sort menu stay).
 - **Impact report page** (owner chose, 2026-12-05, after rejecting a stats strip
   of counts and then one of impact figures): no stats on the main page, just
   the *Impact* link in the top bar. `impact/` (template `site/impact.html`, built by
