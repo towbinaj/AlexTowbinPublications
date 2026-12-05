@@ -554,7 +554,7 @@ def test_about_body_escapes_bio():
     cfg = {"_bio": ["<b>Hi</b> & bye"], "tags": ["Liver"]}
     out = build.about_body([{"topics": ["Liver"]}, {"topics": []}], st, cfg)
     assert "&lt;b&gt;Hi&lt;/b&gt; &amp; bye" in out and "<b>" not in out
-    assert "?topic=Liver" in out and "h-index 2" in out
+    assert "?topic=Liver" in out and 'href="../impact/"' in out and "At a glance" not in out
 
 
 def test_bio_links_https_only_and_escaped():

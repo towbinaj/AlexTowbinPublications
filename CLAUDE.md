@@ -61,7 +61,7 @@ This repo will be **public** (GitHub Pages).
   `impact_page()`) holds counts, citations, FWCI, top 10%/1%, citing countries,
   most cited, journals and topics. OpenAlex lookups by OpenAlex work ID only.
 - **About page** (owner asked, 2026-12-05): `about/` (template `site/about.html`,
-  `about_page()`): bio, research areas (tag chips), a summary line + Impact link,
+  `about_page()`): bio, research areas (tag chips) + Impact report link,
   profiles. The bio comes from the sheet's **About** tab, column A, one
   paragraph per cell (`read_bio`; column B = notes, never read); fallback
   `config.json` `bio`. Plain text, escaped; `[words](https://…)` links only (`bio_html`).

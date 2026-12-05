@@ -1087,20 +1087,15 @@ def about_body(items: list[dict], st: dict, cfg: dict, root: str = "../") -> str
         for t in it.get("topics", []):
             tc[t] = tc.get(t, 0) + 1
     colors = topic_colors(cfg.get("tags", []))
+    link = f'<p class="impact-link"><a href="{root}impact/">Impact report<span aria-hidden="true"> →</span></a></p>'
     if tc:
         chips = "".join(f'<a class="chip t{colors.get(t, 7)}" href="{root}?topic={esc(requests.utils.quote(t))}">{esc(t)}'
                         f'<span class="cn">{c}</span></a>'
                         for t, c in sorted(tc.items(), key=lambda x: (-x[1], x[0])))
         out.append(f'<section class="isec" aria-labelledby="h-areas"><h2 id="h-areas">Research areas</h2>'
-                   f'<p class="ilead">Tap an area to see its publications.</p><p class="chips">{chips}</p></section>')
-    facts = [f'{st["total"]:,} publications', f'{st["peer"]:,} peer-reviewed']
-    if st.get("cites"):
-        facts.append(f'{st["cites"]:,} citations')
-    if st.get("h"):
-        facts.append(f'h-index {st["h"]}')
-    out.append(f'<section class="isec" aria-labelledby="h-glance"><h2 id="h-glance">At a glance</h2>'
-               f'<p class="glance">{" · ".join(esc(f) for f in facts)}</p>'
-               f'<p class="impact-link"><a href="{root}impact/">Impact report<span aria-hidden="true"> →</span></a></p></section>')
+                   f'<p class="ilead">Tap an area to see its publications.</p><p class="chips">{chips}</p>{link}</section>')
+    else:
+        out.append(link)
     return "".join(out)
 
 

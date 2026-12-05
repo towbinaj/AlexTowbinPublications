@@ -30,8 +30,8 @@ Also on the site:
   the countries citing the work; the most cited papers; top journals and
   topics. The main page has no stats strip.
 - An **About** page (`/about/`): your bio, your research areas (tags with
-  counts, each linking to the filtered list), a one-line summary with a link
-  to the Impact report, and the profile icons. **Edit the bio in the sheet's
+  counts, each linking to the filtered list) with a link to the Impact
+  report, and the profile icons. **Edit the bio in the sheet's
   `About` tab**: one paragraph per cell in column A (column B is for notes and
   isn't read; the first paragraph is shown larger). Links: `[words](https://…)`. If the tab can't be read,
   `config.json` `bio` is used. **Photo:** `Portrait.jpg` in the Drive PDF folder (any image whose name

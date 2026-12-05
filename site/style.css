@@ -477,4 +477,4 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
 .chips .chip { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; }
 .chips .cn { font: 400 11px/1 var(--mono); }
-.glance { font: 400 clamp(20px, 2.4vw, 24px)/1.4 var(--serif); margin: 12px 0 0; }
+.chips + .impact-link { margin-top: 26px; }
