@@ -33,7 +33,7 @@ Also on the site:
   counts, each linking to the filtered list), a one-line summary with a link
   to the Impact report, and the profile icons. **Edit the bio in the sheet's
   `About` tab**: one paragraph per cell in column A (column B is for notes and
-  isn't read; the first paragraph is shown larger). If the tab can't be read,
+  isn't read; the first paragraph is shown larger). Links: `[words](https://…)`. If the tab can't be read,
   `config.json` `bio` is used.
 - **Top 1% / Top 10%** badges on papers, a *Top 10%* quick filter
   (`?top=10`), and each paper's field-weighted impact in its details and on

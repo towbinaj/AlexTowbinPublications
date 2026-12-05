@@ -982,9 +982,27 @@ def clean_bio(lines) -> list[str]:
     return out[:12]
 
 
+BIO_LINK = re.compile(r"\[([^\]\n]{1,200})\]\((https://[^\s()<>\"']{1,500})\)")
+
+
+def bio_html(text: str) -> str:
+    """One bio paragraph: plain text, escaped, plus [words](https://…) links (https only)."""
+    out, pos = [], 0
+    for m in BIO_LINK.finditer(text):
+        out.append(esc(text[pos:m.start()]))
+        out.append(f'<a href="{esc(m.group(2))}" rel="noopener">{esc(m.group(1))}</a>')
+        pos = m.end()
+    return "".join(out) + esc(text[pos:])
+
+
+def bio_text(text: str) -> str:
+    """The bio paragraph without link markup (for the page description)."""
+    return BIO_LINK.sub(lambda m: m.group(1), text)
+
+
 def about_body(items: list[dict], st: dict, cfg: dict, root: str = "../") -> str:
     bio = cfg.get("_bio") or clean_bio(cfg.get("bio"))
-    out = ['<div class="bio">' + "".join(f"<p>{esc(p)}</p>" for p in bio) + "</div>"] if bio else []
+    out = ['<div class="bio">' + "".join(f"<p>{bio_html(p)}</p>" for p in bio) + "</div>"] if bio else []
     tc: dict[str, int] = {}
     for it in items:
         for t in it.get("topics", []):
@@ -1012,7 +1030,7 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
     vals = {
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}about/"),
-        "{{DESCRIPTION}}": esc(((cfg.get("_bio") or clean_bio(cfg.get("bio"))) or [cfg.get("description", "")])[0][:300]),
+        "{{DESCRIPTION}}": esc(bio_text(((cfg.get("_bio") or clean_bio(cfg.get("bio"))) or [cfg.get("description", "")])[0])[:300]),
         "{{NAV}}": page_nav("about", "../"), "{{BODY}}": about_body(items, st, cfg),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),

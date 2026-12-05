@@ -554,3 +554,11 @@ def test_about_body_escapes_bio():
     out = build.about_body([{"topics": ["Liver"]}, {"topics": []}], st, cfg)
     assert "&lt;b&gt;Hi&lt;/b&gt; &amp; bye" in out and "<b>" not in out
     assert "?topic=Liver" in out and "h-index 2" in out
+
+
+def test_bio_links_https_only_and_escaped():
+    h = build.bio_html('At [Cincinnati Children\'s](https://www.cincinnatichildrens.org/) & [x](javascript:alert(1)) <b>')
+    assert '<a href="https://www.cincinnatichildrens.org/" rel="noopener">Cincinnati Children&#x27;s</a>' in h or \
+           '<a href="https://www.cincinnatichildrens.org/" rel="noopener">Cincinnati Children&#39;s</a>' in h
+    assert "javascript:" in h and 'href="javascript' not in h and "<b>" not in h and "&amp;" in h
+    assert build.bio_text("See [SIIM](https://siim.org/).") == "See SIIM."
