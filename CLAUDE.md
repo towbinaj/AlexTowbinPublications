@@ -42,6 +42,9 @@ This repo will be **public** (GitHub Pages).
   2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
   menu. CV numbers show only in the expanded details.
 - **Light + dark** themes (follow the device setting, plus a toggle).
+- **Type matches photo.alextowbin.com** (owner asked, 2026-12-05): same font
+  files (`site/fonts/`, byte-identical), stacks, body weight 300 + antialiased,
+  mono labels 400 11.5px/.08em, top-bar name and nav. Change both sites together.
 - Separate from the other alextowbin.com sites for now. **Keep the hook**:
   `#sitebar` (in the top bar) plus `config.json` `sites` and `home_url`
   (the bar name links to `home_url`).
