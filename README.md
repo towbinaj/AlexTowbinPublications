@@ -22,9 +22,8 @@ Also on the site:
 - **Pages in the top bar**: *Publications* (the list), *Impact* and *About*,
   like Work / Collections / About on the photo site. They appear on every page.
 - An **Impact report** page (`/impact/`). It's static, built each run, and holds
-  everything numeric: output counts (publications, peer-reviewed, first and
-  senior author, with trainees, full text) with a publications-per-year
-  chart; citations, h-index and i10-index with a citations-per-year chart;
+  everything numeric: output counts (publications, first and senior author, as
+  formal mentor, full text) with a publications-per-year chart; citations, h-index and i10-index with a citations-per-year chart;
   field-weighted citation impact (mean FWCI; 1.0 = world average for papers
   of the same field, year and type) and top 10% / top 1% papers (OpenAlex);
   the countries citing the work; the most cited papers; top journals and

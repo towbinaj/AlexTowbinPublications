@@ -947,7 +947,7 @@ def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: 
         rows = [r for r in rows if r[1] not in (None, "–")]
         cells = "".join(f'<div class="stat"><dt>{esc(a)}</dt><dd>{esc(b)}'
                         + (f'<span class="ssub">{esc(c)}</span>' if c else "") + "</dd></div>" for a, b, c in rows)
-        cols = len(rows) if len(rows) <= 4 else -(-len(rows) // 2)  # 7 -> 4+3, 6 -> 3+3
+        cols = len(rows) if len(rows) <= 5 else -(-len(rows) // 2)  # 7 -> 4+3, 6 -> 3+3
         return f'<dl class="stats" style="--cols:{cols}">{cells}</dl>' if cells else ""
 
     def sec(sid, title, inner, lead=""):
@@ -967,18 +967,17 @@ def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: 
 
     out = []
     # Output
-    by_year: dict[str, list[int]] = {}
+    by_year: dict[str, int] = {}
     for it in items:
         if it.get("year"):
-            by_year.setdefault(str(it["year"]), [0, 0])[0 if it["kind"] == "peer" else 1] += 1
+            by_year[str(it["year"])] = by_year.get(str(it["year"]), 0) + 1
     out.append(sec("output", "Output", tiles([
-        ("Publications", n(st["total"]), ""), ("Peer-reviewed", n(st["peer"]), ""),
-        ("Other publications", n(st["other"]), "reviews, chapters, commentary"),
+        ("Publications", n(st["total"]), ""),
         ("First author", n(st["first"]), ""), ("Senior author", n(st["senior"]), ""),
-        ("With trainees", n(st["trainee"]) if st.get("trainee") else None, "papers written with a trainee"),
+        ("As formal mentor", n(st["trainee"]) if st.get("trainee") else None, "papers with a mentored trainee"),
         ("Full text here", n(st["pdfs"]) if st.get("pdfs") else None, "free PDFs on this site"),
-    ]) + (f'<figure class="chart">{year_chart({y: tuple(v) for y, v in by_year.items()}, "Publications per year", "publications", ("peer-reviewed", "other"))}'
-          '<figcaption><span class="key s0"></span>Peer-reviewed <span class="key s1"></span>Other · publications per year</figcaption></figure>'
+    ]) + (f'<figure class="chart">{year_chart(by_year, "Publications per year", "publications")}'
+          '<figcaption>Publications per year</figcaption></figure>'
           if by_year else "")))
     # Citations
     cy = cites_by_year(items, span=60)
