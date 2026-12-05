@@ -615,3 +615,15 @@ def test_report_partial_authors(tmp_path):
     text = summ.read_text()
     assert "Incomplete author lists" in text and "PR-3" in text and "A / b" in text and "Full" not in text
     assert build.report_partial_authors(items[1:], env={}) == []
+
+
+def test_sheet_authors_column_is_the_fallback():
+    hdr = HEADER + ["Authors"]
+    r = row(**{"CV item #": "4", "Short title": "A case", "First author": "Example A", "Author position": "Second"}) + ["Example A, Towbin AJ; Other B"]
+    rec = build.parse_rows([hdr, r], "other")[0]
+    assert rec["authors_sheet"] == ["Example A", "Towbin AJ", "Other B"]
+    it = build.merge(rec, None, None, None, NAMES)
+    assert it["authors"] == ["Example A", "Towbin AJ", "Other B"] and it["me"] == [1]
+    pm = {"authors": ["Lookup A", "Towbin AJ"], "title": "A case"}
+    assert build.merge(rec, pm, None, None, NAMES)["authors"] == ["Lookup A", "Towbin AJ"]  # PubMed/Crossref win
+    assert "authors_sheet" not in build.PUBLIC_FIELDS

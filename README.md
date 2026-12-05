@@ -102,6 +102,7 @@ order doesn't matter.
 | `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
 | `Featured` | `Y` | Shows the paper under *Selected publications* (up to six). |
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
+| `Authors` | `Smith A, Towbin AJ` | Optional. The full author list, used only when PubMed and Crossref have no record (filled from the CV for the Applied Radiology case reports). |
 | `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |
 
 The **Notes** column is never read or published.
@@ -135,9 +136,10 @@ that block robots or time out aren't reported.
 ### Author lists
 Every author is shown, in the list and on each paper's page. The names come
 from the paper's PubMed record (by PMID), or Crossref (by DOI) when PubMed has
-none. A paper with neither shows only its first author (from the sheet) and
-you; those papers are listed under *Incomplete author lists* on the run's
-summary page, and adding the PMID or DOI in the sheet fixes them.
+none, or else from the sheet's optional **Authors** column (written as in the
+CV: `Smith A, Towbin AJ, Jones B`). A paper with none of these shows only its
+first author and you; those papers are listed under *Incomplete author lists*
+on the run's summary page.
 
 ## Privacy
 The sheet ID, the Drive folder ID and the Google key exist only as **GitHub

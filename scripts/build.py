@@ -95,6 +95,7 @@ COLUMNS = {
     "free full text downloaded": "free_text", "article link doi or journal site": "link",
     "article link": "link", "topics": "topics", "pdf ok": "pdf_ok", "hide": "hide",
     "show on site": "show", "trainee mentorship": "trainee", "trainee": "trainee", "featured": "featured", "tags": "tags",
+    "authors": "authors_sheet",
 }
 
 
@@ -199,6 +200,9 @@ def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
             "trainee": yes(row.get("trainee")),
             "featured": yes(row.get("featured")),
             "tags_raw": [t.strip() for t in re.split(r"[;,]", row.get("tags", "")) if t.strip()],
+            # Optional Authors column ("Smith A, Towbin AJ"): used when PubMed and
+            # Crossref have no record (owner filled it from the CV, 2026-12-05).
+            "authors_sheet": [a.strip()[:80] for a in re.split(r"[;,]", row.get("authors_sheet", "")) if a.strip()][:300],
         }
         out.append(rec)
     return out
@@ -793,7 +797,7 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
     if src.get("title") and (rec["title_short"] or not rec["title"] or len(src["title"]) > len(rec["title"])):
         it["title"] = src["title"]
         it["title_short"] = False
-    it["authors"] = src.get("authors") or []
+    it["authors"] = src.get("authors") or rec.get("authors_sheet") or []
     if not it["authors"]:
         # Sheet only: first author + me where known.
         fa = rec["first_author"]
@@ -1540,8 +1544,8 @@ def report_top_cited(items: list[dict], env=os.environ, n: int = 25) -> None:
 
 def report_partial_authors(items: list[dict], env=os.environ) -> list[dict]:
     """Papers whose full author list is unknown: no PubMed or Crossref record
-    was found, so only the first author and the owner are shown. The fix is a
-    PMID or DOI in the sheet (owner wants every author listed, 2026-12-05)."""
+    was found and the sheet's Authors column is empty, so only the first author
+    and the owner are shown. The fix is the Authors column, or a PMID or DOI in the sheet (owner wants every author listed, 2026-12-05)."""
     part = sorted((it for it in items if "…" in it.get("authors", [])), key=lambda it: (it["kind"], it["n"]))
     if not part:
         log("Authors: every paper has its full author list")
@@ -1552,7 +1556,7 @@ def report_partial_authors(items: list[dict], env=os.environ) -> list[dict]:
     path = env.get("GITHUB_STEP_SUMMARY")
     if path:
         rows = ["## Incomplete author lists", "", f"{len(part)} paper(s) have no PubMed or Crossref record, so the site shows "
-                "only the first author and you. Add the PMID or DOI in the sheet to list every author.", "",
+                "only the first author and you. Fill in the sheet's *Authors* column (as in the CV: \"Smith A, Towbin AJ\"), or add the PMID or DOI.", "",
                 "| CV # | Year | Journal | Title |", "|---|---|---|---|"]
         rows += [f"| {KINDS[it['kind']]}-{it['n']} | {it.get('year') or ''} | {str(it.get('journal', ''))[:40].replace('|', '/')} | "
                  f"{str(it['title'][:100]).replace('|', '/')} |" for it in part]
