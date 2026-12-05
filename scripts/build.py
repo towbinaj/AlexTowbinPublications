@@ -338,6 +338,48 @@ def download_drive_file(gs: requests.Session, fid: str) -> bytes | None:
     return r.content
 
 
+def find_portrait(gs: requests.Session, folder: str) -> dict | None:
+    """The newest image named portrait… (e.g. Portrait.jpg) directly in the Drive folder."""
+    params = {"q": f"'{folder}' in parents and trashed = false and mimeType contains 'image/' and name contains 'portrait'",
+              "fields": "files(id, md5Checksum, modifiedTime)", "orderBy": "modifiedTime desc", "pageSize": 5,
+              "supportsAllDrives": "true", "includeItemsFromAllDrives": "true"}
+    r = gs.get("https://www.googleapis.com/drive/v3/files", params=params, timeout=HTTP_TIMEOUT)
+    if r.status_code != 200:
+        warn(f"Couldn't look for a portrait in the Drive folder (HTTP {r.status_code}).")
+        return None
+    files = r.json().get("files", [])
+    return files[0] if files else None
+
+
+def download_portrait(gs: requests.Session, fid: str) -> bytes | None:
+    r = gs.get(f"https://www.googleapis.com/drive/v3/files/{fid}",
+               params={"alt": "media", "supportsAllDrives": "true"}, timeout=120)
+    return r.content if r.status_code == 200 and len(r.content) < 40_000_000 else None
+
+
+PORTRAIT_PX = 360  # shown at up to 180 css px; 1x and 2x files
+
+
+def make_portrait(data: bytes) -> tuple[bytes, bytes] | None:
+    """Square-crop, resize and re-encode the portrait (1x, 2x JPEGs). All metadata
+    (camera, GPS) is dropped: nothing from the original file is copied but pixels."""
+    from io import BytesIO
+    from PIL import Image, ImageOps
+    try:
+        im = ImageOps.exif_transpose(Image.open(BytesIO(data))).convert("RGB")
+    except Exception:
+        return None
+    side = min(im.size)
+    left, top = (im.width - side) // 2, max(0, (im.height - side) // 3)  # keep a little more of the top (the face)
+    im = im.crop((left, top, left + side, top + side))
+    out = []
+    for px in (PORTRAIT_PX // 2, PORTRAIT_PX):
+        b = BytesIO()
+        im.resize((px, px), Image.LANCZOS).save(b, "JPEG", quality=86, optimize=True, progressive=True)
+        out.append(b.getvalue())
+    return out[0], out[1]
+
+
 # ---------------------------------------------------------------- metadata cache
 
 class Cache:
@@ -1032,6 +1074,9 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
         "{{PAGE_URL}}": esc(f"{site_url}about/"),
         "{{DESCRIPTION}}": esc(bio_text(((cfg.get("_bio") or clean_bio(cfg.get("bio"))) or [cfg.get("description", "")])[0])[:300]),
         "{{NAV}}": page_nav("about", "../"), "{{BODY}}": about_body(items, st, cfg),
+        "{{PORTRAIT}}": (f'<img class="portrait" src="portrait.jpg" srcset="portrait.jpg 1x, portrait@2x.jpg 2x" '
+                         f'width="{PORTRAIT_PX // 2}" height="{PORTRAIT_PX // 2}" alt="Portrait of {esc(cfg["name"])}">'
+                         if cfg.get("_portrait") else ""),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/about/"),
@@ -1247,6 +1292,9 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         items, st, cfg.get("_countries"), cfg, site_url, (SITE / "impact.html").read_text(), version, years,
         profiles_html(cfg, all_icons, root="../"), counter))
     (OUT / "about").mkdir(exist_ok=True)
+    if cfg.get("_portrait"):
+        (OUT / "about" / "portrait.jpg").write_bytes(cfg["_portrait"][0])
+        (OUT / "about" / "portrait@2x.jpg").write_bytes(cfg["_portrait"][1])
     (OUT / "about" / "index.html").write_text(about_page(
         items, st, cfg, site_url, (SITE / "about.html").read_text(), version, years,
         profiles_html(cfg, all_icons, root="../"), counter))
@@ -1594,6 +1642,11 @@ def main(argv=None) -> int:
         cfg["_countries"] = sorted(["United States", "Canada", "United Kingdom", "Germany", "France", "Italy", "Spain",
                                     "Netherlands", "Japan", "China", "Brazil", "Australia", "India", "Korea", "Turkey",
                                     "Switzerland", "Sweden", "Israel", "Mexico", "Egypt"])
+        from io import BytesIO
+        from PIL import Image
+        b = BytesIO()
+        Image.new("RGB", (600, 800), (120, 132, 150)).save(b, "JPEG")
+        cfg["_portrait"] = make_portrait(b.getvalue())
         write_site(items, cfg, site_url, demo=True)
         return 0
 
@@ -1638,6 +1691,10 @@ def main(argv=None) -> int:
     folder = google_id(os.environ.get("PUBS_DRIVE_FOLDER"))
     client, bucket = r2_client()
     if gs and folder and client and cfg.get("pdf_url"):
+        port = find_portrait(gs, folder)
+        data = download_portrait(gs, port["id"]) if port else None
+        cfg["_portrait"] = make_portrait(data) if data else None
+        log("Portrait: " + ("yes" if cfg["_portrait"] else "none (add Portrait.jpg to the Drive folder)"))
         drive = list_drive_pdfs(gs, folder)
         log(f"Drive: {len(drive)} PDFs named PR-/NPR-")
         n = sync_pdfs(items, drive, cfg, gs, client, bucket)

@@ -64,7 +64,9 @@ This repo will be **public** (GitHub Pages).
   `about_page()`): bio, research areas (tag chips), a summary line + Impact link,
   profiles. The bio comes from the sheet's **About** tab, column A, one
   paragraph per cell (`read_bio`; column B = notes, never read); fallback
-  `config.json` `bio`. Plain text, escaped; `[words](https://…)` links only (`bio_html`). The bio is the owner's (from
+  `config.json` `bio`. Plain text, escaped; `[words](https://…)` links only (`bio_html`).
+  Photo: newest `portrait*` image in the Drive PDF folder (`find_portrait`,
+  `make_portrait`: square crop, 1x/2x JPEG, no metadata copied), shown as a circle. The bio is the owner's (from
   their long bio, lightly edited); the owner edits it in the sheet.
 - **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select
   dropdown, comma or semicolon separated. The tag list is the sheet's own

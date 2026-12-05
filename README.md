@@ -34,7 +34,10 @@ Also on the site:
   to the Impact report, and the profile icons. **Edit the bio in the sheet's
   `About` tab**: one paragraph per cell in column A (column B is for notes and
   isn't read; the first paragraph is shown larger). Links: `[words](https://…)`. If the tab can't be read,
-  `config.json` `bio` is used.
+  `config.json` `bio` is used. **Photo:** put an image whose name starts
+  with `portrait` (e.g. `Portrait.jpg`) in the Drive PDF folder. The build
+  crops it to a square, resizes it and drops all metadata (camera, location);
+  the newest one wins. Remove it to take the photo down.
 - **Top 1% / Top 10%** badges on papers, a *Top 10%* quick filter
   (`?top=10`), and each paper's field-weighted impact in its details and on
   its page.

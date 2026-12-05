@@ -37,8 +37,11 @@
 </header>
 
 <main class="wrap impact about">
-  <p class="eyebrow">About</p>
-  <h1>{{NAME}}</h1>
+  <div class="about-head">
+    <div><p class="eyebrow">About</p>
+    <h1>{{NAME}}</h1></div>
+    {{PORTRAIT}}
+  </div>
   {{BODY}}
   <nav class="paper-profiles" aria-label="{{NAME}} elsewhere"><span class="plabel">{{NAME}} on</span><span class="profiles">{{PROFILES}}</span></nav>
 </main>

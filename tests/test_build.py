@@ -399,7 +399,8 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
     assert len(sm.getElementsByTagName("url")) == 15  # home, impact/, about/, 12 papers
     about = (out / "about" / "index.html").read_text()
     assert "{{" not in about and 'class="bio"' in about and 'href="../?topic=' in about
-    assert 'href="../about/" aria-current="page"' in about
+    assert 'href="../about/" aria-current="page"' in about and 'class="portrait"' in about
+    assert (out / "about" / "portrait@2x.jpg").exists()
     for name in ("index.html", "404.html"):
         assert "{{" not in (out / name).read_text() and 'class="bar-nav pagenav"' in (out / name).read_text()
     imp = (out / "impact" / "index.html").read_text()
@@ -562,3 +563,17 @@ def test_bio_links_https_only_and_escaped():
            '<a href="https://www.cincinnatichildrens.org/" rel="noopener">Cincinnati Children&#39;s</a>' in h
     assert "javascript:" in h and 'href="javascript' not in h and "<b>" not in h and "&amp;" in h
     assert build.bio_text("See [SIIM](https://siim.org/).") == "See SIIM."
+
+
+def test_make_portrait_square_and_strips_metadata():
+    from io import BytesIO
+    from PIL import Image
+    b = BytesIO()
+    im = Image.new("RGB", (300, 500), (10, 20, 30))
+    exif = im.getexif(); exif[0x010F] = "SecretCam"; exif[0x0110] = "Model"
+    im.save(b, "JPEG", exif=exif)
+    one, two = build.make_portrait(b.getvalue())
+    for data, px in ((one, build.PORTRAIT_PX // 2), (two, build.PORTRAIT_PX)):
+        out = Image.open(BytesIO(data))
+        assert out.size == (px, px) and b"SecretCam" not in data and not out.getexif()
+    assert build.make_portrait(b"not an image") is None

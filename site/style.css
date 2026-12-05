@@ -461,6 +461,12 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 /* about page (about/) */
 .about { max-width: 820px; }
 .bio { margin-top: 26px; }
+.about-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.portrait { width: 180px; height: 180px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+@media (max-width: 600px) {
+  .about-head { flex-direction: column-reverse; align-items: flex-start; gap: 22px; }
+  .portrait { width: 132px; height: 132px; }
+}
 .bio p { max-width: 66ch; margin: 0 0 18px; font: 400 18px/1.7 var(--sans); color: var(--ink); }
 .bio a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .bio a:hover { text-decoration-color: var(--accent); }
