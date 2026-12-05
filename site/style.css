@@ -439,7 +439,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .hb i { display: block; height: 100%; background: linear-gradient(to right, var(--accent), var(--accent-2)); border-radius: 99px; }
 .hn { font: 400 12.5px/1 var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 figure.worldmap { margin: 18px 0 4px; }
-.worldmap svg { display: block; width: 100%; height: auto; }
+.worldmap svg { display: block; width: 100%; height: auto; -webkit-tap-highlight-color: transparent; }
 .worldmap path { fill: color-mix(in srgb, var(--line) 75%, var(--bg)); stroke: var(--bg); stroke-width: .5; stroke-linejoin: round; }
 .worldmap .on { fill: var(--accent); }
 .worldmap .q1 { fill: color-mix(in srgb, var(--accent) 36%, var(--bg)); }
@@ -448,7 +448,10 @@ figure.worldmap { margin: 18px 0 4px; }
 .worldmap .q4 { fill: color-mix(in srgb, var(--accent) 83%, var(--bg)); }
 .worldmap .q5 { fill: var(--accent); }
 .worldmap circle.on { stroke: var(--bg); stroke-width: 1; }
-.worldmap svg .on:hover { fill: var(--ink); }
+.worldmap svg .on { cursor: pointer; }
+.worldmap svg .on:hover, .worldmap svg .on.sel { fill: var(--ink); }
+.mapout { min-height: 1.5em; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.mapout.has { color: var(--ink); font-size: 16px; font-weight: 500; }
 .worldmap figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px;
   font: 400 11.5px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .mapkey { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none;

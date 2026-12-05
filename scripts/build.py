@@ -770,6 +770,8 @@ def world_map(countries: dict[str, tuple[str, int]], path: Path = ROOT / "script
     return (f'<figure class="worldmap"><svg viewBox="0 0 {int(m["w"])} {int(m["h"])}" role="img" '
             f'aria-label="World map: cited by authors in {n:,} countries, shaded by number of citing papers" '
             f'focusable="false">' + "".join(parts) + "</svg>"
+            '<p class="mapout" aria-live="polite" data-hint="Tap or click a country for its count">'
+            "Tap or click a country for its count</p>"
             f'<figcaption><span>Citing papers</span><ul class="mapkey">{"".join(keys)}</ul></figcaption></figure>')
 
 

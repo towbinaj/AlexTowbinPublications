@@ -58,7 +58,7 @@ This repo will be **public** (GitHub Pages).
 - **Impact report page** (owner chose, 2026-12-05, after rejecting a stats strip
   of counts and then one of impact figures): no stats on the main page, just
   the *Impact* link in the top bar. `impact/` (template `site/impact.html`, built by
-  `impact_page()`) holds counts, citations, FWCI, top 10%/1%, citing countries (world map shaded by citing papers in decade steps + legend, owner asked 2026-12-05: `world_map()`, inline SVG from `scripts/world.json`, list as fallback),
+  `impact_page()`) holds counts, citations, FWCI, top 10%/1%, citing countries (world map shaded by citing papers in decade steps + legend, tap/click shows the count (small inline script in impact.html), owner asked 2026-12-05: `world_map()`, inline SVG from `scripts/world.json`, list as fallback),
   most cited, journals and topics. OpenAlex lookups by OpenAlex work ID only.
 - **About page** (owner asked, 2026-12-05): `about/` (template `site/about.html`,
   `about_page()`): bio, research areas (tag chips) + Impact report link,

@@ -26,7 +26,7 @@ Also on the site:
   formal mentor, full text) with a publications-per-year chart; citations, h-index and i10-index with a citations-per-year chart;
   field-weighted citation impact (mean FWCI; 1.0 = world average for papers
   of the same field, year and type) and top 10% / top 1% papers (OpenAlex);
-  the countries citing the work, shown on a world map shaded by the number of citing papers from each country (1–9, 10–99, 100–999, 1,000–9,999, 10,000+; approximate, OpenAlex counts summed over batches of 50 papers), with a list fallback ( shapes from Natural Earth, public domain, via world-atlas, pre-projected in `scripts/world.json`)); the most cited papers; top journals and
+  the countries citing the work, shown on a world map shaded by the number of citing papers from each country (1–9, 10–99, 100–999, 1,000–9,999, 10,000+; approximate, OpenAlex counts summed over batches of 50 papers), tap or click a country for its count, with a list fallback ( shapes from Natural Earth, public domain, via world-atlas, pre-projected in `scripts/world.json`)); the most cited papers; top journals and
   topics. The main page has no stats strip.
 - An **About** page (`/about/`): your bio, your research areas (tags with
   counts, each linking to the filtered list) with a link to the Impact

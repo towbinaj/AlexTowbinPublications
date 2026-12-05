@@ -54,6 +54,21 @@
     <p>Site © {{YEARS}} {{COPYRIGHT}}. All rights reserved.</p>
   </div>
 </footer>
+<script>
+  // World map: tap or click a country to show its count (the names are in each shape's <title>).
+  (function () {
+    var map = document.querySelector(".worldmap"), out = map && map.querySelector(".mapout");
+    if (!out) return;
+    var cur = null;
+    map.querySelector("svg").addEventListener("click", function (e) {
+      var el = e.target.closest(".on"), t = el && el.querySelector("title");
+      if (cur) cur.classList.remove("sel");
+      cur = el === cur ? null : el;
+      if (cur && t) { cur.classList.add("sel"); out.textContent = t.textContent; out.classList.add("has"); }
+      else { out.textContent = out.dataset.hint; out.classList.remove("has"); }
+    });
+  })();
+</script>
 {{PIXEL}}
 </body>
 </html>

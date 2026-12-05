@@ -598,7 +598,7 @@ def test_world_map_shades_cited_countries(tmp_path):
     assert '<path d="M5,6L7,8Z"/>' in svg and "<script>" not in svg
     assert '<circle class="on q1" cx="10" cy="20" r="4"><title>Singapore: 1 citing paper</title></circle>' in svg
     assert 'cx="30"' not in svg  # uncited tiny countries get no dot
-    assert 'role="img"' in svg and "2 countries" in svg
+    assert 'role="img"' in svg and "2 countries" in svg and 'class="mapout" aria-live="polite"' in svg
     assert [build.map_bin(n) for n in (0, 1, 9, 10, 99, 100, 5000, 10**6)] == [1, 1, 1, 2, 2, 3, 4, 5]
     assert '<li><i class="on q1"></i>1–9</li>' in svg and '<li><i class="on q4"></i>1,000+</li>' in svg and "q5" not in svg
     assert build.world_map({"US": ("x", 1)}, tmp_path / "missing.json") == ""
