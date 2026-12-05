@@ -1732,6 +1732,7 @@ def main(argv=None) -> int:
         data = download_portrait(gs, port["id"]) if port else None
         if data:
             cfg["_portrait"] = make_portrait(data, cfg["name"])
+            cfg["_portrait_from"] = "the Drive folder"
         drive = list_drive_pdfs(gs, folder)
         log(f"Drive: {len(drive)} PDFs named PR-/NPR-")
         n = sync_pdfs(items, drive, cfg, gs, client, bucket)
@@ -1741,7 +1742,8 @@ def main(argv=None) -> int:
     if not cfg.get("_portrait") and cfg.get("portrait_url") and not args.offline:
         data = fetch_portrait_url(cfg["portrait_url"])
         cfg["_portrait"] = make_portrait(data, cfg["name"]) if data else None
-    log("Portrait: " + ("yes" if cfg.get("_portrait") else "none"))
+        cfg["_portrait_from"] = "portrait_url"
+    log("Portrait: " + (f"from {cfg.get('_portrait_from')}" if cfg.get("_portrait") else "none"))
     if broken is not None:
         report_links(broken)
     report_top_cited(items)
