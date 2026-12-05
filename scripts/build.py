@@ -974,7 +974,7 @@ def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: 
     out.append(sec("output", "Output", tiles([
         ("Publications", n(st["total"]), ""),
         ("First author", n(st["first"]), ""), ("Senior author", n(st["senior"]), ""),
-        ("As formal mentor", n(st["trainee"]) if st.get("trainee") else None, "papers with a mentored trainee"),
+        ("As formal mentor", n(st["trainee"]) if st.get("trainee") else None, ""),
         ("Full text here", n(st["pdfs"]) if st.get("pdfs") else None, "free PDFs on this site"),
     ]) + (f'<figure class="chart">{year_chart(by_year, "Publications per year", "publications")}'
           '<figcaption>Publications per year</figcaption></figure>'
