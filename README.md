@@ -19,8 +19,9 @@ Also on the site:
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
-- An **Impact report** page (`/impact/`, linked under the profile icons and
-  from every paper page's top bar). It's static, built each run, and holds
+- **Pages in the top bar**: *Publications* (the list), *Impact* and *About*,
+  like Work / Collections / About on the photo site. They appear on every page.
+- An **Impact report** page (`/impact/`). It's static, built each run, and holds
   everything numeric: output counts (publications, peer-reviewed, first and
   senior author, with trainees, full text) with a publications-per-year
   chart; citations, h-index and i10-index with a citations-per-year chart;
@@ -28,6 +29,12 @@ Also on the site:
   of the same field, year and type) and top 10% / top 1% papers (OpenAlex);
   the countries citing the work; the most cited papers; top journals and
   topics. The main page has no stats strip.
+- An **About** page (`/about/`): your bio, your research areas (tags with
+  counts, each linking to the filtered list), a one-line summary with a link
+  to the Impact report, and the profile icons. **Edit the bio in the sheet's
+  `About` tab**: one paragraph per cell in column A (column B is for notes and
+  isn't read; the first paragraph is shown larger). If the tab can't be read,
+  `config.json` `bio` is used.
 - **Top 1% / Top 10%** badges on papers, a *Top 10%* quick filter
   (`?top=10`), and each paper's field-weighted impact in its details and on
   its page.

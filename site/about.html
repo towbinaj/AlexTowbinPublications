@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About · {{SITE_NAME}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<link rel="canonical" href="{{PAGE_URL}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{SITE_NAME}}">
+<meta property="og:title" content="About · {{NAME}}">
+<meta property="og:description" content="{{DESCRIPTION}}">
+<meta property="og:url" content="{{PAGE_URL}}">
+<meta property="og:image" content="{{SITE_URL}}og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{NAME}} · Publications">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script>
+  (function () {
+    try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  })();
+</script>
+<link rel="preload" href="../fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../style.css?v={{VERSION}}">
+</head>
+<body class="paper-page about-page">
+<header class="topbar" id="bar">
+  <div class="wrap bar-in">
+    <a class="bar-name" href="../">{{NAME}}</a>
+    {{NAV}}
+  </div>
+</header>
+
+<main class="wrap impact about">
+  <p class="eyebrow">About</p>
+  <h1>{{NAME}}</h1>
+  {{BODY}}
+  <nav class="paper-profiles" aria-label="{{NAME}} elsewhere"><span class="plabel">{{NAME}} on</span><span class="profiles">{{PROFILES}}</span></nav>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Citation data from PubMed, Crossref and OpenAlex.</p>
+    <p>Site © {{YEARS}} {{COPYRIGHT}}. All rights reserved.</p>
+  </div>
+</footer>
+{{PIXEL}}
+</body>
+</html>

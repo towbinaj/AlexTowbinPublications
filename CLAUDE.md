@@ -34,7 +34,8 @@ This repo will be **public** (GitHub Pages).
   the source of truth). Fallback DOI, then PubMed. Never drop a sheet link. `none` in Article link = no journal link (owner's choice for dead pages, 2026-12-04).
 - PDFs are added by dropping them into the Drive folder, named `PR-###` or
   `NPR-###`.
-- Layout: a **fixed top bar** like photo.alextowbin.com (name, "Publications",
+- Layout: a **fixed top bar** like photo.alextowbin.com (name, page links
+  *Publications / Impact / About* (`page_nav()`, `{{NAV}}` in every template; owner asked 2026-12-05),
   compact search once the big one scrolls away, theme toggle; `#sitebar` nav
   for the other sites). Then search, a filter sidebar (year histogram, type,
   role, full text, topic, journal), and a list grouped by year. Details **expand in
@@ -56,9 +57,15 @@ This repo will be **public** (GitHub Pages).
   no-count rules as the photo site), citations-per-year sparkline.
 - **Impact report page** (owner chose, 2026-12-05, after rejecting a stats strip
   of counts and then one of impact figures): no stats on the main page, just
-  an "Impact report" link. `impact/` (template `site/impact.html`, built by
+  the *Impact* link in the top bar. `impact/` (template `site/impact.html`, built by
   `impact_page()`) holds counts, citations, FWCI, top 10%/1%, citing countries,
   most cited, journals and topics. OpenAlex lookups by OpenAlex work ID only.
+- **About page** (owner asked, 2026-12-05): `about/` (template `site/about.html`,
+  `about_page()`): bio, research areas (tag chips), a summary line + Impact link,
+  profiles. The bio comes from the sheet's **About** tab, column A, one
+  paragraph per cell (`read_bio`; column B = notes, never read); fallback
+  `config.json` `bio`. Plain text, escaped. The bio was drafted by Claude;
+  the owner edits it in the sheet.
 - **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select
   dropdown, comma or semicolon separated. The tag list is the sheet's own
   dropdown choices (read each build, `read_tag_options`); `config.json`

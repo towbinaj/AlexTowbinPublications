@@ -396,7 +396,12 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
         assert "{{" not in page and "citation_title" in page
     import xml.dom.minidom
     sm = xml.dom.minidom.parse(str(out / "sitemap.xml"))
-    assert len(sm.getElementsByTagName("url")) == 14  # home, impact/, 12 papers
+    assert len(sm.getElementsByTagName("url")) == 15  # home, impact/, about/, 12 papers
+    about = (out / "about" / "index.html").read_text()
+    assert "{{" not in about and 'class="bio"' in about and 'href="../?topic=' in about
+    assert 'href="../about/" aria-current="page"' in about
+    for name in ("index.html", "404.html"):
+        assert "{{" not in (out / name).read_text() and 'class="bar-nav pagenav"' in (out / name).read_text()
     imp = (out / "impact" / "index.html").read_text()
     assert "{{" not in imp and "Impact report" in imp and 'href="../p/' in imp
     feed = xml.dom.minidom.parse(str(out / "feed.xml"))
@@ -533,3 +538,19 @@ def test_citing_countries(monkeypatch, tmp_path):
     assert calls[0]["filter"] == "cites:W1|W2" and calls[0]["group_by"] == "institutions.country_code"
     assert len(build.fetch_citing_countries(["W1", "W2"], cache)) == 2 and len(calls) == 1  # cached
     assert build.fetch_citing_countries([], cache) is None
+
+
+def test_bio_cleaned_and_nav():
+    assert build.clean_bio([["  One\n two "], [], [""], ["x" * 2000]]) == ["One two", "x" * 1500]
+    assert build.clean_bio(["a"] * 20) == ["a"] * 12
+    nav = build.page_nav("impact", "../")
+    assert '<a href="../">Publications</a>' in nav and '<a href="../impact/" aria-current="page">Impact</a>' in nav
+    assert '<a href="./" aria-current="page">' in build.page_nav("home", "")
+
+
+def test_about_body_escapes_bio():
+    st = {"total": 3, "peer": 2, "cites": 10, "h": 2}
+    cfg = {"_bio": ["<b>Hi</b> & bye"], "tags": ["Liver"]}
+    out = build.about_body([{"topics": ["Liver"]}, {"topics": []}], st, cfg)
+    assert "&lt;b&gt;Hi&lt;/b&gt; &amp; bye" in out and "<b>" not in out
+    assert "?topic=Liver" in out and "h-index 2" in out

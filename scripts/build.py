@@ -236,6 +236,17 @@ def read_sheet(gs: requests.Session, sheet_id: str, tabs: dict) -> dict[str, lis
     return {t: (ranges[i].get("values", []) if i < len(ranges) else []) for i, t in enumerate(tabs)}
 
 
+def read_bio(gs: requests.Session, sheet_id: str, tab: str) -> list[str] | None:
+    """Bio for the About page: column A of the sheet's About tab, one paragraph per cell.
+    None if the tab can't be read (missing tab: config.json "bio" is used)."""
+    r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/'{tab}'!A1:A40",
+               params={"majorDimension": "ROWS"}, timeout=HTTP_TIMEOUT)
+    if r.status_code != 200:
+        warn(f"Couldn't read the sheet's {tab} tab (HTTP {r.status_code}); using config.json bio.")
+        return None
+    return clean_bio(r.json().get("values", []))
+
+
 def col_letter(i: int) -> str:
     s = ""
     i += 1
@@ -938,9 +949,74 @@ def impact_page(items: list[dict], st: dict, countries: list[str] | None, cfg: d
         "{{PAGE_URL}}": esc(f"{site_url}impact/"),
         "{{DESCRIPTION}}": esc(f"Publication output, citations, field-weighted impact and reach for {cfg['name']}."),
         "{{UPDATED}}": esc(f"{date.today().day} {date.today():%B %Y}"), "{{BODY}}": impact_body(items, st, countries),
+        "{{NAV}}": page_nav("impact", "../"),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/impact/"),
+    }
+    for k, v in vals.items():
+        template = template.replace(k, v)
+    return template
+
+
+PAGE_NAV = [("home", "", "Publications"), ("impact", "impact/", "Impact"), ("about", "about/", "About")]
+
+
+def page_nav(current: str, root: str) -> str:
+    """The site's pages in the top bar (owner asked, 2026-12-05; like the photo site's Work / Collections / About)."""
+    links = []
+    for key, path, label in PAGE_NAV:
+        href = (root + path) or "./"
+        cur = ' aria-current="page"' if key == current else ""
+        links.append(f'<a href="{esc(href)}"{cur}>{label}</a>')
+    return f'<nav class="bar-nav pagenav" aria-label="Pages">{"".join(links)}</nav>'
+
+
+def clean_bio(lines) -> list[str]:
+    """Bio paragraphs: plain text, one per non-empty cell; at most 12 of 1,500 characters."""
+    out = []
+    for x in lines or []:
+        t = re.sub(r"\s+", " ", str(x if not isinstance(x, list) else (x[0] if x else ""))).strip()
+        if t:
+            out.append(t[:1500])
+    return out[:12]
+
+
+def about_body(items: list[dict], st: dict, cfg: dict, root: str = "../") -> str:
+    bio = cfg.get("_bio") or clean_bio(cfg.get("bio"))
+    out = ['<div class="bio">' + "".join(f"<p>{esc(p)}</p>" for p in bio) + "</div>"] if bio else []
+    tc: dict[str, int] = {}
+    for it in items:
+        for t in it.get("topics", []):
+            tc[t] = tc.get(t, 0) + 1
+    colors = topic_colors(cfg.get("tags", []))
+    if tc:
+        chips = "".join(f'<a class="chip t{colors.get(t, 7)}" href="{root}?topic={esc(requests.utils.quote(t))}">{esc(t)}'
+                        f'<span class="cn">{c}</span></a>'
+                        for t, c in sorted(tc.items(), key=lambda x: (-x[1], x[0])))
+        out.append(f'<section class="isec" aria-labelledby="h-areas"><h2 id="h-areas">Research areas</h2>'
+                   f'<p class="ilead">Tap an area to see its publications.</p><p class="chips">{chips}</p></section>')
+    facts = [f'{st["total"]:,} publications', f'{st["peer"]:,} peer-reviewed']
+    if st.get("cites"):
+        facts.append(f'{st["cites"]:,} citations')
+    if st.get("h"):
+        facts.append(f'h-index {st["h"]}')
+    out.append(f'<section class="isec" aria-labelledby="h-glance"><h2 id="h-glance">At a glance</h2>'
+               f'<p class="glance">{" · ".join(esc(f) for f in facts)}</p>'
+               f'<p class="impact-link"><a href="{root}impact/">Impact report<span aria-hidden="true"> →</span></a></p></section>')
+    return "".join(out)
+
+
+def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: str, version: str,
+               years: str, profiles: str, counter: str) -> str:
+    vals = {
+        "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
+        "{{PAGE_URL}}": esc(f"{site_url}about/"),
+        "{{DESCRIPTION}}": esc(((cfg.get("_bio") or clean_bio(cfg.get("bio"))) or [cfg.get("description", "")])[0][:300]),
+        "{{NAV}}": page_nav("about", "../"), "{{BODY}}": about_body(items, st, cfg),
+        "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
+        "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
+        "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/about/"),
     }
     for k, v in vals.items():
         template = template.replace(k, v)
@@ -1100,7 +1176,7 @@ def sort_items(items: list[dict]) -> list[dict]:
 def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
-    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "impact.html", "*.md"))
+    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "impact.html", "about.html", "*.md"))
     items = sort_items(items)
     st = stats(items, cfg.get("_countries"))
     pub = [public_item(it) for it in items]
@@ -1133,10 +1209,10 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
         "{{NF_CONFIG}}": json.dumps({"goatcounter": counter, "prefix": cfg.get("goatcounter_prefix", "")}).replace("</", "<\\/"),
         "{{COUNT}}": str(st["total"]), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
-            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "impact.html", "../scripts/icons.json"))).hexdigest()[:8]),
+            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "impact.html", "about.html", "../scripts/icons.json"))).hexdigest()[:8]),
     }
     for name in ("index.html", "404.html"):
-        t = (SITE / name).read_text()
+        t = (SITE / name).read_text().replace("{{NAV}}", page_nav("home" if name == "index.html" else "", "" if name == "index.html" else "/"))
         for k, v in subs.items():
             t = t.replace(k, v)
         (OUT / name).write_text(t)
@@ -1152,8 +1228,12 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     (OUT / "impact" / "index.html").write_text(impact_page(
         items, st, cfg.get("_countries"), cfg, site_url, (SITE / "impact.html").read_text(), version, years,
         profiles_html(cfg, all_icons, root="../"), counter))
+    (OUT / "about").mkdir(exist_ok=True)
+    (OUT / "about" / "index.html").write_text(about_page(
+        items, st, cfg, site_url, (SITE / "about.html").read_text(), version, years,
+        profiles_html(cfg, all_icons, root="../"), counter))
     today = date.today().isoformat()
-    urls = [site_url, f"{site_url}impact/"] + [f"{site_url}p/{it['id']}/" for it in pub]
+    urls = [site_url, f"{site_url}impact/", f"{site_url}about/"] + [f"{site_url}p/{it['id']}/" for it in pub]
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
         + "".join(f"<url><loc>{esc(u)}</loc><lastmod>{today}</lastmod></url>" for u in urls) + "</urlset>\n")
@@ -1410,6 +1490,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         "{{ACTIONS}}": "".join(acts), "{{ABSTRACT}}": abstract or '<p class="noabs">No abstract available.</p>',
         "{{TOPICS}}": topics, "{{IDS}}": "".join(ids), "{{ID}}": esc(it["id"]), "{{PIXEL}}": pixel,
         "{{VERSION}}": version, "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
+        "{{NAV}}": page_nav("", "../../"),
         "{{YEARS}}": esc(cfg["_years"]), "{{PROFILES}}": cfg.get("_profiles", ""),
     }
     out = template
@@ -1501,6 +1582,7 @@ def main(argv=None) -> int:
     gs = None
     if args.rows:
         tabs = json.loads(args.rows.read_text())
+        cfg["_bio"] = clean_bio(tabs.get(cfg.get("bio_tab", "About")))
     else:
         sheet_id = google_id(os.environ.get("PUBS_SHEET_ID"))
         gs = google_session()
@@ -1512,6 +1594,9 @@ def main(argv=None) -> int:
         if opts:  # the sheet's dropdown is the tag list; config.json "tags" is the fallback
             cfg["tags"] = opts
             log(f"Tags (from the sheet's dropdown): {', '.join(opts)}")
+        bio = read_bio(gs, sheet_id, cfg.get("bio_tab", "About"))
+        if bio:
+            cfg["_bio"] = bio
     recs = []
     for tab, kind in cfg["tabs"].items():
         got = parse_rows(tabs.get(tab, []), kind)

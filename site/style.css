@@ -448,3 +448,22 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
   .isec .stat dd { font-size: 27px; }
   .isec .stats { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* page links in the top bar (Publications / Impact / About), like the photo site */
+.pagenav { margin-left: 22px; }
+.pagenav + .bar-nav { margin-left: 22px; padding-left: 22px; border-left: 1px solid var(--line-2); }
+@media (max-width: 880px) {
+  .pagenav { margin-left: 6px; gap: 13px; letter-spacing: .04em; }
+  body.bar-searching .pagenav, body.bar-searching #sitebar { display: none; }
+}
+@media (max-width: 380px) { .bar-name { font-size: 18px; } .pagenav { gap: 10px; } }
+
+/* about page (about/) */
+.about { max-width: 820px; }
+.bio { margin-top: 26px; }
+.bio p { max-width: 64ch; margin: 0 0 16px; font-size: 17px; line-height: 1.65; }
+.bio p:first-child { font: 400 clamp(22px, 2.6vw, 27px)/1.35 var(--serif); color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+.chips .chip { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; }
+.chips .cn { font: 400 11px/1 var(--mono); }
+.glance { font: 400 clamp(20px, 2.4vw, 24px)/1.4 var(--serif); margin: 12px 0 0; }

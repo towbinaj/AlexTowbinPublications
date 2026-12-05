@@ -3,7 +3,13 @@
   "title": "Alex Towbin · Publications",
   "tagline": "Peer-reviewed research, reviews, case reports and commentary.",
   "description": "Publications by Alex Towbin: searchable list with abstracts, citations, and full text where open access allows.",
-  "site_url": "https://publications.alextowbin.com/",
+  "bio_tab": "About",
+  "bio": [
+    "Alex Towbin is a pediatric radiologist at Cincinnati Children's Hospital Medical Center and the University of Cincinnati College of Medicine.",
+    "Alex's research centers on radiology informatics and enterprise imaging, quality improvement, and imaging of the liver and childhood cancer.",
+    "This site collects the peer-reviewed papers, reviews, case reports and commentary, with full text where the publisher's license allows."
+  ],
+  "site_url":"https://publications.alextowbin.com/",
   "author_names": [
     "Towbin AJ",
     "Towbin A",
