@@ -380,7 +380,7 @@ def test_paper_page_scholar_meta_and_escaping():
     for m in ('name="citation_author" content="Towbin, AJ"', 'name="citation_firstpage" content="100"',
               'name="citation_lastpage" content="108"', 'name="citation_pdf_url" content="https://img.example/pubs/pr-9-abc.pdf"',
               'name="citation_journal_title" content="Pediatric radiology"', 'href="https://pubs.example/p/pr-9/"',
-              '<strong class="me">Towbin AJ</strong>', "Trainee", "/publications/p/pr-9/"):
+              '<strong class="me">Towbin AJ</strong>', ">Mentor<", "/publications/p/pr-9/"):
         assert m in out, m
     ld = json.loads(out.split('<script type="application/ld+json">')[1].split("</script>")[0])
     assert ld["@type"] == "ScholarlyArticle" and ld["sameAs"] == "https://doi.org/10.1/x"

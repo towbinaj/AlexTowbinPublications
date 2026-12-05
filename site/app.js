@@ -242,11 +242,21 @@
     box.dataset.ready = "1";
   }
 
-  // Quick chips: Top 10%, Top 1%, Full text (owner asked, 2026-12-05; Most cited, New and With trainees were dropped).
+  // Quick chips: Lead author, Last 5 years, Top 10%, Top 1%, Full text (owner asked, 2026-12-05;
+  // Most cited, New and With trainees were dropped).
   function renderQuick() {
     var box = $("quick"); if (!box) return;
     box.textContent = "";
     var chips = [];
+    var lead = state.role.length === 2 && state.role.indexOf("first") >= 0 && state.role.indexOf("senior") >= 0;
+    if (ITEMS.some(function (it) { return it.role === "first" || it.role === "senior"; }))
+      chips.push(["Lead author", lead, function () { state.role = lead ? [] : ["first", "senior"]; }]);
+    // Last 5 years: this year and the four before, counted from today's date.
+    var y5 = YEARS.filter(function (y) { return y >= new Date().getFullYear() - 4; })[0];
+    if (y5 && y5 !== YEARS[0]) {
+      var last = YEARS[YEARS.length - 1], on5 = state.from === y5 && (!state.to || state.to === last);
+      chips.push(["Last 5 years", on5, function () { state.from = on5 ? 0 : y5; state.to = 0; }]);
+    }
     [10, 1].forEach(function (k) {
       if (ITEMS.some(function (it) { return it.top && it.top <= k; }))
         chips.push(["Top " + k + "%", state.top === k, function () { state.top = state.top === k ? 0 : k; }]);
@@ -407,7 +417,7 @@
     if ((it.topics || []).length) b.appendChild(el("span", "ttext", it.topics.slice(0, 2).join(" · ")));
     if (it.top) { var tp1 = el("span", "tag top", "Top " + it.top + "%"); tp1.title = "Among the most cited " + it.top + "% of papers in its field and year (OpenAlex)"; b.appendChild(tp1); }
     if (it.new) b.appendChild(el("span", "tag new", "New"));
-    if (it.trainee) { var tr = el("span", "tag trainee", "Trainee"); tr.title = "Written with a trainee I mentored"; b.appendChild(tr); }
+    if (it.trainee) { var tr = el("span", "tag trainee", "Mentor"); tr.title = "Written with a trainee I mentored"; b.appendChild(tr); }
     if (it.kind === "other") b.appendChild(el("span", "tag other", "Other"));
     if (it.status && /epub|ahead|press|accepted/i.test(it.status)) b.appendChild(el("span", "tag warn", "Ahead of print"));
     if (it.cites) {

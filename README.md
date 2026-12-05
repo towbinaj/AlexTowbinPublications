@@ -13,7 +13,7 @@ Also on the site:
   Scholar reads, and all of them are listed in `sitemap.xml`.
 - **Selected publications**: papers marked `Featured` = Y in the sheet (up to
   six), or the six most cited if none are marked.
-- **Quick filters** (Top 10%, Top 1%, Full text; sorting by citations is in *Sort*), a
+- **Quick filters** (Lead author = first or senior, Last 5 years, Top 10%, Top 1%, Full text; sorting by citations is in *Sort*), a
   *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
 - **New** badges for papers first seen in the last 60 days (and from this year
@@ -102,7 +102,7 @@ order doesn't matter.
 | `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
 | `Featured` | `Y` | Shows the paper under *Selected publications* (up to six). |
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
-| `Trainee mentorship` | `Y` | Adds a *Trainee* badge and includes it in the *Formal mentor* filter (under *My role*). |
+| `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |
 
 The **Notes** column is never read or published.
 

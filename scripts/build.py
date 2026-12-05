@@ -1631,7 +1631,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
     if it.get("top") in (1, 10):
         badges.append(f'<span class="tag top" title="Among the most cited {it["top"]}% of papers in its field and year (OpenAlex)">Top {it["top"]}%</span>')
     if it.get("trainee"):
-        badges.append('<span class="tag trainee">Trainee</span>')
+        badges.append('<span class="tag trainee" title="Written with a trainee I mentored">Mentor</span>')
     if it.get("new"):
         badges.append('<span class="tag new">New</span>')
     vals = {
