@@ -360,24 +360,61 @@ def download_portrait(gs: requests.Session, fid: str) -> bytes | None:
 PORTRAIT_PX = 360  # shown at up to 180 css px; 1x and 2x files
 
 
-def make_portrait(data: bytes) -> tuple[bytes, bytes] | None:
-    """Square-crop, resize and re-encode the portrait (1x, 2x JPEGs). All metadata
-    (camera, GPS) is dropped: nothing from the original file is copied but pixels."""
+PORTRAIT_FILE = "alex-towbin-portrait"  # published as about/<name>.jpg and <name>@2x.jpg
+
+
+def make_portrait(data: bytes, name: str = "") -> tuple[bytes, bytes] | None:
+    """Square-crop, resize and re-encode the portrait (1x, 2x JPEGs). Location, camera
+    and every other tag are dropped; only the photographer credit (Artist, Copyright)
+    is kept, and the description names the person."""
     from io import BytesIO
     from PIL import Image, ImageOps
     try:
-        im = ImageOps.exif_transpose(Image.open(BytesIO(data))).convert("RGB")
+        src = Image.open(BytesIO(data))
+        old = src.getexif()
+        im = ImageOps.exif_transpose(src).convert("RGB")
     except Exception:
         return None
+    exif = Image.Exif()
+    for tag in (0x013B, 0x8298):  # Artist, Copyright: credit the photographer
+        v = str(old.get(tag) or "").strip()
+        if v:
+            exif[tag] = v[:200]
+    if name:
+        exif[0x010E] = f"Portrait of {name}"  # ImageDescription
     side = min(im.size)
     left, top = (im.width - side) // 2, max(0, (im.height - side) // 3)  # keep a little more of the top (the face)
     im = im.crop((left, top, left + side, top + side))
     out = []
     for px in (PORTRAIT_PX // 2, PORTRAIT_PX):
         b = BytesIO()
-        im.resize((px, px), Image.LANCZOS).save(b, "JPEG", quality=86, optimize=True, progressive=True)
+        im.resize((px, px), Image.LANCZOS).save(b, "JPEG", quality=86, optimize=True, progressive=True, exif=exif)
         out.append(b.getvalue())
     return out[0], out[1]
+
+
+def dropbox_direct(url: str) -> str | None:
+    """A Dropbox share link as a direct download (dl=1). https Dropbox links only."""
+    if not re.match(r"^https://(www\.)?dropbox\.com/", url or ""):
+        return None
+    u = re.sub(r"([?&])dl=0", r"\1dl=1", url)
+    return u if "dl=1" in u else u + ("&" if "?" in u else "?") + "dl=1"
+
+
+def fetch_portrait_url(url: str) -> bytes | None:
+    direct = dropbox_direct(url)
+    if not direct:
+        warn("portrait_url must be a Dropbox share link (https://www.dropbox.com/…).")
+        return None
+    try:
+        r = requests.get(direct, headers={"User-Agent": UA}, timeout=60)
+    except requests.RequestException as e:
+        warn(f"Couldn't download the portrait ({type(e).__name__}).")
+        return None
+    if r.status_code != 200 or len(r.content) > 40_000_000:
+        warn(f"Couldn't download the portrait (HTTP {r.status_code}).")
+        return None
+    return r.content
 
 
 # ---------------------------------------------------------------- metadata cache
@@ -1074,7 +1111,7 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
         "{{PAGE_URL}}": esc(f"{site_url}about/"),
         "{{DESCRIPTION}}": esc(bio_text(((cfg.get("_bio") or clean_bio(cfg.get("bio"))) or [cfg.get("description", "")])[0])[:300]),
         "{{NAV}}": page_nav("about", "../"), "{{BODY}}": about_body(items, st, cfg),
-        "{{PORTRAIT}}": (f'<img class="portrait" src="portrait.jpg" srcset="portrait.jpg 1x, portrait@2x.jpg 2x" '
+        "{{PORTRAIT}}": (f'<img class="portrait" src="{PORTRAIT_FILE}.jpg" srcset="{PORTRAIT_FILE}.jpg 1x, {PORTRAIT_FILE}@2x.jpg 2x" '
                          f'width="{PORTRAIT_PX // 2}" height="{PORTRAIT_PX // 2}" alt="Portrait of {esc(cfg["name"])}">'
                          if cfg.get("_portrait") else ""),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
@@ -1293,8 +1330,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         profiles_html(cfg, all_icons, root="../"), counter))
     (OUT / "about").mkdir(exist_ok=True)
     if cfg.get("_portrait"):
-        (OUT / "about" / "portrait.jpg").write_bytes(cfg["_portrait"][0])
-        (OUT / "about" / "portrait@2x.jpg").write_bytes(cfg["_portrait"][1])
+        (OUT / "about" / f"{PORTRAIT_FILE}.jpg").write_bytes(cfg["_portrait"][0])
+        (OUT / "about" / f"{PORTRAIT_FILE}@2x.jpg").write_bytes(cfg["_portrait"][1])
     (OUT / "about" / "index.html").write_text(about_page(
         items, st, cfg, site_url, (SITE / "about.html").read_text(), version, years,
         profiles_html(cfg, all_icons, root="../"), counter))
@@ -1646,7 +1683,7 @@ def main(argv=None) -> int:
         from PIL import Image
         b = BytesIO()
         Image.new("RGB", (600, 800), (120, 132, 150)).save(b, "JPEG")
-        cfg["_portrait"] = make_portrait(b.getvalue())
+        cfg["_portrait"] = make_portrait(b.getvalue(), cfg["name"])
         write_site(items, cfg, site_url, demo=True)
         return 0
 
@@ -1693,14 +1730,18 @@ def main(argv=None) -> int:
     if gs and folder and client and cfg.get("pdf_url"):
         port = find_portrait(gs, folder)
         data = download_portrait(gs, port["id"]) if port else None
-        cfg["_portrait"] = make_portrait(data) if data else None
-        log("Portrait: " + ("yes" if cfg["_portrait"] else "none (add Portrait.jpg to the Drive folder)"))
+        if data:
+            cfg["_portrait"] = make_portrait(data, cfg["name"])
         drive = list_drive_pdfs(gs, folder)
         log(f"Drive: {len(drive)} PDFs named PR-/NPR-")
         n = sync_pdfs(items, drive, cfg, gs, client, bucket)
         log(f"PDFs published: {n}")
     elif not args.rows:
         warn("PDFs skipped: needs PUBS_DRIVE_FOLDER, the R2_* secrets and config pdf_url.")
+    if not cfg.get("_portrait") and cfg.get("portrait_url") and not args.offline:
+        data = fetch_portrait_url(cfg["portrait_url"])
+        cfg["_portrait"] = make_portrait(data, cfg["name"]) if data else None
+    log("Portrait: " + ("yes" if cfg.get("_portrait") else "none"))
     if broken is not None:
         report_links(broken)
     report_top_cited(items)

@@ -400,7 +400,7 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
     about = (out / "about" / "index.html").read_text()
     assert "{{" not in about and 'class="bio"' in about and 'href="../?topic=' in about
     assert 'href="../about/" aria-current="page"' in about and 'class="portrait"' in about
-    assert (out / "about" / "portrait@2x.jpg").exists()
+    assert (out / "about" / "alex-towbin-portrait@2x.jpg").exists()
     for name in ("index.html", "404.html"):
         assert "{{" not in (out / name).read_text() and 'class="bar-nav pagenav"' in (out / name).read_text()
     imp = (out / "impact" / "index.html").read_text()
@@ -570,10 +570,19 @@ def test_make_portrait_square_and_strips_metadata():
     from PIL import Image
     b = BytesIO()
     im = Image.new("RGB", (300, 500), (10, 20, 30))
-    exif = im.getexif(); exif[0x010F] = "SecretCam"; exif[0x0110] = "Model"
+    exif = im.getexif(); exif[0x010F] = "SecretCam"; exif[0x013B] = "Jane Photographer"
+    exif.get_ifd(0x8825)[2] = (39.0, 8.0, 0.0)  # GPS latitude
     im.save(b, "JPEG", exif=exif)
-    one, two = build.make_portrait(b.getvalue())
+    one, two = build.make_portrait(b.getvalue(), "Alex Towbin")
     for data, px in ((one, build.PORTRAIT_PX // 2), (two, build.PORTRAIT_PX)):
-        out = Image.open(BytesIO(data))
-        assert out.size == (px, px) and b"SecretCam" not in data and not out.getexif()
+        out = Image.open(BytesIO(data)); ex = out.getexif()
+        assert out.size == (px, px) and b"SecretCam" not in data
+        assert ex.get(0x013B) == "Jane Photographer" and ex.get(0x010E) == "Portrait of Alex Towbin"
+        assert 0x8825 not in ex and 0x010F not in ex
     assert build.make_portrait(b"not an image") is None
+
+
+def test_dropbox_direct():
+    assert build.dropbox_direct("https://www.dropbox.com/scl/fi/x/a.jpg?rlkey=k&dl=0") == "https://www.dropbox.com/scl/fi/x/a.jpg?rlkey=k&dl=1"
+    assert build.dropbox_direct("https://www.dropbox.com/s/x/a.jpg") == "https://www.dropbox.com/s/x/a.jpg?dl=1"
+    assert build.dropbox_direct("http://www.dropbox.com/s/x") is None and build.dropbox_direct("https://evil.example/x") is None
