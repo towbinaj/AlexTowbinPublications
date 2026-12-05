@@ -11,6 +11,11 @@
 <meta property="og:title" content="{{TITLE}}">
 <meta property="og:description" content="{{DESCRIPTION}}">
 <meta property="og:url" content="{{SITE_URL}}">
+<meta property="og:image" content="{{SITE_URL}}og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{NAME}} · Publications">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
@@ -53,7 +58,7 @@
   </div>
 </header>
 
-<header class="masthead">
+<section class="masthead" aria-label="Overview">
   <div class="wrap masthead-in">
     <div>
       <p class="eyebrow">Publications</p>
@@ -63,7 +68,7 @@
     </div>
   </div>
   <div class="wrap">
-    <dl class="stats" id="stats" aria-label="Summary"></dl>
+    <dl class="stats" id="stats" aria-label="Summary">{{STATS}}</dl>
   </div>
   <div class="wrap">
     <form class="search" id="search-form" role="search" onsubmit="return false">
@@ -73,7 +78,7 @@
       <kbd class="kbd" aria-hidden="true">/</kbd>
     </form>
   </div>
-</header>
+</section>
 
 <main class="wrap layout">
   <aside class="filters" id="filters" aria-label="Filters">
@@ -84,7 +89,7 @@
     </div>
     <section class="fgroup">
       <h3>Year</h3>
-      <div class="hist" id="hist" role="group" aria-label="Publications per year"></div>
+      <div class="hist" id="hist" aria-hidden="true" title="Publications per year: click a year; click another to make a range"></div>
       <div class="yr-range">
         <label><span class="sr">From</span><select id="from"></select></label>
         <span aria-hidden="true">–</span>
@@ -96,6 +101,7 @@
     <section class="fgroup"><h3>Full text</h3><div id="f-pdf"></div></section>
     <section class="fgroup" id="g-trainee" hidden><h3>Mentorship</h3><div id="f-trainee"></div></section>
     <section class="fgroup"><h3>Topic</h3><div id="f-topic"></div></section>
+    <section class="fgroup"><h3>Journal</h3><div id="f-journal"></div></section>
   </aside>
 
   <section class="results" id="results" aria-busy="true">

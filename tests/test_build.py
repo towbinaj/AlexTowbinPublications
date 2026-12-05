@@ -129,7 +129,8 @@ def test_sheet_journal_wins():
 
 
 def test_topic_colors_follow_tag_order():
-    assert build.topic_colors(["A", "B"] + [str(i) for i in range(7)]) == {"A": 0, "B": 1, **{str(i): (i + 2) % 8 for i in range(7)}}
+    tags = [f"T{i}" for i in range(22)]
+    assert build.topic_colors(tags) == {t: i % 20 for i, t in enumerate(tags)}
     assert not hasattr(build, "topics_for")  # automatic topics were dropped (owner, 2026-12-05)
 
 
@@ -279,7 +280,7 @@ def test_demo_build_and_secrets_never_in_output(tmp_path, monkeypatch):
     assert build.main(["--demo", "25"]) == 0
     data = json.loads((out / "pubs.json").read_text())
     assert len(data["items"]) == 25 and data["demo"]
-    assert all(0 <= c <= 7 for c in data["topic_colors"].values())
+    assert all(0 <= c <= 19 for c in data["topic_colors"].values())
     html = (out / "index.html").read_text()
     assert "{{" not in html and "Alex Towbin" in html
     blob = "".join(p.read_text(errors="ignore") for p in out.rglob("*") if p.is_file() and p.suffix in {".html", ".json", ".js", ".txt", ".xml"})
@@ -401,6 +402,7 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
     assert not (out / "paper.html").exists()
     first = (out / data["items"][0]["page"] / "index.html").read_text()
     assert 'class="plink i-orcid"' in first and 'i-feed' not in first  # no feed icon (owner, 2026-12-05)
+    assert 'og.jpg"' in first and 'summary_large_image' in first and (out / "og.jpg").exists()
     cfg = json.loads((out / "index.html").read_text().split('id="site-config" type="application/json">')[1].split("</script>")[0])
     assert cfg["goatcounter"].endswith(".goatcounter.com/count") and cfg["profiles"]
 
@@ -471,3 +473,13 @@ def test_read_tag_options_uses_tags_column(monkeypatch):
     tabs = {"Peer-reviewed": [["CV item #"] * 20 + ["Tags"]], "Non-peer-reviewed": [["CV item #"]]}
     assert build.read_tag_options(S(), "ID", tabs) == ["Liver"]
     assert ("ranges", "'Peer-reviewed'!U2") in seen["params"] and len([p for p in seen["params"] if p[0] == "ranges"]) == 1
+
+
+def test_stats_html_is_static_and_escaped():
+    st = {"total": 1234, "peer": 1000, "first": 3, "senior": 4, "citations": 5678, "h_index": 30, "trainee": 0,
+          "cites_by_year": {"2020": 1, "2021": 5, "2022": 2}}
+    h = build.stats_html(st)
+    assert "<dt>Publications</dt><dd>1,234</dd>" in h and "<dd>5,678<span class=\"sparkwrap\">" in h
+    assert "With trainees" not in h and 'aria-label="Citations per year, 2020 to 2022: 1, 5, 2"' in h
+    assert "Citations" not in build.stats_html(dict(st, citations=None))
+    assert build.spark_svg({"2020": 1}) == ""

@@ -37,7 +37,7 @@ This repo will be **public** (GitHub Pages).
 - Layout: a **fixed top bar** like photo.alextowbin.com (name, "Publications",
   compact search once the big one scrolls away, theme toggle; `#sitebar` nav
   for the other sites). Then stats strip, search, a filter sidebar (year histogram, type,
-  role, full text, topic), and a list grouped by year. Details **expand in
+  role, full text, topic, journal), and a list grouped by year. Details **expand in
   place**. Each paper also gets a static page `p/<id>/` (owner asked,
   2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
   menu. CV numbers show only in the expanded details.
@@ -57,7 +57,9 @@ This repo will be **public** (GitHub Pages).
   `tags` is only the fallback. Unknown names are dropped with a warning.
   **Tags are the site's only topics** (owner chose, 2026-12-05): one
   *Topics* filter and chips; automatic MeSH topics were dropped. Untagged
-  papers have none. Colors follow the dropdown order (`topic_colors`).
+  papers have none. Colors follow the dropdown order (`topic_colors`, 20 colors).
+- Topic and Journal filters fold to the 8 most common + *Show all* (owner asked,
+  2026-12-05). Share image `site/og.jpg` is static (re-render if name/tagline change).
 - Low maintenance: no expiring tokens. The service-account key doesn't expire.
 
 ## Conventions

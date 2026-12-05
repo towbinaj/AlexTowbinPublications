@@ -20,6 +20,15 @@ Also on the site:
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
 - A citations-per-year chart under the Citations count (OpenAlex).
+- **Topics** and **Journal** filters show the 8 most common, then *Show all*
+  (the journal list gets a find box). Topic chips use 20 colors (t0–t19 in
+  `style.css`).
+- **Share image** `site/og.jpg` (1200×630) for the main page and every paper
+  page. It's a static file: if the name or tagline changes, re-render it.
+- Accessibility: checked with Lighthouse and axe (WCAG 2.2 AA). The stats strip
+  is written by the build so the page doesn't jump on load; the year
+  histogram is a mouse shortcut, and the From/To menus are the accessible
+  control.
 - A **page not found** screen with a search box, links to browse, and
   suggested papers from the words in the broken address (`/pr-76` goes
   straight to that paper). Broken incoming links are counted in GoatCounter

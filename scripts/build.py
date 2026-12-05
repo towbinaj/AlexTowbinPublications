@@ -635,12 +635,13 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
 
 # ---------------------------------------------------------------- topics
 
-DEMO_TAGS = ["Liver", "Pediatric Cancer", "Informatics", "Kidney", "Quality Improvement", "Review"]
+DEMO_TAGS = ["Liver", "Pediatric Cancer", "Informatics", "Kidney", "Quality Improvement", "Review", "Appendicitis",
+             "Contrast Media", "Radiation Dose", "Enterprise Imaging", "Liver Tumors", "Cystic Fibrosis"]
 
 
 def topic_colors(tags: list[str]) -> dict[str, int]:
-    """Chip color (0-7) per tag, by its place in the dropdown list."""
-    return {t: i % 8 for i, t in enumerate(tags)}
+    """Chip color (0-19, t0-t19 in style.css) per tag, by its place in the dropdown list."""
+    return {t: i % 20 for i, t in enumerate(tags)}
 
 
 def clean_tags(raw: list[str], allowed: list[str], where: str = "") -> list[str]:
@@ -732,6 +733,38 @@ def h_index(cites: list[int]) -> int:
     return sum(1 for i, x in enumerate(c, 1) if x >= i)
 
 
+def stats_html(st: dict) -> str:
+    """The stats strip, in the page from the start so nothing jumps when
+    pubs.json loads. Same markup as renderStats() in app.js."""
+    def n(v):
+        return "–" if v is None else f"{v:,}"
+    rows = [("Publications", n(st["total"])), ("Peer-reviewed", n(st["peer"])),
+            ("First / senior", f'{n(st["first"])} / {n(st["senior"])}')]
+    if st.get("citations") is not None:
+        rows += [("Citations", n(st["citations"])), ("h-index", n(st["h_index"]))]
+    if st.get("trainee"):
+        rows.append(("With trainees", n(st["trainee"])))
+    out = []
+    for label, val in rows:
+        extra = spark_svg(st.get("cites_by_year") or {}) if label == "Citations" else ""
+        out.append(f'<div class="stat"><dt>{esc(label)}</dt><dd>{esc(val)}{extra}</dd></div>')
+    return "".join(out)
+
+
+def spark_svg(by: dict) -> str:
+    ys = sorted(by)
+    if len(ys) < 3:
+        return ""
+    mx = max([1] + [by[y] for y in ys])
+    rects = "".join(
+        f'<rect x="{i * 6}" y="{24 - (h := max(1, round(by[y] / mx * 22)))}" width="4.4" height="{h}" rx="1">'
+        f'<title>{esc(y)}: {by[y]:,} citations</title></rect>' for i, y in enumerate(ys))
+    label = f"Citations per year, {ys[0]} to {ys[-1]}: " + ", ".join(str(by[y]) for y in ys)
+    return (f'<span class="sparkwrap"><svg viewBox="0 0 {len(ys) * 6} 24" class="spark" preserveAspectRatio="none" '
+            f'role="img" aria-label="{esc(label)}">{rects}</svg>'
+            f'<span class="sparkcap">{esc(ys[0])}–{esc(str(ys[-1])[2:])}</span></span>')
+
+
 def stats(items: list[dict]) -> dict:
     years: dict[int, int] = {}
     for it in items:
@@ -787,7 +820,10 @@ def public_item(it: dict) -> dict:
 def demo_items(count: int, names: list[str]) -> list[dict]:
     rnd = random.Random(7)
     journals = ["Pediatr Radiol", "AJR Am J Roentgenol", "Radiographics", "J Digit Imaging", "Radiology",
-                "J Am Coll Radiol", "Acad Radiol", "Hepatology", "J Pediatr", "Appl Radiol", "Abdom Radiol (NY)"]
+                "J Am Coll Radiol", "Acad Radiol", "Hepatology", "J Pediatr", "Appl Radiol", "Abdom Radiol (NY)",
+                "Eur Radiol", "Clin Imaging", "Pediatrics", "J Pediatr Surg", "Pediatr Blood Cancer", "Liver Transpl",
+                "Radiol Clin North Am", "Semin Ultrasound CT MR", "Insights Imaging", "Emerg Radiol", "Clin Radiol",
+                "J Magn Reson Imaging", "Magn Reson Imaging Clin N Am", "Br J Radiol", "Cancer", "Gastroenterology"]
     words = ["liver", "MR elastography", "informatics", "workflow", "children", "hepatoblastoma", "ultrasound",
              "radiology report", "machine learning", "quality improvement", "fibrosis", "fatty liver disease",
              "imaging", "dashboard", "enterprise imaging", "resident education", "social media", "CT dose",
@@ -905,7 +941,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),
         "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
         "{{NF_CONFIG}}": json.dumps({"goatcounter": counter, "prefix": cfg.get("goatcounter_prefix", "")}).replace("</", "<\\/"),
-        "{{COUNT}}": str(st["total"]), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
+        "{{COUNT}}": str(st["total"]), "{{STATS}}": stats_html(st), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
             (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "../scripts/icons.json"))).hexdigest()[:8]),
     }
     for name in ("index.html", "404.html"):
@@ -1170,7 +1206,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
     if it.get("new"):
         badges.append('<span class="tag new">New</span>')
     vals = {
-        "{{PAGE_TITLE}}": esc(title), "{{DESCRIPTION}}": esc(desc), "{{PAGE_URL}}": esc(page_url),
+        "{{PAGE_TITLE}}": esc(title), "{{DESCRIPTION}}": esc(desc), "{{PAGE_URL}}": esc(page_url), "{{SITE_URL}}": esc(site_url),
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{OG_TITLE}}": esc(it["title"]),
         "{{SCHOLAR}}": scholar, "{{JSONLD}}": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"),
         "{{EYEBROW}}": esc(" · ".join(x for x in [kind, str(it.get("year") or "")] if x)),

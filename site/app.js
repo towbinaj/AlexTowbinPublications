@@ -11,9 +11,9 @@
   var PDF = { pdf: "PDF available", journal: "Journal link only" };
   var TRAINEE = { trainee: "With a trainee" };
 
-  var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [];
-  var FACETS = ["kind", "role", "topic", "pdf", "trainee"];
-  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], fresh: false, from: 0, to: 0, sort: "new" };
+  var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [], JOURNALS = [], JFULL = {};
+  var FACETS = ["kind", "role", "topic", "journal", "pdf", "trainee"];
+  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, from: 0, to: 0, sort: "new" };
   var CFG = {};
   try { CFG = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
   var shown = BATCH, lastList = [];
@@ -30,12 +30,12 @@
     return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   }
   function num(n) { return n == null ? "–" : Number(n).toLocaleString("en-US"); }
-  // Color per topic (t0–t7): by its place in the sheet's Tags list, else from the name.
+  // Color per topic (t0–t19): by its place in the sheet's Tags list, else from the name.
   function tcls(name) {
     var c = DATA && DATA.topic_colors && DATA.topic_colors[name];
     if (typeof c === "number") return "t" + c;
     var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-    return "t" + (h % 8);
+    return "t" + (h % 20);
   }
   function safeHref(u) { return /^(https?:\/\/|pdf\/)/.test(u || "") ? u : ""; }
   function toast(msg) {
@@ -147,6 +147,7 @@
     if (skip !== "role" && state.role.length && state.role.indexOf(it.role) < 0) return false;
     if (skip !== "pdf" && state.pdf.length && state.pdf.indexOf(it.pdf ? "pdf" : "journal") < 0) return false;
     if (skip !== "trainee" && state.trainee.length && !it.trainee) return false;
+    if (skip !== "journal" && state.journal.length && state.journal.indexOf(it.journal) < 0) return false;
     if (state.fresh && !it.new) return false;
     if (skip !== "topic" && state.topic.length) {
       var t = it.topics || [], any = false;
@@ -176,18 +177,20 @@
 
   // ------------------------------------------------------------ rendering: header
   function renderStats() {
-    var s = DATA.stats, dl = $("stats"); dl.textContent = "";
+    var s = DATA.stats, dl = $("stats");
+    if (DATA.generated) $("updated").textContent = "Updated " + DATA.generated.replace("T", " ").replace("Z", " UTC") + (DATA.demo ? " · demo data" : "");
+    if (dl.children.length) return; // already in the page (the build writes it)
+    dl.textContent = "";
     var rows = [["Publications", num(s.total)], ["Peer-reviewed", num(s.peer)], ["First / senior", num(s.first) + " / " + num(s.senior)]];
     if (s.citations != null) rows.push(["Citations", num(s.citations)], ["h-index", num(s.h_index)]);
     if (s.trainee) rows.push(["With trainees", num(s.trainee)]);
     rows.forEach(function (r) {
       var d = el("div", "stat");
       d.appendChild(el("dt", null, r[0]));
-      d.appendChild(el("dd", null, r[1]));
-      if (r[0] === "Citations") { var sp = spark(s.cites_by_year); if (sp) d.appendChild(sp); }
+      var dd = d.appendChild(el("dd", null, r[1]));
+      if (r[0] === "Citations") { var sp = spark(s.cites_by_year); if (sp) dd.appendChild(sp); }
       dl.appendChild(d);
     });
-    if (DATA.generated) $("updated").textContent = "Updated " + DATA.generated.replace("T", " ").replace("Z", " UTC") + (DATA.demo ? " · demo data" : "");
   }
 
   // Citations received per year (OpenAlex), as a small bar chart.
@@ -206,7 +209,7 @@
       var t = document.createElementNS(NS, "title"); t.textContent = y + ": " + num(by[y]) + " citations";
       r.appendChild(t); svg.appendChild(r);
     });
-    var wrap = el("div", "sparkwrap"); wrap.appendChild(svg);
+    var wrap = el("span", "sparkwrap"); wrap.appendChild(svg);
     var cap = el("span", "sparkcap", ys[0] + "–" + String(ys[ys.length - 1]).slice(2));
     wrap.appendChild(cap);
     return wrap;
@@ -294,11 +297,11 @@
     for (var y = YEARS[0]; y <= YEARS[YEARS.length - 1]; y++) max = Math.max(max, counts[y] || 0);
     var from = state.from || YEARS[0], to = state.to || YEARS[YEARS.length - 1];
     for (y = YEARS[0]; y <= YEARS[YEARS.length - 1]; y++) {
-      var c = counts[y] || 0, b = el("button", "bar" + (y >= from && y <= to ? " in" : ""));
-      b.type = "button";
+      // Mouse shortcut only (hidden from screen readers); the From/To menus
+      // below are the accessible control.
+      var c = counts[y] || 0, b = el("span", "bar" + (y >= from && y <= to ? " in" : ""));
       b.style.setProperty("--h", Math.max(c ? 6 : 2, Math.round((c / max) * 100)) + "%");
       b.title = y + ": " + c;
-      b.setAttribute("aria-label", y + ", " + c + " publications");
       b.dataset.year = y;
       b.appendChild(el("span"));
       h.appendChild(b);
@@ -317,15 +320,46 @@
     $("to").value = state.to || YEARS[YEARS.length - 1];
   }
 
-  function facet(boxId, key, labels, values) {
+  // Long lists (topics, journals) show the most common few, then "Show all".
+  var FOLD = 8, facetOpen = {}, facetFind = {}, TOTALS = {};
+  function facetValues(it, key) {
+    if (key === "topic") return it.topics || [];
+    if (key === "pdf") return [it.pdf ? "pdf" : "journal"];
+    if (key === "trainee") return [it.trainee ? "trainee" : ""];
+    return [it[key]];
+  }
+  function byTotal(key, values) {
+    if (!TOTALS[key]) {
+      var t = TOTALS[key] = {};
+      ITEMS.forEach(function (it) { facetValues(it, key).forEach(function (x) { if (x) t[x] = (t[x] || 0) + 1; }); });
+    }
+    var t2 = TOTALS[key];
+    return values.slice().sort(function (a, b) { return (t2[b] || 0) - (t2[a] || 0) || String(a).localeCompare(String(b)); });
+  }
+
+  function facet(boxId, key, labels, values, opts) {
     var box = $(boxId); box.textContent = "";
+    opts = opts || {};
     var counts = {};
     ITEMS.forEach(function (it) {
       if (!matches(it, key)) return;
-      var v = key === "topic" ? (it.topics || []) : [key === "pdf" ? (it.pdf ? "pdf" : "journal") : key === "trainee" ? (it.trainee ? "trainee" : "") : it[key]];
-      v.forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
+      facetValues(it, key).forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
     });
-    values.forEach(function (v) {
+    var folds = opts.fold && values.length > FOLD + 2, open = !!facetOpen[key];
+    if (opts.fold) values = byTotal(key, values);
+    var shownVals = values;
+    if (folds && !open) {
+      shownVals = values.slice(0, FOLD);
+      state[key].forEach(function (v) { if (shownVals.indexOf(v) < 0 && values.indexOf(v) >= 0) shownVals.push(v); });
+    }
+    var find = null;
+    if (folds && open && values.length > 20) {
+      find = el("input", "ffind"); find.type = "search"; find.placeholder = "Find " + (opts.noun || "") + "…";
+      find.setAttribute("aria-label", "Find " + (opts.noun || "item")); find.value = facetFind[key] || "";
+      box.appendChild(find);
+    }
+    var labs = [];
+    shownVals.forEach(function (v) {
       var lab = el("label", "check"), cb = el("input");
       cb.type = "checkbox"; cb.value = v; cb.checked = state[key].indexOf(v) >= 0;
       cb.addEventListener("change", function () {
@@ -335,11 +369,32 @@
       });
       lab.appendChild(cb);
       if (key === "topic") lab.appendChild(el("span", "dot " + tcls(v).replace("t", "f")));
-      lab.appendChild(el("span", "lbl", labels ? labels[v] : v));
+      var name = labels ? (typeof labels === "function" ? labels(v) : labels[v]) : v;
+      var l = lab.appendChild(el("span", "lbl", name));
+      if (opts.title) { var tt = opts.title(v); if (tt && tt !== name) lab.title = tt; }
       lab.appendChild(el("span", "n", num(counts[v] || 0)));
       if (!counts[v] && !cb.checked) lab.classList.add("zero");
-      box.appendChild(lab);
+      lab._hay = fold(name + " " + (opts.title ? opts.title(v) : ""));
+      labs.push(lab); box.appendChild(lab);
     });
+    if (find) {
+      var filt = function () {
+        var q = fold(find.value.trim()); facetFind[key] = find.value;
+        labs.forEach(function (lab) { lab.hidden = !!q && lab._hay.indexOf(q) < 0; });
+      };
+      find.addEventListener("input", filt); filt();
+    }
+    if (folds) {
+      var b = el("button", "fmore", open ? "Show fewer" : "Show all " + num(values.length));
+      b.type = "button"; b.setAttribute("aria-expanded", open ? "true" : "false");
+      b.addEventListener("click", function () {
+        facetOpen[key] = !open; if (open) facetFind[key] = "";
+        facet(boxId, key, labels, values, opts);
+        var nb = box.querySelector(open ? ".fmore" : ".ffind") || box.querySelector(".fmore");
+        if (nb) nb.focus();
+      });
+      box.appendChild(b);
+    }
   }
 
   // ------------------------------------------------------------ rendering: list
@@ -603,7 +658,8 @@
 
   // ------------------------------------------------------------ update loop
   function activeCount() {
-    return state.kind.length + state.role.length + state.topic.length + state.pdf.length + state.trainee.length + (state.fresh ? 1 : 0) +
+    var n = 0; FACETS.forEach(function (k) { n += state[k].length; });
+    return n + (state.fresh ? 1 : 0) +
       ((state.from && state.from !== YEARS[0]) || (state.to && state.to !== YEARS[YEARS.length - 1]) ? 1 : 0);
   }
 
@@ -615,7 +671,8 @@
     facet("f-kind", "kind", KIND, ["peer", "other"]);
     facet("f-role", "role", ROLE, ["first", "senior", "co"]);
     facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);
-    facet("f-topic", "topic", null, DATA.topics || []);
+    facet("f-topic", "topic", null, DATA.topics || [], { fold: true, noun: "topic" });
+    facet("f-journal", "journal", null, JOURNALS, { fold: true, noun: "journal", title: function (v) { return JFULL[v] || ""; } });
     if (ITEMS.some(function (it) { return it.trainee; })) { facet("f-trainee", "trainee", TRAINEE, ["trainee"]); $("g-trainee").hidden = false; }
     renderQuick();
     var f = $("featured"); if (f && f.dataset.ready) f.hidden = !!(activeCount() || state.q || state.sort !== "new");
@@ -628,10 +685,16 @@
     if (push) writeURL();
   }
 
+  // Phone filter drawer: everything else is inert while it's open.
+  function drawerInert(on) {
+    document.querySelectorAll("#bar, .masthead, #results, .foot").forEach(function (e) { e.inert = on; });
+  }
+
+  function clearFacets() { FACETS.forEach(function (k) { state[k] = []; }); state.fresh = false; }
+
   function resetAll() {
     state.q = ""; $("q").value = ""; $("q2").value = "";
-    state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.trainee = []; state.fresh = false;
-    state.from = 0; state.to = 0;
+    clearFacets(); state.from = 0; state.to = 0;
     update(true);
   }
 
@@ -640,7 +703,7 @@
     if (!id || !BY_ID[id]) return;
     var idx = lastList.indexOf(BY_ID[id]);
     if (idx < 0) { // filtered out: clear filters so the linked paper shows
-      state.q = ""; $("q").value = ""; $("q2").value = ""; state.kind = []; state.role = []; state.topic = []; state.pdf = []; state.trainee = []; state.fresh = false; state.from = state.to = 0;
+      state.q = ""; $("q").value = ""; $("q2").value = ""; clearFacets(); state.from = state.to = 0;
       update(true); idx = lastList.indexOf(BY_ID[id]);
     }
     if (idx >= shown) { shown = idx + BATCH; renderList(lastList, true); }
@@ -775,7 +838,7 @@
     $("reset").addEventListener("click", resetAll);
     $("more").addEventListener("click", function () { shown = Math.min(shown + BATCH * 2, lastList.length); renderList(lastList, true); });
     $("filters-open").addEventListener("click", function () {
-      document.body.classList.add("filters-on"); $("filters").setAttribute("aria-modal", "true"); $("filters-close").focus();
+      document.body.classList.add("filters-on"); drawerInert(true); $("filters-close").focus();
     });
     $("filters-close").addEventListener("click", closeFilters);
     document.addEventListener("click", function (e) { // tap outside the drawer closes it
@@ -785,7 +848,7 @@
     window.addEventListener("hashchange", openHash);
   }
   function closeFilters() {
-    document.body.classList.remove("filters-on"); $("filters").removeAttribute("aria-modal"); $("filters-open").focus();
+    document.body.classList.remove("filters-on"); drawerInert(false); $("filters-open").focus();
   }
 
   // ------------------------------------------------------------ start
@@ -807,6 +870,7 @@
       it._hay = fold([it.title, (it.authors || []).join(" "), it.journal, it.journal_full, it.year, it.doi, it.pmid,
         (it.topics || []).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
       if (it.year) ys[it.year] = 1;
+      if (it.journal) { if (!(it.journal in JFULL)) JOURNALS.push(it.journal); if (it.journal_full) JFULL[it.journal] = it.journal_full; else if (!JFULL[it.journal]) JFULL[it.journal] = ""; }
     });
     var yl = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
     if (yl.length) for (var y = yl[0]; y <= yl[yl.length - 1]; y++) YEARS.push(y);
