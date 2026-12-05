@@ -50,7 +50,7 @@ This repo will be **public** (GitHub Pages).
 - Separate from the other alextowbin.com sites for now. **Keep the hook**:
   `#sitebar` (in the top bar) plus `config.json` `sites` and `home_url`
   (the bar name links to `home_url`).
-- Extras (owner asked, 2026-12-04): sheet columns `Trainee mentorship`
+- Extras (owner asked, 2026-12-04): sheet columns `Trainee mentorship` (filter: *Formal mentor* under *My role*, owner asked 2026-12-05)
   (badge + filter) and `Featured` (strip; falls back to most cited), New
   badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml` (no visible icon, owner's choice 2026-12-05; kept in `<head>`),
   broken-link report in the run summary, Export, profile icons

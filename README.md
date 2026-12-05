@@ -14,7 +14,7 @@ Also on the site:
 - **Selected publications**: papers marked `Featured` = Y in the sheet (up to
   six), or the six most cited if none are marked.
 - **Quick filters** (Most cited, New, Full text, With trainees), a
-  **Mentorship** filter, and **Export** of the papers shown (BibTeX, RIS or
+  *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
@@ -102,7 +102,7 @@ order doesn't matter.
 | `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
 | `Featured` | `Y` | Shows the paper under *Selected publications* (up to six). |
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, a colored chip in the list and details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
-| `Trainee mentorship` | `Y` | Adds a *Trainee* badge and includes it in the *With trainees* filter. |
+| `Trainee mentorship` | `Y` | Adds a *Trainee* badge and includes it in the *Formal mentor* filter (under *My role*) and the *With trainees* chip. |
 
 The **Notes** column is never read or published.
 

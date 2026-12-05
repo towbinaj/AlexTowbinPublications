@@ -9,7 +9,7 @@
   var KIND = { peer: "Peer-reviewed", other: "Other publications" };
   var ROLE = { first: "First author", senior: "Senior author", co: "Co-author" };
   var PDF = { pdf: "PDF available", journal: "Journal link only" };
-  var TRAINEE = { trainee: "With a trainee" };
+  var TRAINEE = { trainee: "Formal mentor" };
 
   var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [], JOURNALS = [], JFULL = {};
   var FACETS = ["kind", "role", "topic", "journal", "pdf", "trainee"];
@@ -646,7 +646,7 @@
     facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);
     facet("f-topic", "topic", null, DATA.topics || [], { fold: true, noun: "topic" });
     facet("f-journal", "journal", null, JOURNALS, { fold: true, noun: "journal", title: function (v) { return JFULL[v] || ""; } });
-    if (ITEMS.some(function (it) { return it.trainee; })) { facet("f-trainee", "trainee", TRAINEE, ["trainee"]); $("g-trainee").hidden = false; }
+    if (ITEMS.some(function (it) { return it.trainee; })) facet("f-trainee", "trainee", TRAINEE, ["trainee"]);  // under My role (owner asked, 2026-12-05)
     renderQuick();
     var f = $("featured"); if (f && f.dataset.ready) f.hidden = !!(activeCount() || state.q || state.sort !== "new");
     renderHist();
