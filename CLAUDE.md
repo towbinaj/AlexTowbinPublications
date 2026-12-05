@@ -41,8 +41,6 @@ This repo will be **public** (GitHub Pages).
   place**. Each paper also gets a static page `p/<id>/` (owner asked,
   2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
   menu. CV numbers show only in the expanded details.
-- Topics: automatic from MeSH, keywords and title via `scripts/topics.json`;
-  the sheet's `Topics` column overrides.
 - **Light + dark** themes (follow the device setting, plus a toggle).
 - Separate from the other alextowbin.com sites for now. **Keep the hook**:
   `#sitebar` (in the top bar) plus `config.json` `sites` and `home_url`
@@ -57,6 +55,9 @@ This repo will be **public** (GitHub Pages).
   dropdown, comma or semicolon separated. The tag list is the sheet's own
   dropdown choices (read each build, `read_tag_options`); `config.json`
   `tags` is only the fallback. Unknown names are dropped with a warning.
+  **Tags are the site's only topics** (owner chose, 2026-12-05): one
+  *Topics* filter and chips; automatic MeSH topics were dropped. Untagged
+  papers have none. Colors follow the dropdown order (`topic_colors`).
 - Low maintenance: no expiring tokens. The service-account key doesn't expire.
 
 ## Conventions

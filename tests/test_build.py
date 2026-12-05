@@ -128,14 +128,9 @@ def test_sheet_journal_wins():
     assert same["journal_full"] == "Applied Radiology"
 
 
-def test_topics():
-    rules = build.load_topics()
-    it = {"title": "MR elastography of the liver", "mesh": ["Liver Cirrhosis", "Magnetic Resonance Imaging"], "keywords": []}
-    t = build.topics_for(it, rules)
-    assert "Liver & biliary" in t and "MRI" in t and "Oncology" not in t
-    assert build.topics_for(dict(it, topics_override=["Custom"]), rules) == ["Custom"]
-    # Short patterns need word boundaries: "act" mustn't match CT.
-    assert "CT" not in build.topics_for({"title": "Impact of practice", "mesh": [], "keywords": []}, rules)
+def test_topic_colors_follow_tag_order():
+    assert build.topic_colors(["A", "B"] + [str(i) for i in range(7)]) == {"A": 0, "B": 1, **{str(i): (i + 2) % 8 for i in range(7)}}
+    assert not hasattr(build, "topics_for")  # automatic topics were dropped (owner, 2026-12-05)
 
 
 @pytest.mark.parametrize("it,ok", [
@@ -447,7 +442,9 @@ def test_tags_column_cleaned_to_standard_list():
     allowed = ["Guideline/consensus", "Multicenter trial", "Invited"]
     assert build.clean_tags(rec["tags_raw"], allowed, "PR-9") == ["Multicenter trial", "Invited"]
     assert build.clean_tags([], allowed) == []
-    assert build.public_item({"id": "pr-9", "kind": "peer", "n": 9, "title": "T", "tags": ["Invited"]})["tags"] == ["Invited"]
+    # Tags are the site's topics; there's no separate "tags" field.
+    pub = build.public_item({"id": "pr-9", "kind": "peer", "n": 9, "title": "T", "topics": ["Invited"], "tags": ["X"]})
+    assert pub["topics"] == ["Invited"] and "tags" not in pub
 
 
 def test_tag_options_from_dropdowns_and_col_letter():

@@ -41,8 +41,9 @@ A GitHub Action rebuilds the site every hour (best effort), on every push to
 2. It fills in full titles, authors, abstracts and MeSH terms from **PubMed**
    (by PMID) or **Crossref** (by DOI), and citation counts and open-access
    status from **OpenAlex**. Results are cached between runs.
-3. It turns MeSH terms, keywords and titles into broad topics
-   (`scripts/topics.json`, where each topic also has a `color` from 0 to 7).
+3. Topics are your tags from the sheet's `Tags` column (one *Topics*
+   filter, colored chips; each tag's color follows its place in the
+   dropdown list). Untagged papers have no topic.
 4. It looks in the Google Drive PDF folder for files named `PR-076 …pdf` or
    `NPR-250 …pdf` and publishes a PDF only when the paper may be shared (see
    below). Each PDF is copied to Cloudflare R2
@@ -64,11 +65,11 @@ order doesn't matter.
 | Column | Values | Effect |
 |---|---|---|
 | `PDF OK` | `Y` / `N` | `Y` posts the PDF even if it isn't detected as open access (for example, your accepted manuscript). `N` never posts it. |
-| `Topics` | `Liver & biliary; Informatics` | Replaces the automatic topics for that paper. |
+| `Topics` | `Liver; Informatics` | Optional, older column: read as more tags. |
 | `Hide` | `Y` | Leaves the row off the site. |
 | `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
 | `Featured` | `Y` | Shows the paper under *Selected publications* (up to six). |
-| `Tags` | `Invited, Multicenter trial` | Standard tags (dropdown in the sheet). Each gets a filter under *Tags*, a badge, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
+| `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, a colored chip in the list and details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
 | `Trainee mentorship` | `Y` | Adds a *Trainee* badge and includes it in the *With trainees* filter. |
 
 The **Notes** column is never read or published.

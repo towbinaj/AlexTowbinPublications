@@ -7,8 +7,8 @@ Pipeline (each run, hourly in CI):
   2. Fill in full titles, authors, abstracts and MeSH terms from PubMed (by
      PMID) or Crossref (by DOI); citation counts and open-access status from
      OpenAlex. Results are cached in .cache/meta.json between runs.
-  3. Map MeSH terms / keywords / titles to broad topics (scripts/topics.json);
-     a "Topics" column in the sheet overrides.
+  3. Topics = the owner's tags (the sheet's "Tags" dropdown column; the
+     choices come from the dropdown itself). Untagged papers have none.
   4. List the owner's Drive folder of PDFs (named PR-076 …, NPR-250 …), and
      publish a PDF only when the paper may be shared (open access, in PMC,
      or marked "PDF OK" = Y in the sheet). Allowed PDFs are copied to
@@ -635,14 +635,16 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
 
 # ---------------------------------------------------------------- topics
 
-def load_topics(path: Path = ROOT / "scripts" / "topics.json") -> list[dict]:
-    rules = json.loads(path.read_text())
-    return [{"name": r["name"], "color": int(r.get("color", 0)) % 8, "re": re.compile("|".join(r["match"]), re.I)}
-            for r in rules]
+DEMO_TAGS = ["Liver", "Pediatric Cancer", "Informatics", "Kidney", "Quality Improvement", "Review"]
+
+
+def topic_colors(tags: list[str]) -> dict[str, int]:
+    """Chip color (0-7) per tag, by its place in the dropdown list."""
+    return {t: i % 8 for i, t in enumerate(tags)}
 
 
 def clean_tags(raw: list[str], allowed: list[str], where: str = "") -> list[str]:
-    """Keep the standard tags (config.json "tags"), in their spelling and order."""
+    """Keep the known tags (the sheet's dropdown, else config.json "tags"), in their spelling and order."""
     canon = {re.sub(r"\s+", " ", t).strip().lower(): t for t in allowed}
     got = set()
     for t in raw:
@@ -650,15 +652,8 @@ def clean_tags(raw: list[str], allowed: list[str], where: str = "") -> list[str]
         if k in canon:
             got.add(canon[k])
         elif k:
-            warn(f"{where}: tag '{t[:40]}' isn't in config.json tags; ignored")
+            warn(f"{where}: tag '{t[:40]}' isn't in the Tags dropdown; ignored")
     return [t for t in allowed if t in got]
-
-
-def topics_for(it: dict, rules: list[dict]) -> list[str]:
-    if it.get("topics_override"):
-        return it["topics_override"]
-    hay = " | ".join([it.get("title", "")] + it.get("mesh", []) + it.get("keywords", []))
-    return [r["name"] for r in rules if r["re"].search(hay)]
 
 
 # ---------------------------------------------------------------- PDFs
@@ -773,7 +768,7 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "topics", "tags", "role", "is_oa", "trainee", "featured", "new", "page")
+                 "pdf", "cites", "topics", "role", "is_oa", "trainee", "featured", "new", "page")
 
 
 def public_item(it: dict) -> dict:
@@ -825,10 +820,9 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
                          {"label": "Results", "text": "Demo data only; the real site uses PubMed abstracts. " * 2}],
             "doi": f"10.0000/demo.{n}", "pmid": str(10000000 + n), "pmcid": "",
             "url": f"https://doi.org/10.0000/demo.{n}", "pdf": "pdf/demo.pdf" if has_pdf else "",
-            "cites": cites, "topics": [], "role": role, "is_oa": has_pdf,
+            "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40),
-            "tags": [t for t in ("Guideline/consensus", "Multicenter trial", "Invited") if rnd.random() < 0.12],
             "new": year >= 2025 and rnd.random() < 0.5,
             "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
         })
@@ -884,9 +878,9 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     st = stats(items)
     pub = [public_item(it) for it in items]
     topics = sorted({t for it in pub for t in it.get("topics", [])})
-    colors = {r["name"]: r["color"] for r in load_topics()}
+    colors = topic_colors(cfg.get("tags", []))
     payload = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "demo": demo,
-               "stats": st, "topics": topics, "tag_list": [t for t in cfg.get("tags", []) if any(t in it.get("tags", []) for it in pub)], "topic_colors": {t: colors[t] for t in topics if t in colors},
+               "stats": st, "topics": topics, "topic_colors": {t: colors[t] for t in topics if t in colors},
                "items": pub}
     (OUT / "pubs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     if demo:
@@ -1178,7 +1172,6 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         badges.append('<span class="tag trainee">Trainee</span>')
     if it.get("new"):
         badges.append('<span class="tag new">New</span>')
-    badges += [f'<a class="tag std" href="../../?tag={esc(requests.utils.quote(t))}">{esc(t)}</a>' for t in it.get("tags", [])]
     vals = {
         "{{PAGE_TITLE}}": esc(title), "{{DESCRIPTION}}": esc(desc), "{{PAGE_URL}}": esc(page_url),
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{OG_TITLE}}": esc(it["title"]),
@@ -1222,7 +1215,6 @@ def atom_feed(items: list[dict], cfg: dict, site_url: str, limit: int = 40) -> s
 # ---------------------------------------------------------------- main
 
 def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dict]:
-    rules = load_topics()
     names = cfg["author_names"]
     pm, cr, oa = {}, {}, {}
     if not offline:
@@ -1235,8 +1227,10 @@ def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dic
         if o is None and r["doi"]:
             o = oa.get(f"doi:{r['doi'].lower()}")
         it = merge(r, pm.get(r["pmid"]), cr.get(r["doi"].lower()) if r["doi"] else None, o, names)
-        it["topics"] = topics_for(it, rules)
-        it["tags"] = clean_tags(r.get("tags_raw", []), cfg.get("tags", []), f"{KINDS[r['kind']]}-{r['n']}")
+        # Topics are the owner's tags (owner's choice, 2026-12-05); an old
+        # "Topics" column counts as more tags.
+        it["topics"] = clean_tags(r.get("tags_raw", []) + r.get("topics_override", []), cfg.get("tags", []),
+                                  f"{KINDS[r['kind']]}-{r['n']}")
         apply_journal_rules(it, r["journal"], cfg)
         items.append(it)
     return items
@@ -1267,9 +1261,6 @@ def main(argv=None) -> int:
 
     if args.demo:
         items = demo_items(args.demo, cfg["author_names"])
-        rules = load_topics()
-        for it in items:
-            it["topics"] = topics_for(it, rules)
         write_site(items, cfg, site_url, demo=True)
         return 0
 

@@ -360,5 +360,3 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 :root[data-theme="dark"] .i-doximity, :root[data-theme="dark"] .i-linkedin { color: #79b4ef; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .i-doximity, :root:not([data-theme="light"]) .i-linkedin { color: #79b4ef; } }
 /* standard tags (sheet "Tags" column) */
-.tag.std { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); text-decoration: none; }
-.chip.std { color: var(--accent); background: var(--accent-soft); }
