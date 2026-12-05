@@ -242,16 +242,14 @@
     box.dataset.ready = "1";
   }
 
+  // Quick chips: Most cited, Top 10%, Full text. New and With trainees were dropped (owner asked, 2026-12-05).
   function renderQuick() {
     var box = $("quick"); if (!box) return;
     box.textContent = "";
     var chips = [["Most cited", state.sort === "cites", function () { state.sort = state.sort === "cites" ? "new" : "cites"; $("sort").value = state.sort; }]];
     if (ITEMS.some(function (it) { return it.top; })) chips.push(["Top 10%", state.top, function () { state.top = !state.top; }]);
-    if (ITEMS.some(function (it) { return it.new; })) chips.push(["New", state.fresh, function () { state.fresh = !state.fresh; }]);
     if (ITEMS.some(function (it) { return it.pdf; })) chips.push(["Full text", state.pdf.length === 1 && state.pdf[0] === "pdf",
       function () { state.pdf = state.pdf.length === 1 && state.pdf[0] === "pdf" ? [] : ["pdf"]; }]);
-    if (ITEMS.some(function (it) { return it.trainee; })) chips.push(["With trainees", state.trainee.length > 0,
-      function () { state.trainee = state.trainee.length ? [] : ["trainee"]; }]);
     chips.forEach(function (c) {
       var b = el("button", "qchip", c[0]); b.type = "button"; b.setAttribute("aria-pressed", String(c[1]));
       b.addEventListener("click", function () { c[2](); update(true); });
