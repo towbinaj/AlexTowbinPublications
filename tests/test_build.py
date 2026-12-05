@@ -396,7 +396,9 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
         assert "{{" not in page and "citation_title" in page
     import xml.dom.minidom
     sm = xml.dom.minidom.parse(str(out / "sitemap.xml"))
-    assert len(sm.getElementsByTagName("url")) == 13
+    assert len(sm.getElementsByTagName("url")) == 14  # home, impact/, 12 papers
+    imp = (out / "impact" / "index.html").read_text()
+    assert "{{" not in imp and "Impact report" in imp and 'href="../p/' in imp
     feed = xml.dom.minidom.parse(str(out / "feed.xml"))
     assert len(feed.getElementsByTagName("entry")) == 12
     assert not (out / "paper.html").exists()
@@ -475,19 +477,29 @@ def test_read_tag_options_uses_tags_column(monkeypatch):
     assert ("ranges", "'Peer-reviewed'!U2") in seen["params"] and len([p for p in seen["params"] if p[0] == "ranges"]) == 1
 
 
-def test_stats_html_shows_impact_not_counts():
-    st = {"total": 1234, "peer": 1000, "first": 3, "senior": 4, "citations": 5678, "h_index": 30, "trainee": 9,
-          "cites_by_year": {"2020": 1, "2021": 5, "2022": 2}, "fwci": 2.37, "fwci_n": 400, "top10": 38, "top1": 6,
-          "countries": 74}
-    h = build.stats_html(st)
-    assert "<dt>Field-weighted impact</dt><dd>2.4×" in h and "world average = 1.0" in h
-    assert "<dt>Top 10% papers</dt><dd>38<span class=\"ssub\">6 in the top 1%</span>" in h
-    assert "<dd>74 countries" in h and "<dt>h-index</dt><dd>30<span class=\"ssub\">citations per year, 2020–22</span><span class=\"sparkwrap\">" in h
-    assert "Publications" not in h and "trainees" not in h and "First / senior" not in h
-    # No OpenAlex data at all: fall back to plain counts rather than an empty strip.
-    bare = build.stats_html(dict(st, fwci=None, top10=None, countries=None, h_index=None))
-    assert "<dt>Publications</dt><dd>1,234</dd>" in bare
-    assert 'aria-label="Citations per year, 2020 to 2022: 1, 5, 2"' in h and build.spark_svg({"2020": 1}) == ""
+def test_impact_page_has_counts_and_impact(tmp_path, monkeypatch):
+    items = [{"id": "pr-1", "kind": "peer", "role": "first", "title": "Alpha <b>", "journal": "Radiology", "year": 2020,
+              "cites": 120, "fwci": 3.0, "top": 1, "topics": ["Liver"], "cites_by_year": {"2021": 5, "2022": 9}},
+             {"id": "npr-2", "kind": "other", "role": "co", "title": "Beta", "journal": "Appl Radiol", "year": 2022,
+              "cites": 3, "fwci": 1.0, "top": 0, "topics": [], "cites_by_year": {"2023": 1}}]
+    st = build.stats(items, ["Canada", "United States"])
+    body = build.impact_body(items, st, ["Canada", "United States"])
+    for want in ("<dt>Publications</dt><dd>2", "<dt>First author</dt><dd>1", "<dt>h-index</dt>",
+                 "<dt>Field-weighted impact</dt><dd>2.0×", "<dt>Top 1% papers</dt><dd>1", "2 countries",
+                 "Canada, United States", 'href="../p/pr-1/"', "Alpha &lt;b&gt;", 'href="../?journal=Radiology"',
+                 'href="../?topic=Liver"', 'class="ychart"'):
+        assert want in body, want
+    assert "<b>" not in body
+    # Without OpenAlex data the impact tiles are left out, not shown as blanks.
+    bare = [dict(it, cites=None, fwci=None, top=0, cites_by_year={}) for it in items]
+    b2 = build.impact_body(bare, build.stats(bare), None)
+    assert "Field-weighted" not in b2 and "Reach" not in b2 and "<dt>Publications</dt>" in b2
+
+
+def test_year_chart_fills_gaps_and_labels():
+    svg = build.year_chart({"2018": (1, 2), "2020": (0, 1)}, "Publications per year", "publications", ("peer", "other"))
+    assert svg.count("<g>") == 3 and "2019: 0 peer, 0 other" in svg and 'aria-label="Publications per year, 2018 to 2020' in svg
+    assert build.year_chart({}, "x", "y") == ""
 
 
 def test_openalex_impact_fields_and_stats():
@@ -500,8 +512,9 @@ def test_openalex_impact_fields_and_stats():
     items = [{"kind": "peer", "role": "co", "cites": 9, "fwci": 3.0, "top": 1},
              {"kind": "peer", "role": "co", "cites": 1, "fwci": 1.0, "top": 10},
              {"kind": "other", "role": "co", "cites": None, "fwci": None, "top": 0}]
-    st = build.stats(items, countries=12)
-    assert st["fwci"] == 2.0 and st["fwci_n"] == 2 and st["top10"] == 2 and st["top1"] == 1 and st["countries"] == 12
+    st = build.stats(items, countries=["A", "B"])
+    assert st["fwci"] == 2.0 and st["fwci_n"] == 2 and st["top10"] == 2 and st["top1"] == 1 and st["countries"] == 2
+    assert st["i10"] == 0
     pub = build.public_item({"id": "pr-1", "kind": "peer", "n": 1, "title": "T", "fwci": 1.5, "top": 0})
     assert pub["fwci"] == 1.5 and "top" not in pub
 
@@ -511,11 +524,12 @@ def test_citing_countries(monkeypatch, tmp_path):
     class R:
         status_code = 200
         def json(self):
-            return {"group_by": [{"key": "https://openalex.org/countries/US"}, {"key": "GB"}, {"key": "unknown"}]}
+            return {"group_by": [{"key": "https://openalex.org/countries/US", "key_display_name": "United States"},
+                                 {"key": "GB", "key_display_name": "United Kingdom"}, {"key": "unknown"}]}
     monkeypatch.setattr(build, "http", lambda m, u, **kw: calls.append(kw["params"]) or R())
     monkeypatch.setattr(build.time, "sleep", lambda s: None)
     cache = build.Cache(tmp_path / "meta.json")
-    assert build.fetch_citing_countries(["W1", "W2", "bad", ""], cache) == 2
+    assert build.fetch_citing_countries(["W1", "W2", "bad", ""], cache) == ["United Kingdom", "United States"]
     assert calls[0]["filter"] == "cites:W1|W2" and calls[0]["group_by"] == "institutions.country_code"
-    assert build.fetch_citing_countries(["W1", "W2"], cache) == 2 and len(calls) == 1  # cached
+    assert len(build.fetch_citing_countries(["W1", "W2"], cache)) == 2 and len(calls) == 1  # cached
     assert build.fetch_citing_countries([], cache) is None

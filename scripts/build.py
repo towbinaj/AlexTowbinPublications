@@ -594,25 +594,29 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
     return out
 
 
-def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> int | None:
-    """How many countries the authors of papers citing these works are in
-    (OpenAlex group_by on the citing works' institutions). Looks up by
-    OpenAlex work IDs only. None when unknown."""
+def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> list[str] | None:
+    """Countries of the institutions of authors citing these works (OpenAlex
+    group_by on the citing works). Looks up by OpenAlex work IDs only.
+    Sorted country names, or None when unknown."""
     ids = sorted({i for i in oa_ids if re.fullmatch(r"W\d+", i or "")})
     if not ids:
         return None
-    countries, ok = set(), True
+    names: dict[str, str] = {}
+    ok = True
     for i in range(0, len(ids), 50):
         batch = ids[i:i + 50]
-        key = "cc1:" + hashlib.sha1("|".join(batch).encode()).hexdigest()[:16]
+        key = "cc2:" + hashlib.sha1("|".join(batch).encode()).hexdigest()[:16]
         got = cache.get(key, CITES_TTL)
         if got is None:
             r = http("GET", "https://api.openalex.org/works",
                      params={"filter": "cites:" + "|".join(batch), "group_by": "institutions.country_code",
                              "per-page": 200})
             if r is not None and r.status_code == 200:
-                got = sorted({str(g.get("key") or "").rstrip("/").rsplit("/", 1)[-1].upper()
-                              for g in r.json().get("group_by", [])} - {"", "UNKNOWN", "NULL"})
+                got = []
+                for g in r.json().get("group_by", []):
+                    code = str(g.get("key") or "").rstrip("/").rsplit("/", 1)[-1].upper()
+                    if code and code not in ("UNKNOWN", "NULL"):
+                        got.append([code, str(g.get("key_display_name") or code)[:60]])
                 cache.put(key, got)
             else:
                 got = cache.stale(key)
@@ -620,10 +624,11 @@ def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> int | None:
                     ok = False
                     continue
             time.sleep(0.15)
-        countries.update(got)
+        for code, name in got:
+            names[code] = name
     if not ok:
         warn("OpenAlex citing-country lookup failed for some papers; the count may be low.")
-    return len(countries) or None
+    return sorted(names.values()) or None
 
 
 # ---------------------------------------------------------------- merging
@@ -781,52 +786,168 @@ def h_index(cites: list[int]) -> int:
     return sum(1 for i, x in enumerate(c, 1) if x >= i)
 
 
-def stats_html(st: dict) -> str:
-    """The impact strip (owner chose, 2026-12-05: impact, not counts), in the
-    page from the start so nothing jumps when pubs.json loads."""
-    def n(v):
-        return "–" if v is None else f"{v:,}"
-    rows = []
-    if st.get("fwci") is not None:
-        rows.append(("Field-weighted impact", f'{st["fwci"]:.1f}×', "world average = 1.0",
-                     "Citations compared with similar papers worldwide (same field, year and type), averaged "
-                     f'over {st["fwci_n"]:,} papers. Source: OpenAlex.'))
-    if st.get("top10") is not None:
-        rows.append(("Top 10% papers", n(st["top10"]), f'{st["top1"]:,} in the top 1%' if st.get("top1") else "of their field and year",
-                     "Papers among the most cited 10% of papers in their field and year. Source: OpenAlex."))
-    if st.get("countries"):
-        rows.append(("Cited in", f'{st["countries"]:,} countries', "where citing authors work",
-                     "Countries of the institutions of authors who cited these papers. Source: OpenAlex."))
-    if st.get("h_index") is not None:
-        ys = sorted(st.get("cites_by_year") or {})
-        rows.append(("h-index", n(st["h_index"]), f"citations per year, {ys[0]}–{ys[-1][2:]}" if len(ys) >= 3 else "",
-                     "h papers each cited at least h times. Source: OpenAlex."))
-    if not rows:  # no citation data at all (OpenAlex down on a first build)
-        rows = [("Publications", n(st["total"]), "", ""), ("Peer-reviewed", n(st["peer"]), "", "")]
+def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) -> str:
+    """Bar chart of values per year as inline SVG (no scripts). `data` maps
+    year -> number, or year -> (a, b) for two stacked series named in `series`."""
+    ys = sorted(int(y) for y in data)
+    if not ys:
+        return ""
+    ys = list(range(ys[0], ys[-1] + 1))
+    zero = tuple(0 for _ in series) if series else 0
+    val = lambda y: data.get(str(y), data.get(y, zero))
+    tot = lambda v: sum(v) if isinstance(v, (tuple, list)) else v
+    mx = max([1] + [tot(val(y)) for y in ys])
+    # Fixed drawing width so short and long spans fill the chart alike.
+    w, h = 640, 150
+    slot = w / len(ys)
+    bw, gap = round(slot * .74, 1), round(slot * .26, 1)
+    parts = []
+    for i, y in enumerate(ys):
+        v = val(y)
+        segs = list(v) if isinstance(v, (tuple, list)) else [v]
+        x, top = round(i * slot, 1), h
+        tip = f"{y}: " + (", ".join(f"{n:,} {s}" for n, s in zip(segs, series)) if series else f"{tot(v):,} {unit}")
+        g = []
+        for k, n in enumerate(segs):
+            bh = round(n / mx * (h - 4)) if n else 0
+            if bh:
+                top -= bh
+                g.append(f'<rect class="s{k}" x="{x}" y="{top}" width="{bw}" height="{bh}" rx="2"/>')
+        if not g:
+            g.append(f'<rect class="s9" x="{x}" y="{h - 1}" width="{bw}" height="1"/>')
+        parts.append(f'<g><title>{esc(tip)}</title>{"".join(g)}</g>')
+    step = 5 if len(ys) > 14 else 2 if len(ys) > 6 else 1
+    ticks = "".join(f'<text x="{round(i * slot + bw / 2, 1)}" y="{h + 18}">{y}</text>'
+                    for i, y in enumerate(ys) if (ys[-1] - y) % step == 0)
+    summary = f"{label}, {ys[0]} to {ys[-1]}: " + ", ".join(f"{y} {tot(val(y))}" for y in ys)
+    return (f'<svg class="ychart" viewBox="0 0 {w} {h + 24}" role="img" aria-label="{esc(summary)}">{"".join(parts)}{ticks}</svg>')
+
+
+def hbars(rows: list[tuple[str, int, str]], unit: str) -> str:
+    """Ranked horizontal bars: (label, count, link or '')."""
+    if not rows:
+        return ""
+    mx = max(n for _, n, _ in rows) or 1
     out = []
-    for label, val, sub, tip in rows:
-        extra = spark_svg(st.get("cites_by_year") or {}, caption=False) if label == "h-index" else ""
-        sub_html = f'<span class="ssub">{esc(sub)}</span>' if sub else ""
-        title = f' title="{esc(tip)}"' if tip else ""
-        out.append(f'<div class="stat"{title}><dt>{esc(label)}</dt><dd>{esc(val)}{sub_html}{extra}</dd></div>')
+    for name, n, href in rows:
+        lab = f'<a href="{esc(href)}">{esc(name)}</a>' if href else esc(name)
+        out.append(f'<li><span class="hl">{lab}</span><span class="hb"><i style="width:{max(2, round(n / mx * 100))}%"></i></span>'
+                   f'<span class="hn" title="{n:,} {esc(unit)}">{n:,}</span></li>')
+    return f'<ol class="hbars">{"".join(out)}</ol>'
+
+
+def count_pixel(counter: str, path: str) -> str:
+    """GoatCounter hit for a static page, with app.js's no-count rules
+    (Do Not Track, local previews, the owner's browser via #nocount)."""
+    if not counter:
+        return ""
+    return ("<script>(function(){try{if(localStorage.getItem('at-no-count')==='1')return}catch(e){}"
+            "if(navigator.doNotTrack==='1'||/^(localhost|127\\.|\\[::1\\])/.test(location.hostname))return;"
+            "var q=new URLSearchParams({p:" + json.dumps(path) + ",t:document.title,"
+            "s:screen.width+','+screen.height+','+(devicePixelRatio||1),r:document.referrer,rnd:Math.random().toString(36).slice(2)});"
+            "var i=new Image();i.referrerPolicy='no-referrer-when-downgrade';i.src=" + json.dumps(counter) + "+'?'+q})();</script>")
+
+
+def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: str = "../") -> str:
+    """The impact report (owner asked, 2026-12-05): counts and impact on their
+    own page instead of a strip on the main page."""
+    n = lambda v: "–" if v is None else f"{v:,}"
+
+    def tiles(rows):
+        rows = [r for r in rows if r[1] not in (None, "–")]
+        cells = "".join(f'<div class="stat"><dt>{esc(a)}</dt><dd>{esc(b)}'
+                        + (f'<span class="ssub">{esc(c)}</span>' if c else "") + "</dd></div>" for a, b, c in rows)
+        cols = len(rows) if len(rows) <= 4 else -(-len(rows) // 2)  # 7 -> 4+3, 6 -> 3+3
+        return f'<dl class="stats" style="--cols:{cols}">{cells}</dl>' if cells else ""
+
+    def sec(sid, title, inner, lead=""):
+        if not inner:
+            return ""
+        lead_html = f'<p class="ilead">{lead}</p>' if lead else ""
+        return f'<section class="isec" aria-labelledby="h-{sid}"><h2 id="h-{sid}">{esc(title)}</h2>{lead_html}{inner}</section>'
+
+    def plist(rows, extra):
+        if not rows:
+            return ""
+        lis = "".join(
+            f'<li><a href="{root}p/{esc(it["id"])}/">{esc(it["title"])}</a>'
+            f'<span class="pmeta">{esc(" · ".join(x for x in [it.get("journal") or "", str(it.get("year") or "")] if x))}'
+            f' · {esc(extra(it))}</span></li>' for it in rows)
+        return f'<ol class="plist">{lis}</ol>'
+
+    out = []
+    # Output
+    by_year: dict[str, list[int]] = {}
+    for it in items:
+        if it.get("year"):
+            by_year.setdefault(str(it["year"]), [0, 0])[0 if it["kind"] == "peer" else 1] += 1
+    out.append(sec("output", "Output", tiles([
+        ("Publications", n(st["total"]), ""), ("Peer-reviewed", n(st["peer"]), ""),
+        ("Other publications", n(st["other"]), "reviews, chapters, commentary"),
+        ("First author", n(st["first"]), ""), ("Senior author", n(st["senior"]), ""),
+        ("With trainees", n(st["trainee"]) if st.get("trainee") else None, "papers written with a trainee"),
+        ("Full text here", n(st["pdfs"]) if st.get("pdfs") else None, "free PDFs on this site"),
+    ]) + (f'<figure class="chart">{year_chart({y: tuple(v) for y, v in by_year.items()}, "Publications per year", "publications", ("peer-reviewed", "other"))}'
+          '<figcaption><span class="key s0"></span>Peer-reviewed <span class="key s1"></span>Other · publications per year</figcaption></figure>'
+          if by_year else "")))
+    # Citations
+    cy = cites_by_year(items, span=60)
+    first = next((y for y, v in cy.items() if v), None)
+    cy = {y: v for y, v in cy.items() if first and y >= first}
+    out.append(sec("citations", "Citations", tiles([
+        ("Citations", n(st.get("citations")), "OpenAlex"), ("h-index", n(st.get("h_index")), "h papers cited ≥ h times"),
+        ("i10-index", n(st.get("i10")) if st.get("citations") is not None else None, "papers cited ≥ 10 times"),
+    ]) + (f'<figure class="chart">{year_chart(cy, "Citations per year", "citations")}<figcaption>Citations received per year</figcaption></figure>'
+          if cy else "")))
+    # Field-normalized
+    tops = sorted((it for it in items if it.get("top") == 1), key=lambda it: -(it.get("cites") or 0))
+    out.append(sec("field", "Compared with the field", tiles([
+        ("Field-weighted impact", f'{st["fwci"]:.1f}×' if st.get("fwci") is not None else None,
+         f'world average = 1.0 · {st.get("fwci_n", 0):,} papers'),
+        ("Top 10% papers", n(st.get("top10")) if st.get("top10") is not None else None, "most cited 10% of their field and year"),
+        ("Top 1% papers", n(st.get("top1")) if st.get("top10") is not None else None, "most cited 1% of their field and year"),
+    ]) + (f'<h3>Top 1% papers</h3>{plist(tops, lambda it: f"{it.get('cites') or 0:,} citations")}' if tops else "")))
+    # Reach
+    if countries:
+        out.append(sec("reach", "Reach", tiles([("Cited in", f"{len(countries):,} countries", "where citing authors work")])
+                       + f'<details class="countries"><summary>Show all {len(countries):,} countries</summary>'
+                         f'<p>{esc(", ".join(countries))}</p></details>'))
+    # Most cited
+    mc = sorted((it for it in items if it.get("cites")), key=lambda it: (-it["cites"], -(it.get("year") or 0)))[:10]
+    out.append(sec("cited", "Most cited", plist(mc, lambda it: f'{it["cites"]:,} citations'
+                                                + (f' · {it["fwci"]:.1f}× field' if it.get("fwci") is not None else ""))))
+    # Journals and topics
+    jc: dict[str, int] = {}
+    tc: dict[str, int] = {}
+    for it in items:
+        if it.get("journal"):
+            jc[it["journal"]] = jc.get(it["journal"], 0) + 1
+        for t in it.get("topics", []):
+            tc[t] = tc.get(t, 0) + 1
+    jrows = [(j, c, f"{root}?journal={requests.utils.quote(j)}") for j, c in sorted(jc.items(), key=lambda x: (-x[1], x[0]))[:12]]
+    trows = [(t, c, f"{root}?topic={requests.utils.quote(t)}") for t, c in sorted(tc.items(), key=lambda x: (-x[1], x[0]))]
+    out.append(sec("journals", "Where the work appears", hbars(jrows, "publications"), "Most frequent journals"))
+    out.append(sec("topics", "Topics", hbars(trows, "publications")))
     return "".join(out)
 
 
-def spark_svg(by: dict, caption: bool = True) -> str:
-    ys = sorted(by)
-    if len(ys) < 3:
-        return ""
-    mx = max([1] + [by[y] for y in ys])
-    rects = "".join(
-        f'<rect x="{i * 6}" y="{24 - (h := max(1, round(by[y] / mx * 22)))}" width="4.4" height="{h}" rx="1">'
-        f'<title>{esc(y)}: {by[y]:,} citations</title></rect>' for i, y in enumerate(ys))
-    label = f"Citations per year, {ys[0]} to {ys[-1]}: " + ", ".join(str(by[y]) for y in ys)
-    return (f'<span class="sparkwrap"><svg viewBox="0 0 {len(ys) * 6} 24" class="spark" preserveAspectRatio="none" '
-            f'role="img" aria-label="{esc(label)}">{rects}</svg>'
-            + (f'<span class="sparkcap">{esc(ys[0])}–{esc(str(ys[-1])[2:])}</span>' if caption else "") + '</span>')
+def impact_page(items: list[dict], st: dict, countries: list[str] | None, cfg: dict, site_url: str,
+                template: str, version: str, years: str, profiles: str, counter: str) -> str:
+    vals = {
+        "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
+        "{{PAGE_URL}}": esc(f"{site_url}impact/"),
+        "{{DESCRIPTION}}": esc(f"Publication output, citations, field-weighted impact and reach for {cfg['name']}."),
+        "{{UPDATED}}": esc(f"{date.today().day} {date.today():%B %Y}"), "{{BODY}}": impact_body(items, st, countries),
+        "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
+        "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
+        "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/impact/"),
+    }
+    for k, v in vals.items():
+        template = template.replace(k, v)
+    return template
 
 
-def stats(items: list[dict], countries: int | None = None) -> dict:
+def stats(items: list[dict], countries: list[str] | None = None) -> dict:
     years: dict[int, int] = {}
     for it in items:
         if it.get("year"):
@@ -849,7 +970,8 @@ def stats(items: list[dict], countries: int | None = None) -> dict:
         "fwci_n": len(f),
         "top10": sum(1 for it in items if it.get("top") in (1, 10)) if any(it.get("fwci") is not None for it in items) else None,
         "top1": sum(1 for it in items if it.get("top") == 1),
-        "countries": countries,
+        "countries": len(countries) if countries else None,
+        "i10": sum(1 for c in cites if c >= 10),
     }
 
 
@@ -978,7 +1100,7 @@ def sort_items(items: list[dict]) -> list[dict]:
 def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
-    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "*.md"))
+    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "impact.html", "*.md"))
     items = sort_items(items)
     st = stats(items, cfg.get("_countries"))
     pub = [public_item(it) for it in items]
@@ -1010,8 +1132,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),
         "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
         "{{NF_CONFIG}}": json.dumps({"goatcounter": counter, "prefix": cfg.get("goatcounter_prefix", "")}).replace("</", "<\\/"),
-        "{{COUNT}}": str(st["total"]), "{{STATS}}": stats_html(st), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
-            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "../scripts/icons.json"))).hexdigest()[:8]),
+        "{{COUNT}}": str(st["total"]), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
+            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "impact.html", "../scripts/icons.json"))).hexdigest()[:8]),
     }
     for name in ("index.html", "404.html"):
         t = (SITE / name).read_text()
@@ -1026,8 +1148,12 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         d = OUT / "p" / it["id"]
         d.mkdir(parents=True, exist_ok=True)
         (d / "index.html").write_text(paper_page(it, pcfg, site_url, template, version))
+    (OUT / "impact").mkdir(exist_ok=True)
+    (OUT / "impact" / "index.html").write_text(impact_page(
+        items, st, cfg.get("_countries"), cfg, site_url, (SITE / "impact.html").read_text(), version, years,
+        profiles_html(cfg, all_icons, root="../"), counter))
     today = date.today().isoformat()
-    urls = [site_url] + [f"{site_url}p/{it['id']}/" for it in pub]
+    urls = [site_url, f"{site_url}impact/"] + [f"{site_url}p/{it['id']}/" for it in pub]
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
         + "".join(f"<url><loc>{esc(u)}</loc><lastmod>{today}</lastmod></url>" for u in urls) + "</urlset>\n")
@@ -1267,11 +1393,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
     prefix = cfg.get("goatcounter_prefix", "")
     title = f"{it['title']} · {cfg['name']}"
     # Same rules as app.js: skip Do Not Track, local previews and the owner's browser (#nocount).
-    pixel = ("<script>(function(){try{if(localStorage.getItem('at-no-count')==='1')return}catch(e){}"
-             "if(navigator.doNotTrack==='1'||/^(localhost|127\\.|\\[::1\\])/.test(location.hostname))return;"
-             "var q=new URLSearchParams({p:" + json.dumps(prefix + "/p/" + it["id"] + "/") + ",t:document.title,"
-             "s:screen.width+','+screen.height+','+(devicePixelRatio||1),r:document.referrer,rnd:Math.random().toString(36).slice(2)});"
-             "var i=new Image();i.referrerPolicy='no-referrer-when-downgrade';i.src=" + json.dumps(counter) + "+'?'+q})();</script>") if counter else ""
+    pixel = count_pixel(counter, prefix + "/p/" + it["id"] + "/")
     badges = []
     if it.get("top") in (1, 10):
         badges.append(f'<span class="tag top" title="Among the most cited {it["top"]}% of papers in its field and year (OpenAlex)">Top {it["top"]}%</span>')
@@ -1370,7 +1492,9 @@ def main(argv=None) -> int:
 
     if args.demo:
         items = demo_items(args.demo, cfg["author_names"])
-        cfg["_countries"] = 48
+        cfg["_countries"] = sorted(["United States", "Canada", "United Kingdom", "Germany", "France", "Italy", "Spain",
+                                    "Netherlands", "Japan", "China", "Brazil", "Australia", "India", "Korea", "Turkey",
+                                    "Switzerland", "Sweden", "Israel", "Mexico", "Egypt"])
         write_site(items, cfg, site_url, demo=True)
         return 0
 

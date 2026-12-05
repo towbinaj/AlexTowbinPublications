@@ -36,7 +36,7 @@ This repo will be **public** (GitHub Pages).
   `NPR-###`.
 - Layout: a **fixed top bar** like photo.alextowbin.com (name, "Publications",
   compact search once the big one scrolls away, theme toggle; `#sitebar` nav
-  for the other sites). Then the impact strip, search, a filter sidebar (year histogram, type,
+  for the other sites). Then search, a filter sidebar (year histogram, type,
   role, full text, topic, journal), and a list grouped by year. Details **expand in
   place**. Each paper also gets a static page `p/<id>/` (owner asked,
   2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
@@ -54,9 +54,11 @@ This repo will be **public** (GitHub Pages).
   broken-link report in the run summary, Export, profile icons
   (`profiles`; Academicons shapes in `scripts/icons.json`, on the main page and paper pages), GoatCounter (`goatcounter`, prefix `/publications`; same
   no-count rules as the photo site), citations-per-year sparkline.
-- **Impact, not counts** (owner chose, 2026-12-05): the strip shows field-weighted
-  impact, top 10%/1% papers, citing countries and h-index (OpenAlex; looked up
-  by OpenAlex work ID only). No publication/first-senior/trainee counts there.
+- **Impact report page** (owner chose, 2026-12-05, after rejecting a stats strip
+  of counts and then one of impact figures): no stats on the main page, just
+  an "Impact report" link. `impact/` (template `site/impact.html`, built by
+  `impact_page()`) holds counts, citations, FWCI, top 10%/1%, citing countries,
+  most cited, journals and topics. OpenAlex lookups by OpenAlex work ID only.
 - **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select
   dropdown, comma or semicolon separated. The tag list is the sheet's own
   dropdown choices (read each build, `read_tag_options`); `config.json`

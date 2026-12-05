@@ -19,12 +19,15 @@ Also on the site:
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
-- An **impact strip** (OpenAlex) instead of counts: field-weighted citation
-  impact (mean FWCI; 1.0 = world average for papers of the same field, year
-  and type), papers in the top 10% / top 1% of their field and year, the
-  number of countries citing the work (from the citing authors'
-  institutions), and the h-index with a citations-per-year chart. If
-  OpenAlex has no data at all, the strip falls back to publication counts.
+- An **Impact report** page (`/impact/`, linked under the profile icons and
+  from every paper page's top bar). It's static, built each run, and holds
+  everything numeric: output counts (publications, peer-reviewed, first and
+  senior author, with trainees, full text) with a publications-per-year
+  chart; citations, h-index and i10-index with a citations-per-year chart;
+  field-weighted citation impact (mean FWCI; 1.0 = world average for papers
+  of the same field, year and type) and top 10% / top 1% papers (OpenAlex);
+  the countries citing the work; the most cited papers; top journals and
+  topics. The main page has no stats strip.
 - **Top 1% / Top 10%** badges on papers, a *Top 10%* quick filter
   (`?top=10`), and each paper's field-weighted impact in its details and on
   its page.
@@ -33,8 +36,7 @@ Also on the site:
   `style.css`).
 - **Share image** `site/og.jpg` (1200×630) for the main page and every paper
   page. It's a static file: if the name or tagline changes, re-render it.
-- Accessibility: checked with Lighthouse and axe (WCAG 2.2 AA). The stats strip
-  is written by the build so the page doesn't jump on load; the year
+- Accessibility: checked with Lighthouse and axe (WCAG 2.2 AA). The year
   histogram is a mouse shortcut, and the From/To menus are the accessible
   control.
 - A **page not found** screen with a search box, links to browse, and
