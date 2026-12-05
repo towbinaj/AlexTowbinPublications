@@ -1547,6 +1547,8 @@ def report_partial_authors(items: list[dict], env=os.environ) -> list[dict]:
         log("Authors: every paper has its full author list")
         return part
     warn(f"{len(part)} paper(s) show only part of the author list (no PubMed/Crossref record); see the run summary.")
+    for it in part:
+        log(f"  incomplete authors {KINDS[it['kind']]}-{it['n']} {it.get('year') or ''} {it.get('journal', '')}: {it['title'][:90]}")
     path = env.get("GITHUB_STEP_SUMMARY")
     if path:
         rows = ["## Incomplete author lists", "", f"{len(part)} paper(s) have no PubMed or Crossref record, so the site shows "
