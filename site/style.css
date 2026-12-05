@@ -343,7 +343,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .export-menu button { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font-size: 14px; cursor: pointer; }
 .export-menu button:hover, .export-menu button:focus-visible { background: var(--accent-soft); }
 /* per-paper pages (p/<id>/) */
-.paper { max-width: 820px; padding-top: 44px; padding-bottom: 56px; }
+.paper { padding-top: 44px; padding-bottom: 56px; }
 .ptitle { font: 400 clamp(28px, 4.4vw, 42px)/1.12 var(--serif); margin: 0 0 18px; letter-spacing: -.01em; }
 .paper .authors { font-size: 16px; color: var(--ink-2); margin: 0 0 8px; }
 .paper .venue { color: var(--muted); margin: 0 0 14px; }
@@ -404,8 +404,13 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .masthead .search { margin-top: 34px; }
 .paper-page .bar-tools { gap: 8px; }
 
+/* Impact, About and paper pages start at the same left edge as the main page (owner asked,
+   2026-12-05): full .wrap width, with the content in a left-aligned column. */
+.paper > *, .about > * { max-width: 772px; }
+.impact > * { max-width: 932px; }
+
 /* impact report page (impact/) */
-.impact { max-width: 980px; padding-top: 44px; padding-bottom: 56px; }
+.impact { padding-top: 44px; padding-bottom: 56px; }
 .impact > h1 { margin-bottom: 0; }
 .isec { margin-top: 44px; padding-top: 26px; border-top: 1px solid var(--line); }
 .isec h2 { font: 400 clamp(28px, 4vw, 38px)/1 var(--serif); letter-spacing: -.01em; margin: 0 0 6px; }
@@ -487,7 +492,6 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 @media (max-width: 380px) { .bar-name { font-size: 18px; } .pagenav { gap: 10px; } }
 
 /* about page (about/) */
-.about { max-width: 820px; }
 .bio { margin-top: 26px; }
 .about-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
 .portrait { width: 180px; height: 180px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
