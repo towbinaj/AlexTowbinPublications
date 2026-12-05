@@ -132,6 +132,13 @@ days). Links that return 404 or point to a site that no longer exists appear
 as warnings on the Actions run and in a table on the run's summary page. Links
 that block robots or time out aren't reported.
 
+### Author lists
+Every author is shown, in the list and on each paper's page. The names come
+from the paper's PubMed record (by PMID), or Crossref (by DOI) when PubMed has
+none. A paper with neither shows only its first author (from the sheet) and
+you; those papers are listed under *Incomplete author lists* on the run's
+summary page, and adding the PMID or DOI in the sheet fixes them.
+
 ## Privacy
 The sheet ID, the Drive folder ID and the Google key exist only as **GitHub
 repo secrets**. They are never in the code, the config, the logs or the built

@@ -1301,7 +1301,7 @@ def static_list(items: list[dict]) -> str:
                 out.append("</ol>")
             year = it.get("year")
             out.append(f'<h2 class="yr">{esc(year or "Undated")}</h2><ol class="static">')
-        authors = ", ".join(it.get("authors", [])[:6]) + (" et al." if len(it.get("authors", [])) > 6 else "")
+        authors = ", ".join(it.get("authors", []))
         t = f'<a href="p/{esc(it["id"])}/">{esc(it["title"])}</a>'
         out.append(f'<li id="{esc(it["id"])}">{t}. {esc(authors)}. <i>{esc(it.get("journal", ""))}</i> {esc(it.get("year") or "")}.</li>')
     if year is not None or items:
@@ -1536,6 +1536,27 @@ def report_top_cited(items: list[dict], env=os.environ, n: int = 25) -> None:
                  f"{'Y' if it.get('featured') else ''} | {str(it['title'][:100]).replace('|', '/')} |" for it in top]
         with open(path, "a") as f:
             f.write("\n".join(rows) + "\n")
+
+
+def report_partial_authors(items: list[dict], env=os.environ) -> list[dict]:
+    """Papers whose full author list is unknown: no PubMed or Crossref record
+    was found, so only the first author and the owner are shown. The fix is a
+    PMID or DOI in the sheet (owner wants every author listed, 2026-12-05)."""
+    part = sorted((it for it in items if "…" in it.get("authors", [])), key=lambda it: (it["kind"], it["n"]))
+    if not part:
+        log("Authors: every paper has its full author list")
+        return part
+    warn(f"{len(part)} paper(s) show only part of the author list (no PubMed/Crossref record); see the run summary.")
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path:
+        rows = ["## Incomplete author lists", "", f"{len(part)} paper(s) have no PubMed or Crossref record, so the site shows "
+                "only the first author and you. Add the PMID or DOI in the sheet to list every author.", "",
+                "| CV # | Year | Journal | Title |", "|---|---|---|---|"]
+        rows += [f"| {KINDS[it['kind']]}-{it['n']} | {it.get('year') or ''} | {str(it.get('journal', ''))[:40].replace('|', '/')} | "
+                 f"{str(it['title'][:100]).replace('|', '/')} |" for it in part]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
+    return part
 
 
 # ---------------------------------------------------------------- per-paper pages + feed
@@ -1801,6 +1822,7 @@ def main(argv=None) -> int:
     if broken is not None:
         report_links(broken)
     report_top_cited(items)
+    report_partial_authors(items)
     write_site(items, cfg, site_url)
     return 0
 

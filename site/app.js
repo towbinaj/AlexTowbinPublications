@@ -443,7 +443,7 @@
     head.setAttribute("aria-controls", it.id + "-d");
     var h = el("h3", "title"); marked(h, it.title, toks);
     head.appendChild(h);
-    head.appendChild(authorLine(it, false, toks));
+    head.appendChild(authorLine(it, true, toks));  // every author, never shortened (owner asked, 2026-12-05)
     var row = el("div", "meta");
     row.appendChild(venue(it, toks));
     row.appendChild(badges(it));
@@ -505,7 +505,6 @@
     });
     d.appendChild(panel);
 
-    if ((it.authors || []).length > 8) d.appendChild(authorLine(it, true, toks));
     if (it.journal_full && it.journal_full !== it.journal) d.appendChild(el("p", "jfull", it.journal_full));
 
     if ((it.abstract || []).length) {

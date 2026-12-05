@@ -41,7 +41,7 @@ This repo will be **public** (GitHub Pages).
   role, full text, topic, journal), and a list grouped by year. Details **expand in
   place**. Each paper also gets a static page `p/<id>/` (owner asked,
   2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
-  menu. CV numbers show only in the expanded details.
+  menu. CV numbers show only in the expanded details. **Every author is listed** in list rows and paper pages, never shortened (owner asked, 2026-12-05); papers with no PubMed/Crossref record show first author + owner only and are listed in the run summary (`report_partial_authors`).
 - **One left edge on desktop** (owner asked, 2026-12-05): Impact, About and paper pages use the full `.wrap` like the main page, with content in a left-aligned column (Impact 932px, About/paper 772px), not a centered narrower column. The eyebrow and h1 sit at the same spot on every page (same top padding). About: photo floats right beside the name, bio wraps around it. Impact, About and paper pages carry the main page's top color wash (body.paper-page).
 - **Light + dark** themes (follow the device setting, plus a toggle).
 - **Type matches photo.alextowbin.com** (owner asked, 2026-12-05): same font

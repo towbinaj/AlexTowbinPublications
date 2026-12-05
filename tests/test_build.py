@@ -604,3 +604,14 @@ def test_world_map_shades_cited_countries(tmp_path):
     assert build.world_map({"US": ("x", 1)}, tmp_path / "missing.json") == ""
     real = json.loads((build.ROOT / "scripts" / "world.json").read_text())
     assert {"US", "CA", "GB", "CN", "BR", "AU", "XK"} <= set(real["paths"]) and {"SG", "HK", "MT", "BH"} <= set(real["dots"])
+
+
+def test_report_partial_authors(tmp_path):
+    items = [{"kind": "peer", "n": 3, "title": "A | b", "journal": "J", "year": 2020, "authors": ["Smith A", "…", "Towbin AJ"]},
+             {"kind": "peer", "n": 1, "title": "Full", "authors": ["Smith A", "Towbin AJ"]}]
+    summ = tmp_path / "s.md"
+    got = build.report_partial_authors(items, env={"GITHUB_STEP_SUMMARY": str(summ)})
+    assert [it["n"] for it in got] == [3]
+    text = summ.read_text()
+    assert "Incomplete author lists" in text and "PR-3" in text and "A / b" in text and "Full" not in text
+    assert build.report_partial_authors(items[1:], env={}) == []
