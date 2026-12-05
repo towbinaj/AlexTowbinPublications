@@ -528,7 +528,19 @@ def parse_openalex(work: dict) -> dict:
         "by_year": {str(c["year"]): int(c.get("cited_by_count") or 0)
                     for c in (work.get("counts_by_year") or []) if c.get("year") and c.get("cited_by_count")},
         "open_license": open_license(lic),
+        # Field-normalized impact (OpenAlex): FWCI (1.0 = world average for
+        # papers of the same field, year and type) and the citation percentile.
+        "oa_id": str(work.get("id") or "").rstrip("/").rsplit("/", 1)[-1],
+        "fwci": round(float(work["fwci"]), 2) if isinstance(work.get("fwci"), (int, float)) else None,
+        "top": top_bucket(work.get("citation_normalized_percentile")),
     }
+
+
+def top_bucket(pct) -> int:
+    """1 = top 1% of its field and year, 10 = top 10%, 0 = neither / unknown."""
+    if not isinstance(pct, dict):
+        return 0
+    return 1 if pct.get("is_in_top_1_percent") else 10 if pct.get("is_in_top_10_percent") else 0
 
 
 def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
@@ -536,7 +548,7 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
     out, need_pm, need_doi = {}, [], []
     for it in items:
         for key in ([f"pmid:{it['pmid']}"] if it.get("pmid") else []) + ([f"doi:{it['doi'].lower()}"] if it.get("doi") else []):
-            v = cache.get(f"oa3:{key}", CITES_TTL)
+            v = cache.get(f"oa4:{key}", CITES_TTL)
             if v is not None:  # {} = remembered miss
                 if v:
                     out[key] = v
@@ -552,11 +564,12 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
             batch = vals[i:i + 50]
             r = http("GET", "https://api.openalex.org/works",
                      params={"filter": f"{field}:" + "|".join(batch), "per-page": 50,
-                             "select": "ids,doi,cited_by_count,counts_by_year,open_access,best_oa_location,primary_location,locations"})
+                             "select": "id,ids,doi,cited_by_count,counts_by_year,open_access,best_oa_location,primary_location,locations,"
+                                       "fwci,citation_normalized_percentile"})
             if r is None or r.status_code != 200:
                 warn("OpenAlex lookup failed; citation counts may be out of date.")
                 for v in batch:
-                    st = cache.stale(f"oa3:{field}:{v}")
+                    st = cache.stale(f"oa4:{field}:{v}")
                     if st:
                         out[f"{field}:{v}"] = st
                 continue
@@ -570,15 +583,47 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
                     k = clean_doi(w.get("doi") or ids.get("doi") or "").lower()
                 if k in batch:
                     found.add(k)
-                    cache.put(f"oa3:{field}:{k}", rec)
+                    cache.put(f"oa4:{field}:{k}", rec)
                     out[f"{field}:{k}"] = rec
             for v in set(batch) - found:
-                cache.put(f"oa3:{field}:{v}", {})  # remember the miss for a day
+                cache.put(f"oa4:{field}:{v}", {})  # remember the miss for a day
             time.sleep(0.15)
 
     run("pmid", need_pm)
     run("doi", need_doi)
     return out
+
+
+def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> int | None:
+    """How many countries the authors of papers citing these works are in
+    (OpenAlex group_by on the citing works' institutions). Looks up by
+    OpenAlex work IDs only. None when unknown."""
+    ids = sorted({i for i in oa_ids if re.fullmatch(r"W\d+", i or "")})
+    if not ids:
+        return None
+    countries, ok = set(), True
+    for i in range(0, len(ids), 50):
+        batch = ids[i:i + 50]
+        key = "cc1:" + hashlib.sha1("|".join(batch).encode()).hexdigest()[:16]
+        got = cache.get(key, CITES_TTL)
+        if got is None:
+            r = http("GET", "https://api.openalex.org/works",
+                     params={"filter": "cites:" + "|".join(batch), "group_by": "institutions.country_code",
+                             "per-page": 200})
+            if r is not None and r.status_code == 200:
+                got = sorted({str(g.get("key") or "").rstrip("/").rsplit("/", 1)[-1].upper()
+                              for g in r.json().get("group_by", [])} - {"", "UNKNOWN", "NULL"})
+                cache.put(key, got)
+            else:
+                got = cache.stale(key)
+                if got is None:
+                    ok = False
+                    continue
+            time.sleep(0.15)
+        countries.update(got)
+    if not ok:
+        warn("OpenAlex citing-country lookup failed for some papers; the count may be low.")
+    return len(countries) or None
 
 
 # ---------------------------------------------------------------- merging
@@ -630,6 +675,9 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
     it["license"] = (oa or {}).get("license", "")
     it["open_license"] = bool(oa and oa.get("open_license"))
     it["cites_by_year"] = (oa or {}).get("by_year") or {}
+    it["oa_id"] = (oa or {}).get("oa_id", "")
+    it["fwci"] = (oa or {}).get("fwci")
+    it["top"] = (oa or {}).get("top", 0)
     return it
 
 
@@ -734,24 +782,37 @@ def h_index(cites: list[int]) -> int:
 
 
 def stats_html(st: dict) -> str:
-    """The stats strip, in the page from the start so nothing jumps when
-    pubs.json loads. Same markup as renderStats() in app.js."""
+    """The impact strip (owner chose, 2026-12-05: impact, not counts), in the
+    page from the start so nothing jumps when pubs.json loads."""
     def n(v):
         return "–" if v is None else f"{v:,}"
-    rows = [("Publications", n(st["total"])), ("Peer-reviewed", n(st["peer"])),
-            ("First / senior", f'{n(st["first"])} / {n(st["senior"])}')]
-    if st.get("citations") is not None:
-        rows += [("Citations", n(st["citations"])), ("h-index", n(st["h_index"]))]
-    if st.get("trainee"):
-        rows.append(("With trainees", n(st["trainee"])))
+    rows = []
+    if st.get("fwci") is not None:
+        rows.append(("Field-weighted impact", f'{st["fwci"]:.1f}×', "world average = 1.0",
+                     "Citations compared with similar papers worldwide (same field, year and type), averaged "
+                     f'over {st["fwci_n"]:,} papers. Source: OpenAlex.'))
+    if st.get("top10") is not None:
+        rows.append(("Top 10% papers", n(st["top10"]), f'{st["top1"]:,} in the top 1%' if st.get("top1") else "of their field and year",
+                     "Papers among the most cited 10% of papers in their field and year. Source: OpenAlex."))
+    if st.get("countries"):
+        rows.append(("Cited in", f'{st["countries"]:,} countries', "where citing authors work",
+                     "Countries of the institutions of authors who cited these papers. Source: OpenAlex."))
+    if st.get("h_index") is not None:
+        ys = sorted(st.get("cites_by_year") or {})
+        rows.append(("h-index", n(st["h_index"]), f"citations per year, {ys[0]}–{ys[-1][2:]}" if len(ys) >= 3 else "",
+                     "h papers each cited at least h times. Source: OpenAlex."))
+    if not rows:  # no citation data at all (OpenAlex down on a first build)
+        rows = [("Publications", n(st["total"]), "", ""), ("Peer-reviewed", n(st["peer"]), "", "")]
     out = []
-    for label, val in rows:
-        extra = spark_svg(st.get("cites_by_year") or {}) if label == "Citations" else ""
-        out.append(f'<div class="stat"><dt>{esc(label)}</dt><dd>{esc(val)}{extra}</dd></div>')
+    for label, val, sub, tip in rows:
+        extra = spark_svg(st.get("cites_by_year") or {}, caption=False) if label == "h-index" else ""
+        sub_html = f'<span class="ssub">{esc(sub)}</span>' if sub else ""
+        title = f' title="{esc(tip)}"' if tip else ""
+        out.append(f'<div class="stat"{title}><dt>{esc(label)}</dt><dd>{esc(val)}{sub_html}{extra}</dd></div>')
     return "".join(out)
 
 
-def spark_svg(by: dict) -> str:
+def spark_svg(by: dict, caption: bool = True) -> str:
     ys = sorted(by)
     if len(ys) < 3:
         return ""
@@ -762,10 +823,10 @@ def spark_svg(by: dict) -> str:
     label = f"Citations per year, {ys[0]} to {ys[-1]}: " + ", ".join(str(by[y]) for y in ys)
     return (f'<span class="sparkwrap"><svg viewBox="0 0 {len(ys) * 6} 24" class="spark" preserveAspectRatio="none" '
             f'role="img" aria-label="{esc(label)}">{rects}</svg>'
-            f'<span class="sparkcap">{esc(ys[0])}–{esc(str(ys[-1])[2:])}</span></span>')
+            + (f'<span class="sparkcap">{esc(ys[0])}–{esc(str(ys[-1])[2:])}</span>' if caption else "") + '</span>')
 
 
-def stats(items: list[dict]) -> dict:
+def stats(items: list[dict], countries: int | None = None) -> dict:
     years: dict[int, int] = {}
     for it in items:
         if it.get("year"):
@@ -783,6 +844,12 @@ def stats(items: list[dict]) -> dict:
         "years": {str(y): years[y] for y in sorted(years)},
         "trainee": sum(1 for it in items if it.get("trainee")),
         "cites_by_year": cites_by_year(items),
+        # Impact (OpenAlex). FWCI is averaged the usual way (mean), over papers that have one.
+        "fwci": round(sum(f) / len(f), 2) if (f := [it["fwci"] for it in items if it.get("fwci") is not None]) else None,
+        "fwci_n": len(f),
+        "top10": sum(1 for it in items if it.get("top") in (1, 10)) if any(it.get("fwci") is not None for it in items) else None,
+        "top1": sum(1 for it in items if it.get("top") == 1),
+        "countries": countries,
     }
 
 
@@ -801,7 +868,7 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "topics", "role", "is_oa", "trainee", "featured", "new", "page")
+                 "pdf", "cites", "fwci", "top", "topics", "role", "is_oa", "trainee", "featured", "new", "page")
 
 
 def public_item(it: dict) -> dict:
@@ -861,6 +928,8 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40),
             "new": year >= 2025 and rnd.random() < 0.5,
             "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
+            "fwci": round(rnd.lognormvariate(0.3, 0.8), 2) if cites is not None else None,
+            "top": rnd.choice([0] * 12 + [10] * 4 + [1]) if cites else 0,
         })
     return items
 
@@ -911,7 +980,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         shutil.rmtree(OUT)
     shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "*.md"))
     items = sort_items(items)
-    st = stats(items)
+    st = stats(items, cfg.get("_countries"))
     pub = [public_item(it) for it in items]
     topics = sorted({t for it in pub for t in it.get("topics", [])})
     colors = topic_colors(cfg.get("tags", []))
@@ -1191,6 +1260,9 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         ids.append(f'<a class="id" href="https://pmc.ncbi.nlm.nih.gov/articles/{esc(it["pmcid"])}/">{esc(it["pmcid"])}</a>')
     if it.get("cites") is not None:
         ids.append(f'<span class="id">{it["cites"]:,} citations</span>')
+    if it.get("fwci") is not None:
+        ids.append(f'<span class="id" title="Field-weighted citation impact: 1.0 = world average for similar papers (OpenAlex)">'
+                   f'{it["fwci"]:.1f}× field average</span>')
     counter = goatcounter_url(cfg)
     prefix = cfg.get("goatcounter_prefix", "")
     title = f"{it['title']} · {cfg['name']}"
@@ -1201,6 +1273,8 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
              "s:screen.width+','+screen.height+','+(devicePixelRatio||1),r:document.referrer,rnd:Math.random().toString(36).slice(2)});"
              "var i=new Image();i.referrerPolicy='no-referrer-when-downgrade';i.src=" + json.dumps(counter) + "+'?'+q})();</script>") if counter else ""
     badges = []
+    if it.get("top") in (1, 10):
+        badges.append(f'<span class="tag top" title="Among the most cited {it["top"]}% of papers in its field and year (OpenAlex)">Top {it["top"]}%</span>')
     if it.get("trainee"):
         badges.append('<span class="tag trainee">Trainee</span>')
     if it.get("new"):
@@ -1266,6 +1340,8 @@ def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dic
                                   f"{KINDS[r['kind']]}-{r['n']}")
         apply_journal_rules(it, r["journal"], cfg)
         items.append(it)
+    if not offline:
+        cfg["_countries"] = fetch_citing_countries([it.get("oa_id", "") for it in items], cache)
     return items
 
 
@@ -1294,6 +1370,7 @@ def main(argv=None) -> int:
 
     if args.demo:
         items = demo_items(args.demo, cfg["author_names"])
+        cfg["_countries"] = 48
         write_site(items, cfg, site_url, demo=True)
         return 0
 

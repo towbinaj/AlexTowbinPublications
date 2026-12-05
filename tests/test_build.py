@@ -475,11 +475,47 @@ def test_read_tag_options_uses_tags_column(monkeypatch):
     assert ("ranges", "'Peer-reviewed'!U2") in seen["params"] and len([p for p in seen["params"] if p[0] == "ranges"]) == 1
 
 
-def test_stats_html_is_static_and_escaped():
-    st = {"total": 1234, "peer": 1000, "first": 3, "senior": 4, "citations": 5678, "h_index": 30, "trainee": 0,
-          "cites_by_year": {"2020": 1, "2021": 5, "2022": 2}}
+def test_stats_html_shows_impact_not_counts():
+    st = {"total": 1234, "peer": 1000, "first": 3, "senior": 4, "citations": 5678, "h_index": 30, "trainee": 9,
+          "cites_by_year": {"2020": 1, "2021": 5, "2022": 2}, "fwci": 2.37, "fwci_n": 400, "top10": 38, "top1": 6,
+          "countries": 74}
     h = build.stats_html(st)
-    assert "<dt>Publications</dt><dd>1,234</dd>" in h and "<dd>5,678<span class=\"sparkwrap\">" in h
-    assert "With trainees" not in h and 'aria-label="Citations per year, 2020 to 2022: 1, 5, 2"' in h
-    assert "Citations" not in build.stats_html(dict(st, citations=None))
-    assert build.spark_svg({"2020": 1}) == ""
+    assert "<dt>Field-weighted impact</dt><dd>2.4×" in h and "world average = 1.0" in h
+    assert "<dt>Top 10% papers</dt><dd>38<span class=\"ssub\">6 in the top 1%</span>" in h
+    assert "<dd>74 countries" in h and "<dt>h-index</dt><dd>30<span class=\"ssub\">citations per year, 2020–22</span><span class=\"sparkwrap\">" in h
+    assert "Publications" not in h and "trainees" not in h and "First / senior" not in h
+    # No OpenAlex data at all: fall back to plain counts rather than an empty strip.
+    bare = build.stats_html(dict(st, fwci=None, top10=None, countries=None, h_index=None))
+    assert "<dt>Publications</dt><dd>1,234</dd>" in bare
+    assert 'aria-label="Citations per year, 2020 to 2022: 1, 5, 2"' in h and build.spark_svg({"2020": 1}) == ""
+
+
+def test_openalex_impact_fields_and_stats():
+    w = {"id": "https://openalex.org/W123", "cited_by_count": 9, "fwci": 3.456,
+         "citation_normalized_percentile": {"value": 0.995, "is_in_top_1_percent": True, "is_in_top_10_percent": True}}
+    rec = build.parse_openalex(w)
+    assert rec["oa_id"] == "W123" and rec["fwci"] == 3.46 and rec["top"] == 1
+    assert build.parse_openalex({"citation_normalized_percentile": {"is_in_top_10_percent": True}})["top"] == 10
+    assert build.parse_openalex({})["fwci"] is None and build.parse_openalex({})["top"] == 0
+    items = [{"kind": "peer", "role": "co", "cites": 9, "fwci": 3.0, "top": 1},
+             {"kind": "peer", "role": "co", "cites": 1, "fwci": 1.0, "top": 10},
+             {"kind": "other", "role": "co", "cites": None, "fwci": None, "top": 0}]
+    st = build.stats(items, countries=12)
+    assert st["fwci"] == 2.0 and st["fwci_n"] == 2 and st["top10"] == 2 and st["top1"] == 1 and st["countries"] == 12
+    pub = build.public_item({"id": "pr-1", "kind": "peer", "n": 1, "title": "T", "fwci": 1.5, "top": 0})
+    assert pub["fwci"] == 1.5 and "top" not in pub
+
+
+def test_citing_countries(monkeypatch, tmp_path):
+    calls = []
+    class R:
+        status_code = 200
+        def json(self):
+            return {"group_by": [{"key": "https://openalex.org/countries/US"}, {"key": "GB"}, {"key": "unknown"}]}
+    monkeypatch.setattr(build, "http", lambda m, u, **kw: calls.append(kw["params"]) or R())
+    monkeypatch.setattr(build.time, "sleep", lambda s: None)
+    cache = build.Cache(tmp_path / "meta.json")
+    assert build.fetch_citing_countries(["W1", "W2", "bad", ""], cache) == 2
+    assert calls[0]["filter"] == "cites:W1|W2" and calls[0]["group_by"] == "institutions.country_code"
+    assert build.fetch_citing_countries(["W1", "W2"], cache) == 2 and len(calls) == 1  # cached
+    assert build.fetch_citing_countries([], cache) is None

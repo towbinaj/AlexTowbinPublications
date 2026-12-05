@@ -19,7 +19,15 @@ Also on the site:
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
-- A citations-per-year chart under the Citations count (OpenAlex).
+- An **impact strip** (OpenAlex) instead of counts: field-weighted citation
+  impact (mean FWCI; 1.0 = world average for papers of the same field, year
+  and type), papers in the top 10% / top 1% of their field and year, the
+  number of countries citing the work (from the citing authors'
+  institutions), and the h-index with a citations-per-year chart. If
+  OpenAlex has no data at all, the strip falls back to publication counts.
+- **Top 1% / Top 10%** badges on papers, a *Top 10%* quick filter
+  (`?top=10`), and each paper's field-weighted impact in its details and on
+  its page.
 - **Topics** and **Journal** filters show the 8 most common, then *Show all*
   (the journal list gets a find box). Topic chips use 20 colors (t0–t19 in
   `style.css`).

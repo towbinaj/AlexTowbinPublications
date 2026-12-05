@@ -13,7 +13,7 @@
 
   var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [], JOURNALS = [], JFULL = {};
   var FACETS = ["kind", "role", "topic", "journal", "pdf", "trainee"];
-  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, from: 0, to: 0, sort: "new" };
+  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, top: false, from: 0, to: 0, sort: "new" };
   var CFG = {};
   try { CFG = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
   var shown = BATCH, lastList = [];
@@ -125,6 +125,7 @@
     state.q = p.get("q") || "";
     FACETS.forEach(function (k) { state[k] = p.get(k) ? p.get(k).split(",") : []; });
     state.fresh = p.get("new") === "1";
+    state.top = p.get("top") === "10";
     state.from = parseInt(p.get("from"), 10) || 0;
     state.to = parseInt(p.get("to"), 10) || 0;
     state.sort = p.get("sort") || "new";
@@ -134,6 +135,7 @@
     if (state.q) p.set("q", state.q);
     FACETS.forEach(function (k) { if (state[k].length) p.set(k, state[k].join(",")); });
     if (state.fresh) p.set("new", "1");
+    if (state.top) p.set("top", "10");
     if (state.from && state.from !== YEARS[0]) p.set("from", state.from);
     if (state.to && state.to !== YEARS[YEARS.length - 1]) p.set("to", state.to);
     if (state.sort !== "new") p.set("sort", state.sort);
@@ -149,6 +151,7 @@
     if (skip !== "trainee" && state.trainee.length && !it.trainee) return false;
     if (skip !== "journal" && state.journal.length && state.journal.indexOf(it.journal) < 0) return false;
     if (state.fresh && !it.new) return false;
+    if (state.top && !it.top) return false;
     if (skip !== "topic" && state.topic.length) {
       var t = it.topics || [], any = false;
       for (var i = 0; i < state.topic.length; i++) if (t.indexOf(state.topic[i]) >= 0) { any = true; break; }
@@ -176,43 +179,9 @@
   }
 
   // ------------------------------------------------------------ rendering: header
+  // The impact strip is written by the build (stats_html in build.py).
   function renderStats() {
-    var s = DATA.stats, dl = $("stats");
     if (DATA.generated) $("updated").textContent = "Updated " + DATA.generated.replace("T", " ").replace("Z", " UTC") + (DATA.demo ? " · demo data" : "");
-    if (dl.children.length) return; // already in the page (the build writes it)
-    dl.textContent = "";
-    var rows = [["Publications", num(s.total)], ["Peer-reviewed", num(s.peer)], ["First / senior", num(s.first) + " / " + num(s.senior)]];
-    if (s.citations != null) rows.push(["Citations", num(s.citations)], ["h-index", num(s.h_index)]);
-    if (s.trainee) rows.push(["With trainees", num(s.trainee)]);
-    rows.forEach(function (r) {
-      var d = el("div", "stat");
-      d.appendChild(el("dt", null, r[0]));
-      var dd = d.appendChild(el("dd", null, r[1]));
-      if (r[0] === "Citations") { var sp = spark(s.cites_by_year); if (sp) dd.appendChild(sp); }
-      dl.appendChild(d);
-    });
-  }
-
-  // Citations received per year (OpenAlex), as a small bar chart.
-  function spark(by) {
-    var ys = Object.keys(by || {}).sort();
-    if (ys.length < 3) return null;
-    var max = 1; ys.forEach(function (y) { max = Math.max(max, by[y]); });
-    var NS = "http://www.w3.org/2000/svg", w = ys.length * 6, svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 " + w + " 24"); svg.setAttribute("class", "spark");
-    svg.setAttribute("preserveAspectRatio", "none");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Citations per year, " + ys[0] + " to " + ys[ys.length - 1] + ": " + ys.map(function (y) { return by[y]; }).join(", "));
-    ys.forEach(function (y, i) {
-      var h = Math.max(1, Math.round(by[y] / max * 22)), r = document.createElementNS(NS, "rect");
-      r.setAttribute("x", i * 6); r.setAttribute("y", 24 - h); r.setAttribute("width", 4.4); r.setAttribute("height", h); r.setAttribute("rx", 1);
-      var t = document.createElementNS(NS, "title"); t.textContent = y + ": " + num(by[y]) + " citations";
-      r.appendChild(t); svg.appendChild(r);
-    });
-    var wrap = el("span", "sparkwrap"); wrap.appendChild(svg);
-    var cap = el("span", "sparkcap", ys[0] + "–" + String(ys[ys.length - 1]).slice(2));
-    wrap.appendChild(cap);
-    return wrap;
   }
 
   // Profile icons (scripts/icons.json, put in the page config by the build):
@@ -277,6 +246,7 @@
     var box = $("quick"); if (!box) return;
     box.textContent = "";
     var chips = [["Most cited", state.sort === "cites", function () { state.sort = state.sort === "cites" ? "new" : "cites"; $("sort").value = state.sort; }]];
+    if (ITEMS.some(function (it) { return it.top; })) chips.push(["Top 10%", state.top, function () { state.top = !state.top; }]);
     if (ITEMS.some(function (it) { return it.new; })) chips.push(["New", state.fresh, function () { state.fresh = !state.fresh; }]);
     if (ITEMS.some(function (it) { return it.pdf; })) chips.push(["Full text", state.pdf.length === 1 && state.pdf[0] === "pdf",
       function () { state.pdf = state.pdf.length === 1 && state.pdf[0] === "pdf" ? [] : ["pdf"]; }]);
@@ -432,6 +402,7 @@
 
   function badges(it) {
     var b = el("div", "badges");
+    if (it.top) { var tp1 = el("span", "tag top", "Top " + it.top + "%"); tp1.title = "Among the most cited " + it.top + "% of papers in its field and year (OpenAlex)"; b.appendChild(tp1); }
     if (it.new) b.appendChild(el("span", "tag new", "New"));
     (it.topics || []).slice(0, 2).forEach(function (t) { b.appendChild(el("span", "mini " + tcls(t), t)); });
     if (it.trainee) { var tr = el("span", "tag trainee", "Trainee"); tr.title = "Written with a trainee I mentored"; b.appendChild(tr); }
@@ -552,6 +523,7 @@
     if (it.pmid) ids.appendChild(linkBtn("id", "PMID " + it.pmid, "https://pubmed.ncbi.nlm.nih.gov/" + it.pmid + "/"));
     if (it.pmcid) ids.appendChild(linkBtn("id", it.pmcid, "https://pmc.ncbi.nlm.nih.gov/articles/" + it.pmcid + "/"));
     if (it.cites != null) ids.appendChild(el("span", "id plain", num(it.cites) + " citations"));
+    if (it.fwci != null) { var fw = ids.appendChild(el("span", "id plain", it.fwci.toFixed(1) + "× field average")); fw.title = "Field-weighted citation impact: 1.0 = world average for similar papers (OpenAlex)"; }
     ids.appendChild(el("span", "id plain", (it.kind === "peer" ? "PR-" : "NPR-") + it.n));
     var pg = el("a", "id", "Paper page"); pg.href = "p/" + it.id + "/"; ids.appendChild(pg);
     d.appendChild(ids);
@@ -659,7 +631,7 @@
   // ------------------------------------------------------------ update loop
   function activeCount() {
     var n = 0; FACETS.forEach(function (k) { n += state[k].length; });
-    return n + (state.fresh ? 1 : 0) +
+    return n + (state.fresh ? 1 : 0) + (state.top ? 1 : 0) +
       ((state.from && state.from !== YEARS[0]) || (state.to && state.to !== YEARS[YEARS.length - 1]) ? 1 : 0);
   }
 
@@ -690,7 +662,7 @@
     document.querySelectorAll("#bar, .masthead, #results, .foot").forEach(function (e) { e.inert = on; });
   }
 
-  function clearFacets() { FACETS.forEach(function (k) { state[k] = []; }); state.fresh = false; }
+  function clearFacets() { FACETS.forEach(function (k) { state[k] = []; }); state.fresh = false; state.top = false; }
 
   function resetAll() {
     state.q = ""; $("q").value = ""; $("q2").value = "";
