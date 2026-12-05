@@ -466,9 +466,10 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 @media (max-width: 600px) {
   .about { padding-top: 26px; }
   .about-head { align-items: center; gap: 16px; }  /* phone: photo at the top right, beside the name */
-  .portrait { width: 104px; height: 104px; }
+  .portrait { width: 128px; height: 128px; }
 }
-@media (max-width: 360px) { .portrait { width: 84px; height: 84px; } }
+.about-head h1 { white-space: nowrap; }
+@media (max-width: 360px) { .portrait { width: 76px; height: 76px; } }
 .bio p { max-width: 66ch; margin: 0 0 18px; font: 400 18px/1.7 var(--sans); color: var(--ink); }
 .bio a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .bio a:hover { text-decoration-color: var(--accent); }
