@@ -64,8 +64,8 @@ This repo will be **public** (GitHub Pages).
   `about_page()`): bio, research areas (tag chips), a summary line + Impact link,
   profiles. The bio comes from the sheet's **About** tab, column A, one
   paragraph per cell (`read_bio`; column B = notes, never read); fallback
-  `config.json` `bio`. Plain text, escaped. The bio was drafted by Claude;
-  the owner edits it in the sheet.
+  `config.json` `bio`. Plain text, escaped. The bio is the owner's (from
+  their long bio, lightly edited); the owner edits it in the sheet.
 - **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select
   dropdown, comma or semicolon separated. The tag list is the sheet's own
   dropdown choices (read each build, `read_tag_options`); `config.json`
