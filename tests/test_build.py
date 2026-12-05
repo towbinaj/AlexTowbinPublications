@@ -491,7 +491,7 @@ def test_impact_page_has_counts_and_impact(tmp_path, monkeypatch):
     st = build.stats(items, ["Canada", "United States"])
     body = build.impact_body(items, st, ["Canada", "United States"])
     for want in ("<dt>Publications</dt><dd>2", "<dt>First author</dt><dd>1", "<dt>h-index</dt>",
-                 "<dt>Field-weighted impact</dt><dd>2.0×", "<dt>Top 1% papers</dt><dd>1", "2 countries",
+                 "<dt>Field impact</dt><dd>2.0×", "<dt>Top 1% papers</dt><dd>1", "2 countries",
                  "Canada, United States", 'href="../p/pr-1/"', "Alpha &lt;b&gt;", 'href="../?journal=Radiology"',
                  'href="../?topic=Liver"', 'class="ychart"'):
         assert want in body, want
