@@ -65,8 +65,8 @@ This repo will be **public** (GitHub Pages).
   profiles. The bio comes from the sheet's **About** tab, column A, one
   paragraph per cell (`read_bio`; column B = notes, never read); fallback
   `config.json` `bio`. Plain text, escaped; `[words](https://…)` links only (`bio_html`).
-  Photo (owner OK'd public download, 2026-12-05): `portrait_url` (Dropbox share
-  link) or the newest `portrait*` image in the Drive folder (wins). `make_portrait`:
+  Photo (owner OK'd public download, 2026-12-05): the newest `portrait*` image in
+  the Drive folder (now `Portrait.jpg`); `portrait_url` (Dropbox share link) is an unset fallback. `make_portrait`:
   square crop, 1x/2x JPEG `about/alex-towbin-portrait.jpg`; drops GPS/camera/all tags
   except Artist/Copyright, adds ImageDescription. Shown as a circle. The bio is the owner's (from
   their long bio, lightly edited); the owner edits it in the sheet.

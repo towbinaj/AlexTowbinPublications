@@ -34,9 +34,10 @@ Also on the site:
   to the Impact report, and the profile icons. **Edit the bio in the sheet's
   `About` tab**: one paragraph per cell in column A (column B is for notes and
   isn't read; the first paragraph is shown larger). Links: `[words](https://…)`. If the tab can't be read,
-  `config.json` `bio` is used. **Photo:** `config.json` `portrait_url` (a Dropbox share link to the photo;
-  anyone can download it from the site, owner's choice), or an image whose name
-  starts with `portrait` in the Drive PDF folder (that one wins). The build crops
+  `config.json` `bio` is used. **Photo:** `Portrait.jpg` in the Drive PDF folder (any image whose name
+  starts with `portrait`; the newest wins; anyone can download it from the site,
+  owner's choice). `config.json` `portrait_url` (a Dropbox share link) is an
+  optional fallback, unset now. The build crops
   it to a square and resizes it, removes location, camera and all other tags
   (keeping only the photographer credit, if any, plus "Portrait of …"), and
   publishes it as `about/alex-towbin-portrait.jpg`.
