@@ -438,6 +438,12 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .hb { height: 8px; background: var(--sunk); border-radius: 99px; overflow: hidden; }
 .hb i { display: block; height: 100%; background: linear-gradient(to right, var(--accent), var(--accent-2)); border-radius: 99px; }
 .hn { font: 400 12.5px/1 var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+figure.worldmap { margin: 18px 0 4px; }
+.worldmap svg { display: block; width: 100%; height: auto; }
+.worldmap path { fill: var(--line-2); stroke: var(--bg); stroke-width: .5; stroke-linejoin: round; }
+.worldmap .on { fill: var(--accent); }
+.worldmap circle.on { stroke: var(--bg); stroke-width: 1; }
+.worldmap .on:hover { fill: var(--ink); }
 details.countries { margin-top: 10px; }
 details.countries summary { cursor: pointer; color: var(--accent); font-size: 14px; }
 details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; }

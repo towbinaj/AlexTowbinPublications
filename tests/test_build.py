@@ -488,11 +488,11 @@ def test_impact_page_has_counts_and_impact(tmp_path, monkeypatch):
               "cites": 120, "fwci": 3.0, "top": 1, "topics": ["Liver"], "cites_by_year": {"2021": 5, "2022": 9}},
              {"id": "npr-2", "kind": "other", "role": "co", "title": "Beta", "journal": "Appl Radiol", "year": 2022,
               "cites": 3, "fwci": 1.0, "top": 0, "topics": [], "cites_by_year": {"2023": 1}}]
-    st = build.stats(items, ["Canada", "United States"])
-    body = build.impact_body(items, st, ["Canada", "United States"])
+    st = build.stats(items, {"CA": "Canada", "US": "United States"})
+    body = build.impact_body(items, st, {"CA": "Canada", "US": "United States"})
     for want in ("<dt>Publications</dt><dd>2", "<dt>First author</dt><dd>1", "<dt>h-index</dt>",
                  "<dt>Field impact</dt><dd>2.0×", "<dt>Top 1% papers</dt><dd>1", "2 countries",
-                 "Canada, United States", 'href="../p/pr-1/"', "Alpha &lt;b&gt;", 'href="../?journal=Radiology"',
+                 "Canada, United States", 'class="worldmap"', '<path class="on" d="', "<title>Canada</title>", 'href="../p/pr-1/"', "Alpha &lt;b&gt;", 'href="../?journal=Radiology"',
                  'href="../?topic=Liver"', 'class="ychart"'):
         assert want in body, want
     assert "<b>" not in body
@@ -518,7 +518,7 @@ def test_openalex_impact_fields_and_stats():
     items = [{"kind": "peer", "role": "co", "cites": 9, "fwci": 3.0, "top": 1},
              {"kind": "peer", "role": "co", "cites": 1, "fwci": 1.0, "top": 10},
              {"kind": "other", "role": "co", "cites": None, "fwci": None, "top": 0}]
-    st = build.stats(items, countries=["A", "B"])
+    st = build.stats(items, countries={"AA": "A", "BB": "B"})
     assert st["fwci"] == 2.0 and st["fwci_n"] == 2 and st["top10"] == 2 and st["top1"] == 1 and st["countries"] == 2
     assert st["i10"] == 0
     pub = build.public_item({"id": "pr-1", "kind": "peer", "n": 1, "title": "T", "fwci": 1.5, "top": 0})
@@ -535,7 +535,7 @@ def test_citing_countries(monkeypatch, tmp_path):
     monkeypatch.setattr(build, "http", lambda m, u, **kw: calls.append(kw["params"]) or R())
     monkeypatch.setattr(build.time, "sleep", lambda s: None)
     cache = build.Cache(tmp_path / "meta.json")
-    assert build.fetch_citing_countries(["W1", "W2", "bad", ""], cache) == ["United Kingdom", "United States"]
+    assert build.fetch_citing_countries(["W1", "W2", "bad", ""], cache) == {"GB": "United Kingdom", "US": "United States"}
     assert calls[0]["filter"] == "cites:W1|W2" and calls[0]["group_by"] == "institutions.country_code"
     assert len(build.fetch_citing_countries(["W1", "W2"], cache)) == 2 and len(calls) == 1  # cached
     assert build.fetch_citing_countries([], cache) is None
@@ -586,3 +586,18 @@ def test_dropbox_direct():
     assert build.dropbox_direct("https://www.dropbox.com/scl/fi/x/a.jpg?rlkey=k&dl=0") == "https://www.dropbox.com/scl/fi/x/a.jpg?rlkey=k&dl=1"
     assert build.dropbox_direct("https://www.dropbox.com/s/x/a.jpg") == "https://www.dropbox.com/s/x/a.jpg?dl=1"
     assert build.dropbox_direct("http://www.dropbox.com/s/x") is None and build.dropbox_direct("https://evil.example/x") is None
+
+
+def test_world_map_fills_cited_countries_only(tmp_path):
+    m = tmp_path / "w.json"
+    m.write_text(json.dumps({"w": 100, "h": 50, "paths": {"US": "M1,2L3,4Z", "FR": "M5,6L7,8Z", "XX": "M0,0\"/><script>"},
+                             "dots": {"SG": [10, 20], "MT": [30, 40]}}))
+    svg = build.world_map({"US": "United <States>", "SG": "Singapore"}, m)
+    assert '<path class="on" d="M1,2L3,4Z"><title>United &lt;States&gt;</title></path>' in svg
+    assert '<path d="M5,6L7,8Z"/>' in svg and "<script>" not in svg
+    assert '<circle class="on" cx="10" cy="20" r="4"><title>Singapore</title></circle>' in svg
+    assert 'cx="30"' not in svg  # uncited tiny countries get no dot
+    assert 'role="img"' in svg and "2 countries" in svg
+    assert build.world_map({"US": "x"}, tmp_path / "missing.json") == ""
+    real = json.loads((build.ROOT / "scripts" / "world.json").read_text())
+    assert {"US", "CA", "GB", "CN", "BR", "AU", "XK"} <= set(real["paths"]) and {"SG", "HK", "MT", "BH"} <= set(real["dots"])

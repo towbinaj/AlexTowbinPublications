@@ -684,10 +684,10 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
     return out
 
 
-def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> list[str] | None:
+def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> dict[str, str] | None:
     """Countries of the institutions of authors citing these works (OpenAlex
     group_by on the citing works). Looks up by OpenAlex work IDs only.
-    Sorted country names, or None when unknown."""
+    {ISO alpha-2 code: name} sorted by name, or None when unknown."""
     ids = sorted({i for i in oa_ids if re.fullmatch(r"W\d+", i or "")})
     if not ids:
         return None
@@ -718,7 +718,34 @@ def fetch_citing_countries(oa_ids: list[str], cache: Cache) -> list[str] | None:
             names[code] = name
     if not ok:
         warn("OpenAlex citing-country lookup failed for some papers; the count may be low.")
-    return sorted(names.values()) or None
+    return dict(sorted(names.items(), key=lambda kv: kv[1])) or None
+
+
+def world_map(countries: dict[str, str], path: Path = ROOT / "scripts" / "world.json") -> str:
+    """Inline SVG world map with the citing countries filled (owner asked,
+    2026-12-05). Shapes: Natural Earth (public domain) via world-atlas,
+    pre-projected in scripts/world.json; tiny countries get a dot."""
+    try:
+        m = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return ""
+    on = {c for c in countries if re.fullmatch(r"[A-Z]{2}", c)}
+    parts = []
+    for code, d in m["paths"].items():
+        if not re.fullmatch(r"[A-Z]{2}", code) or not re.fullmatch(r"[-0-9MLZmlz.,]+", d):
+            continue
+        if code in on:
+            parts.append(f'<path class="on" d="{d}"><title>{esc(countries[code])}</title></path>')
+        else:
+            parts.append(f'<path d="{d}"/>')
+    for code, (x, y) in m.get("dots", {}).items():
+        if code in on:
+            parts.append(f'<circle class="on" cx="{float(x):g}" cy="{float(y):g}" r="4">'
+                         f'<title>{esc(countries[code])}</title></circle>')
+    n = len(countries)
+    return (f'<figure class="worldmap"><svg viewBox="0 0 {int(m["w"])} {int(m["h"])}" role="img" '
+            f'aria-label="World map: cited by authors in {n:,} countries" focusable="false">'
+            + "".join(parts) + "</svg></figure>")
 
 
 # ---------------------------------------------------------------- merging
@@ -938,7 +965,7 @@ def count_pixel(counter: str, path: str) -> str:
             "var i=new Image();i.referrerPolicy='no-referrer-when-downgrade';i.src=" + json.dumps(counter) + "+'?'+q})();</script>")
 
 
-def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: str = "../") -> str:
+def impact_body(items: list[dict], st: dict, countries: dict[str, str] | None, root: str = "../") -> str:
     """The impact report (owner asked, 2026-12-05): counts and impact on their
     own page instead of a strip on the main page."""
     n = lambda v: "–" if v is None else f"{v:,}"
@@ -999,8 +1026,9 @@ def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: 
     # Reach
     if countries:
         out.append(sec("reach", "Reach", tiles([("Cited in", f"{len(countries):,} countries", "where citing authors work")])
-                       + f'<details class="countries"><summary>Show all {len(countries):,} countries</summary>'
-                         f'<p>{esc(", ".join(countries))}</p></details>'))
+                       + world_map(countries)
+                       + f'<details class="countries"><summary>Show as a list</summary>'
+                         f'<p>{esc(", ".join(countries.values()))}</p></details>'))
     # Most cited
     mc = sorted((it for it in items if it.get("cites")), key=lambda it: (-it["cites"], -(it.get("year") or 0)))[:10]
     out.append(sec("cited", "Most cited", plist(mc, lambda it: f'{it["cites"]:,} citations'
@@ -1020,7 +1048,7 @@ def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: 
     return "".join(out)
 
 
-def impact_page(items: list[dict], st: dict, countries: list[str] | None, cfg: dict, site_url: str,
+def impact_page(items: list[dict], st: dict, countries: dict[str, str] | None, cfg: dict, site_url: str,
                 template: str, version: str, years: str, profiles: str, counter: str) -> str:
     vals = {
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
@@ -1117,7 +1145,7 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
     return template
 
 
-def stats(items: list[dict], countries: list[str] | None = None) -> dict:
+def stats(items: list[dict], countries: dict[str, str] | None = None) -> dict:
     years: dict[int, int] = {}
     for it in items:
         if it.get("year"):
@@ -1670,9 +1698,11 @@ def main(argv=None) -> int:
 
     if args.demo:
         items = demo_items(args.demo, cfg["author_names"])
-        cfg["_countries"] = sorted(["United States", "Canada", "United Kingdom", "Germany", "France", "Italy", "Spain",
-                                    "Netherlands", "Japan", "China", "Brazil", "Australia", "India", "Korea", "Turkey",
-                                    "Switzerland", "Sweden", "Israel", "Mexico", "Egypt"])
+        cfg["_countries"] = {"AU": "Australia", "BR": "Brazil", "CA": "Canada", "CN": "China", "EG": "Egypt",
+                             "FR": "France", "DE": "Germany", "IN": "India", "IL": "Israel", "IT": "Italy",
+                             "JP": "Japan", "KR": "Korea", "MX": "Mexico", "NL": "Netherlands", "SG": "Singapore",
+                             "ES": "Spain", "SE": "Sweden", "CH": "Switzerland", "TR": "Turkey", "GB": "United Kingdom",
+                             "US": "United States"}
         from io import BytesIO
         from PIL import Image
         b = BytesIO()
