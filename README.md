@@ -11,8 +11,8 @@ Also on the site:
 - **A page per paper** (`/p/pr-76/`): what Share and Copy link point to. Each
   has a preview card for social media and the `citation_*` tags Google
   Scholar reads, and all of them are listed in `sitemap.xml`.
-- **Selected publications**: papers marked `Featured` = Y in the sheet (the six
-  newest show in the strip; "All N selected →" and the *Selected* chip list every one),
+- **Selected publications**: papers marked `Featured` = Y in the sheet (a random six
+  show in the strip, new on each visit; "All N selected →" and the *Selected* chip list every one),
   or the six most cited if none are marked.
 - **Quick filters** (Selected, Lead author = first or senior, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text; sorting by citations is in *Sort*), a
   *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
@@ -101,7 +101,7 @@ order doesn't matter.
 | `Topics` | `Liver; Informatics` | Optional, older column: read as more tags. |
 | `Hide` | `Y` | Leaves the row off the site. |
 | `Title` | full title | Replaces the title from PubMed/Crossref and the shortened sheet title. |
-| `Featured` | `Y` | Shows the paper under *Selected publications* (the strip shows the six newest; all are listed via *Selected*). |
+| `Featured` | `Y` | Shows the paper under *Selected publications* (the strip shows a random six on each visit; all are listed via *Selected*). |
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
 | `Authors` | `Smith A, Towbin AJ` | Optional. The full author list, used only when PubMed and Crossref have no record (filled from the CV for the Applied Radiology case reports). |
 | `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |

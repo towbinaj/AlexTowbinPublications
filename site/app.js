@@ -221,6 +221,7 @@
   }
 
   // Selected papers (sheet column "Featured" = Y), else the most cited.
+  var featPick = null;
   function renderFeatured() {
     var box = $("featured"); if (!box) return;
     var list = ITEMS.filter(function (it) { return it.featured; }), title = "Selected publications";
@@ -229,6 +230,16 @@
       title = "Most cited";
     }
     var total = list.length;
+    if (title === "Selected publications") {
+      // A random six of the Featured papers, picked once per visit (owner's choice).
+      if (!featPick) {
+        featPick = list.slice();
+        for (var i = featPick.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1)), t = featPick[i]; featPick[i] = featPick[j]; featPick[j] = t;
+        }
+      }
+      list = featPick;
+    }
     list = list.slice(0, 6);
     if (!list.length) return;
     box.textContent = "";
