@@ -991,7 +991,7 @@ def impact_body(items: list[dict], st: dict, countries: list[str] | None, root: 
     # Field-normalized
     tops = sorted((it for it in items if it.get("top") == 1), key=lambda it: -(it.get("cites") or 0))
     out.append(sec("field", "Compared with the field", tiles([
-        ("Field-weighted impact", f'{st["fwci"]:.1f}×' if st.get("fwci") is not None else None,
+        ("Field impact", f'{st["fwci"]:.1f}×' if st.get("fwci") is not None else None,
          f'world average = 1.0 · {st.get("fwci_n", 0):,} papers'),
         ("Top 10% papers", n(st.get("top10")) if st.get("top10") is not None else None, "most cited 10% of their field and year"),
         ("Top 1% papers", n(st.get("top1")) if st.get("top10") is not None else None, "most cited 1% of their field and year"),
