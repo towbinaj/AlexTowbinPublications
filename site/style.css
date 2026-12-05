@@ -343,7 +343,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .export-menu button { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font-size: 14px; cursor: pointer; }
 .export-menu button:hover, .export-menu button:focus-visible { background: var(--accent-soft); }
 /* per-paper pages (p/<id>/) */
-.paper { padding-top: 44px; padding-bottom: 56px; }
+.paper { padding-top: 40px; padding-bottom: 56px; }
 .ptitle { font: 400 clamp(28px, 4.4vw, 42px)/1.12 var(--serif); margin: 0 0 18px; letter-spacing: -.01em; }
 .paper .authors { font-size: 16px; color: var(--ink-2); margin: 0 0 8px; }
 .paper .venue { color: var(--muted); margin: 0 0 14px; }
@@ -410,7 +410,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .impact > * { max-width: 932px; }
 
 /* impact report page (impact/) */
-.impact { padding-top: 44px; padding-bottom: 56px; }
+.impact { padding-top: 40px; padding-bottom: 56px; }
 .impact > h1 { margin-bottom: 0; }
 .isec { margin-top: 44px; padding-top: 26px; border-top: 1px solid var(--line); }
 .isec h2 { font: 400 clamp(28px, 4vw, 38px)/1 var(--serif); letter-spacing: -.01em; margin: 0 0 6px; }
@@ -493,15 +493,21 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 
 /* about page (about/) */
 .bio { margin-top: 26px; }
-.about-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
 .portrait { width: 180px; height: 180px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+/* The photo floats right, its top level with the eyebrow, and the bio wraps
+   around it (owner asked, 2026-12-05); eyebrow and name sit where they do on
+   the other pages. The photo follows the h1 in the markup and is pulled up by
+   the eyebrow + h1 height, so the name never wraps beside it. */
+.impact.about > * { max-width: 772px; }
+.about-main h1 { white-space: nowrap; }
+.about-main .portrait { float: right; position: relative; margin: calc(-25.5px - .95 * clamp(44px, 7vw, 76px)) 0 18px 32px;
+  shape-outside: circle(50%); shape-margin: 14px; }
+.about-main .isec { clear: both; }
 @media (max-width: 600px) {
-  .about { padding-top: 26px; }
-  .about-head { align-items: center; gap: 16px; }  /* phone: photo at the top right, beside the name */
-  .portrait { width: 128px; height: 128px; }
+  .about-main .portrait { width: 128px; height: 128px; margin-left: 16px; shape-margin: 10px; }
+  .paper { padding-top: 28px; }
 }
-.about-head h1 { white-space: nowrap; }
-@media (max-width: 360px) { .portrait { width: 76px; height: 76px; } }
+@media (max-width: 360px) { .about-main .portrait { width: 76px; height: 76px; } }
 .bio p { max-width: 66ch; margin: 0 0 18px; font: 400 18px/1.7 var(--sans); color: var(--ink); }
 .bio a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .bio a:hover { text-decoration-color: var(--accent); }

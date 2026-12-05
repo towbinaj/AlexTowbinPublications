@@ -42,7 +42,7 @@ This repo will be **public** (GitHub Pages).
   place**. Each paper also gets a static page `p/<id>/` (owner asked,
   2026-12-04): share links, Scholar `citation_*` meta, sitemap, no app JS. Extras: citation counts (OpenAlex) and a Cite
   menu. CV numbers show only in the expanded details.
-- **One left edge on desktop** (owner asked, 2026-12-05): Impact, About and paper pages use the full `.wrap` like the main page, with content in a left-aligned column (Impact 932px, About/paper 772px), not a centered narrower column.
+- **One left edge on desktop** (owner asked, 2026-12-05): Impact, About and paper pages use the full `.wrap` like the main page, with content in a left-aligned column (Impact 932px, About/paper 772px), not a centered narrower column. The eyebrow and h1 sit at the same spot on every page (same top padding). About: photo floats right beside the name, bio wraps around it.
 - **Light + dark** themes (follow the device setting, plus a toggle).
 - **Type matches photo.alextowbin.com** (owner asked, 2026-12-05): same font
   files (`site/fonts/`, byte-identical), stacks, body weight 300 + antialiased,
@@ -50,7 +50,7 @@ This repo will be **public** (GitHub Pages).
 - Separate from the other alextowbin.com sites for now. **Keep the hook**:
   `#sitebar` (in the top bar) plus `config.json` `sites` and `home_url`
   (the bar name links to `home_url`).
-- Extras (owner asked, 2026-12-04): sheet columns `Trainee mentorship` (filter: *Formal mentor* under *My role*, owner asked 2026-12-05)
+- Extras (owner asked, 2026-12-04): sheet columns `Trainee mentorship` (filter: *Formal mentor* under *My role*, between First and Senior author, also in that order on the Impact report; owner asked 2026-12-05)
   (badge + filter) and `Featured` (strip; falls back to most cited), New
   badges (first-seen dates kept in the Actions cache as `_seen`) + `feed.xml` (no visible icon, owner's choice 2026-12-05; kept in `<head>`),
   broken-link report in the run summary, Export, profile icons

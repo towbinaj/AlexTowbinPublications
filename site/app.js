@@ -642,7 +642,8 @@
     var n = list.length, total = ITEMS.length;
     $("count").textContent = (n === total ? num(n) : num(n) + " of " + num(total)) + " publication" + (total === 1 ? "" : "s");
     facet("f-kind", "kind", KIND, ["peer", "other"]);
-    facet("f-role", "role", ROLE, ["first", "senior", "co"]);
+    facet("f-role", "role", ROLE, ["first"]);  // then Formal mentor, then senior/co (owner asked, 2026-12-05)
+    facet("f-role2", "role", ROLE, ["senior", "co"]);
     facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);
     facet("f-topic", "topic", null, DATA.topics || [], { fold: true, noun: "topic" });
     facet("f-journal", "journal", null, JOURNALS, { fold: true, noun: "journal", title: function (v) { return JFULL[v] || ""; } });
