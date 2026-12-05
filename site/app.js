@@ -270,15 +270,12 @@
     box.dataset.ready = "1";
   }
 
-  // Quick chips: Selected (all Featured rows), Lead author, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text (owner asked, 2026-12-05;
+  // Quick chips: Lead author, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text (owner asked, 2026-12-05;
   // Most cited, New and With trainees were dropped).
   function renderQuick() {
     var box = $("quick"); if (!box) return;
     box.textContent = "";
     var chips = [];
-    // Every paper marked Featured in the sheet (the strip shows only six).
-    if (ITEMS.some(function (it) { return it.featured; }))
-      chips.push(["Selected", state.sel, function () { state.sel = !state.sel; }]);
     var lead = state.role.length === 2 && state.role.indexOf("first") >= 0 && state.role.indexOf("senior") >= 0;
     if (ITEMS.some(function (it) { return it.role === "first" || it.role === "senior"; }))
       chips.push(["Lead author", lead, function () { state.role = lead ? [] : ["first", "senior"]; }]);
