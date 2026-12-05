@@ -1433,7 +1433,7 @@ def report_links(broken: list[dict], env=os.environ) -> None:
 # ---------------------------------------------------------------- profile icons
 
 ICON_FOR = {"orcid": "orcid", "google scholar": "scholar", "scholar": "scholar", "scopus": "scopus", "pubmed": "pubmed",
-            "doximity": "doximity", "linkedin": "linkedin"}
+            "doximity": "doximity", "linkedin": "linkedin", "instagram": "instagram", "x": "x", "twitter": "x"}
 
 
 def load_icons(path: Path = ROOT / "scripts" / "icons.json") -> dict:

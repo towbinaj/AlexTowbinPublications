@@ -188,7 +188,7 @@
   // ORCID, Google Scholar, Scopus and PubMed marks from Academicons (SIL OFL
   // 1.1), LinkedIn from Font Awesome (CC BY 4.0); see site/ICONS-LICENSE.txt.
   var ICONS = CFG.icons || {};
-  var ICON_FOR = { "orcid": "orcid", "google scholar": "scholar", "scholar": "scholar", "scopus": "scopus", "pubmed": "pubmed", "doximity": "doximity", "linkedin": "linkedin" };
+  var ICON_FOR = { "orcid": "orcid", "google scholar": "scholar", "scholar": "scholar", "scopus": "scopus", "pubmed": "pubmed", "doximity": "doximity", "linkedin": "linkedin", "instagram": "instagram", "x": "x", "twitter": "x" };
   function icon(key) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
     svg.setAttribute("viewBox", ICONS[key][0]); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");

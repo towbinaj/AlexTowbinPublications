@@ -57,7 +57,7 @@ Also on the site:
   straight to that paper). Broken incoming links are counted in GoatCounter
   under `/publications/404/…`.
 - Profile links under the tagline (`profiles` in `config.json`). ORCID, Google
-  Scholar, Scopus, PubMed, Doximity and LinkedIn show as icons (Academicons,
+  Scholar, Scopus, PubMed, Doximity, LinkedIn, Instagram and X show as icons (Academicons,
   SIL OFL 1.1, and Font Awesome, CC BY 4.0; see `site/ICONS-LICENSE.txt`), with the name in the tooltip; any other name shows
   as text. The same icons appear at the bottom of each paper page. Icon
   shapes live in `scripts/icons.json`.
