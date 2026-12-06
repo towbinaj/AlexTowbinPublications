@@ -106,7 +106,7 @@
     }
     if (!secs.length || !tools) return;
     var cur = secs[0], kind = "", selO = document.getElementById("moutlet"), selY = document.getElementById("myear"),
-        clear = document.getElementById("mclear");
+        clear = document.getElementById("mclear"), mobs = [].slice.call(document.querySelectorAll(".mob"));
     tools.hidden = false;
     // An item passes the filters; `skip` leaves one menu out, so each menu can count what it would add.
     function passes(li, words, o, y, skip) {
@@ -129,6 +129,7 @@
                             : "Nothing matches. Try Clear all.";
       clear.hidden = !(kind || o || y || words.length);
       menus(words, o, y);
+      mobs.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.o === o)); });
     }
     // Outlet and year menus, counted within the other filters (so a pick never leads to nothing);
     // most coverage first, newest year first. The current pick always stays in its menu.
@@ -153,12 +154,9 @@
     }
     selO.addEventListener("change", apply); selY.addEventListener("change", apply);
     clear.addEventListener("click", function () { q.value = ""; selO.value = ""; selY.value = ""; kind = ""; chips(); apply(); q.focus(); });
-    // "As featured in": tap an outlet to filter the list to its coverage.
-    document.querySelectorAll(".mob").forEach(function (b) {
-      b.addEventListener("click", function () {
-        selO.value = b.dataset.o; apply();
-        tools.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-      });
+    // "As featured in" (just above the list): tap an outlet to filter to it, tap it again to clear.
+    mobs.forEach(function (b) {
+      b.addEventListener("click", function () { selO.value = selO.value === b.dataset.o ? "" : b.dataset.o; apply(); });
     });
     function chips() {
       chipBox.textContent = "";

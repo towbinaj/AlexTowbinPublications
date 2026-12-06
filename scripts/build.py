@@ -1545,8 +1545,8 @@ PRESS_SKIP_DEFAULT = ["Radiating Hope", "Cincinnati Children's", "YouTube", "SII
 
 
 def media_press_html(rows: list[dict], skip: list[str] | None = None, top: int = 8) -> str:
-    """"As featured in": the outlets with the most coverage, as a quiet row of names (owner chose,
-    2026-12-06, over a bar chart). Leaves out the owner's own channels, platforms and reposts
+    """"As featured in": the outlets with the most coverage, as a quiet row of names at the head of
+    the coverage list, just above its search (owner chose, 2026-12-06, over a bar chart). Leaves out the owner's own channels, platforms and reposts
     (config "press_skip", matched at the start of the name). Tapping a name filters the list."""
     skip = [x.lower() for x in (PRESS_SKIP_DEFAULT if skip is None else skip)]
     counts: dict[str, int] = {}
@@ -1559,8 +1559,8 @@ def media_press_html(rows: list[dict], skip: list[str] | None = None, top: int =
         return ""
     names = "".join(f'<li><button type="button" class="mob" data-o="{esc(n)}" '
                     f'aria-label="{esc(n)}: show its coverage">{esc(n)}</button></li>' for n in ranked)
-    return (f'<section class="mpress" aria-labelledby="h-press"><h2 id="h-press" class="msub">As featured in</h2>'
-            f'<ul>{names}</ul></section>')
+    return (f'<div class="mpress" role="group" aria-labelledby="h-press"><h3 id="h-press">As featured in</h3>'
+            f'<ul>{names}</ul></div>')
 
 
 def featured_with_pictures(media: list[dict], assets: dict, today: date | None = None) -> list[dict]:
@@ -1588,11 +1588,12 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None,
         if sid == "news":
             pool = featured_with_pictures(rows, assets)
             f = random.Random(date.today().isoformat()).choice(pool) if pool else None
-            top = ((media_featured_html(f, assets, pool) if f else "") + media_press_html(rows, press_skip)
-                   + media_watch_html(media_watch(rows), assets) + media_listen_html(media_listen(rows)))
+            top = ((media_featured_html(f, assets, pool) if f else "") + media_watch_html(media_watch(rows), assets)
+                   + media_listen_html(media_listen(rows)))
         arch = f'<h2 class="msub{"" if top else " mfirst"}" id="h-{sid}-all">{"All coverage" if sid == "news" else "All posts"}</h2>'
         out.append(f'<section class="msec" id="{sid}" aria-label="{label}" data-kinds="{esc("|".join(kinds))}">'
-                   f'{top}{arch}{tools if i == 0 else ""}<div class="march">{media_list(rows)}</div></section>')
+                   f'{top}{arch}{media_press_html(rows, press_skip) if sid == "news" else ""}'
+                   f'{tools if i == 0 else ""}<div class="march">{media_list(rows)}</div></section>')
     return "".join(out)
 
 

@@ -166,8 +166,9 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
 - The featured card is a **random item with a picture from the past year** (if there's none, a
   random one from the year before the newest item), picked again on each visit.
 - Only items with a picture are featured (none with a picture: no card).
-- **As featured in**: below the featured card, the 8 outlets with the most
-  coverage, as a row of names (no counts); tap one to filter the list to it.
+- **As featured in**: at the head of *All coverage*, just above the search, the 8
+  outlets with the most coverage as a row of names (no counts); tap one to filter
+  the list below to it (it stays highlighted; tap again to clear).
   Outlets are grouped by the name before any brackets (*YouTube (SIIM)* counts as
   YouTube). Your own channels, platforms and reposts are left out: `config.json`
   `press_skip` (names starting with any of them; default your department blog,
