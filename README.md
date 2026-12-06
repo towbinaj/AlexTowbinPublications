@@ -174,6 +174,9 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
 - **Broken links**: each build checks the media links (cached for days, like the
   paper links). A link that returns 404 or whose site is gone gets an
   *Archived copy* link (Internet Archive) and is listed in the run summary.
+- **Name check**: each build also opens every working media link and looks for the
+  surname from `author_names` on the page (cached 30 days). Pages that load without it,
+  and pages that block automated visits, are listed in the build log and run summary.
 - **Videos for search engines**: each dated video is described in the page's
   structured data (schema.org VideoObject), so Google can list it with its thumbnail.
 - Optional columns: **Featured** (Y: only those rows are picked from, at random;
