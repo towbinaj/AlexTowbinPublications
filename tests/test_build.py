@@ -720,16 +720,22 @@ def test_media_featured_watch_and_assets(tmp_path):
                                   "text": '<meta property="og:image" content="https://example.org/p.jpg">'
                                           '<meta property="og:description" content="Summary here">'})()
         return type("R", (), {"status_code": 200, "headers": {}, "content": _jpeg(), "text": ""})()
-    a = build.media_assets(media, build.Cache(path=tmp_path / "c.json"), get=get)
-    assert a["thumbs"] == {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"} and "featured.jpg" in a["files"]
-    assert a["featured_img"].startswith("featured.jpg?v=") and a["featured_desc"] == "Summary here"
+    cache = build.Cache(path=tmp_path / "c.json")
+    a = build.media_assets(media, cache, get=get, folder=tmp_path / "pics")
+    assert a["thumbs"] == {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"}
+    pick = a["feat"]["https://example.org/pick"]  # Featured = Y: the only choice
+    assert list(a["feat"]) == ["https://example.org/pick"] and pick["desc"] == "Summary here"
+    assert pick["img"].startswith("f/") and pick["img"] in a["files"]
     assert "https://i.ytimg.com/vi/s1VGV2UWJXw/hqdefault.jpg" in calls and "https://example.org/p.jpg" in calls
     from io import BytesIO
     from PIL import Image
-    assert Image.open(BytesIO(a["files"]["featured.jpg"])).size == (960, 540)
+    assert Image.open(BytesIO(a["files"][pick["img"]])).size == (960, 540)
+    n = len(calls)  # second build: pictures and page details come from the caches
+    again = build.media_assets(media, cache, get=get, folder=tmp_path / "pics")
+    assert len(calls) == n and again["files"].keys() == a["files"].keys()
     html = build.media_body(media, blog, a)
     assert 'data-yt="s1VGV2UWJXw"' in html and "“A line I said.”" in html and "Featured" in html
-    assert html.count('class="mfeat') == 1 and 'src="featured.jpg?v=' in html
+    assert html.count('class="mfeat') == 1 and f'src="{pick["img"]}"' in html
     # no network/images: the page still builds, with a text-only featured card and plain video cards
     bare = build.media_body(media, blog, {})
     assert 'class="mfeat noimg"' in bare and "<img" not in bare
@@ -749,3 +755,19 @@ def test_pick_featured_random_past_year():
     rows[3]["featured"] = True
     assert build.pick_featured(rows, today)["title"] == "old"      # Featured = Y wins
     assert build.pick_featured([], today) is None
+
+
+def test_media_watch_random_set_and_featured_choices(tmp_path):
+    rows = [MEDIA_HEAD] + [[f"Video {i}", f"https://youtu.be/vid{i:02d}abcdef"[:28], "YouTube", f"2026-0{1 + i % 9}-01", ""]
+                           for i in range(15)]
+    media, blog = build.parse_media(rows)
+    assert len(build.media_watch(media)) == 15
+    html = build.media_watch_html(build.media_watch(media), {})
+    assert html.count('<li class="mvid"') == 15 and html.count('<li class="mvid" hidden>') == 3
+    assert f'data-shown="{build.WATCH_SHOWN}"' in html
+    from datetime import date
+    pool = build.featured_pool(media, date(2026, 12, 6))
+    card = build.media_featured_html(pool[0], {}, pool)
+    assert 'id="mfdata"' in card and card.count('"u": "https://youtu.be/') == len(pool) > 1
+    tricky = dict(pool[0], title="</script><b>x")
+    assert "</script><b>" not in build.media_featured_html(tricky, {}, [tricky, pool[1]]).split('id="mfdata">')[1].split("</script>")[0]

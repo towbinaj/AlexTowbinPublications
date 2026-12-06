@@ -35,7 +35,9 @@ jobs:
       # build only asks about new papers (citation counts refresh daily).
       - uses: actions/cache/restore@v6
         with:
-          path: .cache/meta.json
+          path: |
+            .cache/meta.json
+            .cache/media
           key: meta-
           restore-keys: meta-
 
@@ -59,7 +61,9 @@ jobs:
 
       - uses: actions/cache/save@v6
         with:
-          path: .cache/meta.json
+          path: |
+            .cache/meta.json
+            .cache/media
           key: meta-${{ github.run_id }}
 
       - uses: actions/upload-pages-artifact@v5

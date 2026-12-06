@@ -72,6 +72,37 @@
         a.replaceWith(f);
       });
     });
+    function shuffle(a) {
+      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    // Watch: a random set of the videos on each visit.
+    var row = document.querySelector(".mvrow");
+    if (row) {
+      var keep = +row.dataset.shown || 12;
+      shuffle([].slice.call(row.children)).forEach(function (li, i) { li.hidden = i >= keep; row.appendChild(li); });
+    }
+    // Featured: a random pick from the past year on each visit (the page holds the choices).
+    var fd = document.getElementById("mfdata"), card = document.getElementById("mfeat");
+    if (fd && card) {
+      try {
+        var list = JSON.parse(fd.textContent), d = list[Math.floor(Math.random() * list.length)];
+        var mk = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+        card.textContent = "";
+        card.className = "mfeat" + (d.i ? "" : " noimg");
+        if (d.i) {
+          var ia = mk("a", "mfimg"); ia.href = d.u; ia.rel = "noopener"; ia.tabIndex = -1; ia.setAttribute("aria-hidden", "true");
+          var im = mk("img"); im.src = "./" + d.i; im.alt = ""; im.width = 960; im.height = 540; ia.appendChild(im); card.appendChild(ia);
+        }
+        var body = mk("div", "mfbody"), h = mk("h2", "mft"), ta = mk("a", null, d.t);
+        ta.href = d.u; ta.rel = "noopener"; h.appendChild(ta);
+        body.appendChild(mk("p", "eyebrow", "Featured")); body.appendChild(h);
+        if (d.q) body.appendChild(mk("p", "mfq", "\u201c" + d.q + "\u201d")); else if (d.s) body.appendChild(mk("p", "mfs", d.s));
+        var m = mk("p", "mm"); m.appendChild(mk("span", "mo", d.o));
+        if (d.d) { m.appendChild(document.createTextNode(" \u00b7 ")); m.appendChild(mk("time", null, d.d)); }
+        body.appendChild(m); card.appendChild(body);
+      } catch (e) {}
+    }
     if (!secs.length || !tools) return;
     var cur = secs[0], kind = "";
     tools.hidden = false;

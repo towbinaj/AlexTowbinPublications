@@ -1310,12 +1310,39 @@ def media_image(data: bytes, size: tuple[int, int]) -> bytes | None:
     return b.getvalue()
 
 
-def media_assets(media: list[dict], cache: "Cache", get=None) -> dict:
-    """Images for the Media page: the featured card's picture (sheet Image, else the video
-    thumbnail, else the article's preview image) and one thumbnail per video, all re-encoded
-    and served from this site. Page text (og:description) is cached for a week."""
+MEDIA_IMG_CACHE = CACHE / "media"  # kept between runs in the Actions cache with meta.json
+
+
+def cached_picture(srcs: list[str], size: tuple[int, int], cache: "Cache", fetch, folder: Path) -> bytes | None:
+    """The first of `srcs` that loads, cropped to `size` and re-encoded. Kept on disk, so a
+    picture is downloaded once; a source that failed is retried after a week."""
+    for src in srcs:
+        if not src:
+            continue
+        key = hashlib.sha1(f"{src} {size}".encode()).hexdigest()[:20]
+        path = folder / f"{key}.jpg"
+        if path.exists():
+            return path.read_bytes()
+        if cache.get("mi:" + key, 7 * 86400) == "fail":
+            continue
+        data = fetch(src)
+        jpg = media_image(data, size) if data else None
+        if jpg:
+            folder.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(jpg)
+            return jpg
+        cache.put("mi:" + key, "fail")
+    return None
+
+
+def media_assets(media: list[dict], cache: "Cache", get=None, folder: Path | None = None) -> dict:
+    """Pictures for the Media page, served from this site: a thumbnail per video and a 16:9
+    picture for every item the featured card can pick (sheet Image, else the video's
+    thumbnail, else the article's preview image), plus each article's one-line summary.
+    Pictures are cached on disk and page details for 30 days, so a build only downloads new ones."""
     get = get or (lambda u: http("GET", u, timeout=20))
-    files, out = {}, {"thumbs": {}}
+    folder = folder or MEDIA_IMG_CACHE
+    files, out = {}, {"thumbs": {}, "feat": {}}
 
     def fetch(u):
         r = get(u)
@@ -1323,29 +1350,31 @@ def media_assets(media: list[dict], cache: "Cache", get=None) -> dict:
         return r.content if ok else None
 
     for v in media_watch(media):
-        data = fetch(f"https://i.ytimg.com/vi/{v['yt']}/hqdefault.jpg")
-        jpg = media_image(data, (480, 270)) if data else None
+        jpg = cached_picture([f"https://i.ytimg.com/vi/{v['yt']}/hqdefault.jpg"], (480, 270), cache, fetch, folder)
         if jpg:
             files[f"v/{v['yt']}.jpg"] = jpg
             out["thumbs"][v["yt"]] = f"v/{v['yt']}.jpg"
-    f = pick_featured(media)
-    if f:
-        meta = cache.get("mf:" + f["url"], 7 * 86400)
-        if meta is None and not f["yt"]:
-            r = get(f["url"])
-            meta = page_meta(r.text) if r is not None and r.status_code == 200 and "html" in r.headers.get("content-type", "") else {}
-            cache.put("mf:" + f["url"], meta)
-        meta = meta or {}
-        src = f.get("image") or (f"https://i.ytimg.com/vi/{f['yt']}/maxresdefault.jpg" if f["yt"] else safe_url(meta.get("image", "")))
-        data = fetch(src) if src else None
-        if data is None and f["yt"]:
-            data = fetch(f"https://i.ytimg.com/vi/{f['yt']}/hqdefault.jpg")
-        jpg = media_image(data, (960, 540)) if data else None
+    for f in featured_pool(media):
+        meta = {}
+        if not f["yt"]:
+            meta = cache.get("mf:" + f["url"], 30 * 86400)
+            if meta is None:
+                r = get(f["url"])
+                ok = r is not None and r.status_code == 200 and "html" in r.headers.get("content-type", "")
+                meta = page_meta(r.text) if ok else {}
+                cache.put("mf:" + f["url"], meta)
+        srcs = ([f["image"]] if f.get("image") else []) + (
+            [f"https://i.ytimg.com/vi/{f['yt']}/maxresdefault.jpg", f"https://i.ytimg.com/vi/{f['yt']}/hqdefault.jpg"]
+            if f["yt"] else [safe_url(meta.get("image", ""))])
+        jpg = cached_picture(srcs, (960, 540), cache, fetch, folder)
+        entry = {}
         if jpg:
-            files["featured.jpg"] = jpg
-            out["featured_img"] = "featured.jpg?v=" + hashlib.sha1(jpg).hexdigest()[:8]
+            name = f"f/{hashlib.sha1(jpg).hexdigest()[:12]}.jpg"
+            files[name] = jpg
+            entry["img"] = name
         if meta.get("desc"):
-            out["featured_desc"] = re.sub(r"\s+", " ", meta["desc"])[:260]
+            entry["desc"] = re.sub(r"\s+", " ", meta["desc"])[:260]
+        out["feat"][f["url"]] = entry
     out["files"] = files
     return out
 
@@ -1401,50 +1430,73 @@ def pick_featured(media: list[dict], today: date | None = None) -> dict | None:
     picture stay the same across that day's builds."""
     today = today or date.today()
     rnd = random.Random(today.isoformat())
+    pool = featured_pool(media, today)
+    return rnd.choice(pool) if pool else None
+
+
+def featured_pool(media: list[dict], today: date | None = None) -> list[dict]:
+    """What the featured card picks from: rows marked Featured = Y; else the past year;
+    else the year before the newest dated item. Newest first."""
+    today = today or date.today()
     marked = [r for r in media if r.get("featured")]
     if marked:
-        return rnd.choice(marked)
+        return marked
     dated = [(media_day(r), r) for r in media if media_day(r)]
     if not dated:
-        return media[0] if media else None
+        return media[:1]
     newest = max(d for d, _ in dated)
     end = today if (today - newest).days <= 365 else newest
-    pool = [r for d, r in dated if 0 <= (end - d).days <= 365]
-    return rnd.choice(pool)
+    return [r for d, r in dated if 0 <= (end - d).days <= 365]
 
 
-def media_watch(media: list[dict], limit: int = 12) -> list[dict]:
-    """YouTube rows for the Watch row, newest first."""
-    return [r for r in media if r.get("yt")][:limit]
+WATCH_SHOWN = 12  # videos shown at once; a random set on each visit (owner asked, 2026-12-06)
 
 
-def media_featured_html(f: dict, assets: dict) -> str:
+def media_watch(media: list[dict]) -> list[dict]:
+    """Every YouTube row (newest first); the page shows a random WATCH_SHOWN of them."""
+    return [r for r in media if r.get("yt")]
+
+
+def media_feat_data(r: dict, assets: dict) -> dict:
+    a = assets.get("feat", {}).get(r["url"], {})
+    return {"t": r["title"], "u": r["url"], "o": r["outlet"], "d": r.get("date", ""),
+            "q": (r.get("quote") or "").strip('"“” '), "s": a.get("desc", ""), "i": a.get("img", "")}
+
+
+def media_featured_html(f: dict, assets: dict, pool: list[dict] | None = None) -> str:
+    """The card for today's pick (what visitors without scripts see) plus the whole pool as
+    JSON, so the page can show a random one on each visit."""
+    d = media_feat_data(f, assets)
     img = ""
-    if assets.get("featured_img"):
-        img = (f'<a class="mfimg" href="{esc(f["url"])}" rel="noopener" tabindex="-1" aria-hidden="true">'
-               f'<img src="{esc(assets["featured_img"])}" alt="" width="960" height="540"></a>')
-    q = f.get("quote") or ""
-    summary = (f'<p class="mfq">“{esc(q.strip(chr(34) + "“”"))}”</p>' if q
-               else f'<p class="mfs">{esc(assets["featured_desc"])}</p>' if assets.get("featured_desc") else "")
-    when = f' · <time>{esc(f["date"])}</time>' if f.get("date") else ""
-    return (f'<article class="mfeat{" noimg" if not img else ""}">{img}<div class="mfbody"><p class="eyebrow">Featured</p>'
-            f'<h2 class="mft"><a href="{esc(f["url"])}" rel="noopener">{esc(f["title"])}</a></h2>{summary}'
-            f'<p class="mm"><span class="mo">{esc(f["outlet"])}</span>{when}</p></div></article>')
+    if d["i"]:
+        img = (f'<a class="mfimg" href="{esc(d["u"])}" rel="noopener" tabindex="-1" aria-hidden="true">'
+               f'<img src="{esc(d["i"])}" alt="" width="960" height="540"></a>')
+    summary = (f'<p class="mfq">“{esc(d["q"])}”</p>' if d["q"]
+               else f'<p class="mfs">{esc(d["s"])}</p>' if d["s"] else "")
+    when = f' · <time>{esc(d["d"])}</time>' if d["d"] else ""
+    data = ""
+    if pool and len(pool) > 1:
+        data = ('<script type="application/json" id="mfdata">'
+                + json.dumps([media_feat_data(r, assets) for r in pool], ensure_ascii=False).replace("</", "<\\/")
+                + "</script>")
+    return (f'<article class="mfeat{" noimg" if not img else ""}" id="mfeat">{img}<div class="mfbody"><p class="eyebrow">Featured</p>'
+            f'<h2 class="mft"><a href="{esc(d["u"])}" rel="noopener">{esc(d["t"])}</a></h2>{summary}'
+            f'<p class="mm"><span class="mo">{esc(d["o"])}</span>{when}</p></div></article>{data}')
 
 
 def media_watch_html(vids: list[dict], assets: dict) -> str:
     if not vids:
         return ""
     cards = []
-    for v in vids:
+    for n, v in enumerate(vids):
         thumb = assets.get("thumbs", {}).get(v["yt"])
         pic = (f'<img src="{esc(thumb)}" alt="" width="480" height="270" loading="lazy">' if thumb else "")
-        cards.append(f'<li class="mvid"><a class="mvplay" href="{esc(v["url"])}" rel="noopener" data-yt="{esc(v["yt"])}" '
+        cards.append(f'<li class="mvid"{" hidden" if n >= WATCH_SHOWN else ""}><a class="mvplay" href="{esc(v["url"])}" rel="noopener" data-yt="{esc(v["yt"])}" '
                      f'aria-label="Play video: {esc(v["title"])}">{pic}<span class="mvbtn" aria-hidden="true"></span></a>'
                      f'<p class="mvt">{esc(v["title"])}</p><p class="mvo">{esc(v["outlet"])}'
                      f'{" · " + esc(v["date"]) if v.get("date") else ""}</p></li>')
     return (f'<section class="mwatch" aria-labelledby="h-watch"><h2 id="h-watch" class="msub">Watch</h2>'
-            f'<ul class="mvrow">{"".join(cards)}</ul></section>')
+            f'<ul class="mvrow" data-shown="{WATCH_SHOWN}">{"".join(cards)}</ul></section>')
 
 
 def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) -> str:
@@ -1462,7 +1514,7 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) 
         top = ""
         if sid == "news":
             f = pick_featured(rows)
-            top = (media_featured_html(f, assets) if f else "") + media_watch_html(media_watch(rows), assets)
+            top = (media_featured_html(f, assets, featured_pool(rows)) if f else "") + media_watch_html(media_watch(rows), assets)
         arch = f'<h2 class="msub{"" if top else " mfirst"}" id="h-{sid}-all">{"All coverage" if sid == "news" else "All posts"}</h2>'
         out.append(f'<section class="msec" id="{sid}" aria-label="{label}" data-kinds="{esc("|".join(kinds))}">'
                    f'{top}{arch}{tools if i == 0 else ""}<div class="march">{media_list(rows)}</div></section>')
@@ -1496,9 +1548,9 @@ def demo_media() -> list[list[str]]:
     for i in range(7):
         rows.append([f"Notes from the society chair, part {i + 1} (author)", f"https://example.org/blog/{i}",
                      "Society Blog", f"{2026 - i // 2}-0{1 + i % 9}-15", ""])
-    for i in range(5):
-        rows.append([f"Conversation on imaging leadership, episode {i + 1} (video)", f"https://www.youtube.com/watch?v=demo{i}abcdef"[:43],
-                     "YouTube (Demo Channel)", f"Oct {10 + i}, 2026", "2026"])
+    for i in range(15):
+        rows.append([f"Conversation on imaging leadership, episode {i + 1} (video)", f"https://www.youtube.com/watch?v=demo{i:02d}abcde",
+                     "YouTube (Demo Channel)", f"Oct {10 + i}, {2026 - i // 6}", ""])
     rows[3] += ["Y", "Removing friction from clinical workflows is the next big step for AI in imaging.",
                 "https://example.org/featured.jpg"]
     rows.append(["Imaging informatics story number 1 (AuntMinnie repost)", "https://example.net/repost/1", "Repost Site", "", "2026"])
@@ -2117,7 +2169,9 @@ def main(argv=None) -> int:
             buf = BytesIO()
             im.save(buf, "JPEG")
             return type("R", (), {"status_code": 200, "content": buf.getvalue(), "text": "", "headers": {}})()
-        cfg["_media_assets"] = media_assets(cfg["_media"][0], Cache(path=Path("/nonexistent/x.json")), get=fake_get)
+        import tempfile
+        cfg["_media_assets"] = media_assets(cfg["_media"][0], Cache(path=Path("/nonexistent/x.json")), get=fake_get,
+                                            folder=Path(tempfile.mkdtemp()))
         write_site(items, cfg, site_url, demo=True)
         return 0
 
@@ -2162,7 +2216,8 @@ def main(argv=None) -> int:
         try:
             cfg["_media_assets"] = media_assets(cfg["_media"][0], cache)
             a = cfg["_media_assets"]
-            log(f"Media images: featured {'yes' if a.get('featured_img') else 'none'}, {len(a['thumbs'])} video thumbnails")
+            log(f"Media pictures: {sum(1 for e in a['feat'].values() if e.get('img'))} of {len(a['feat'])} featured choices, "
+                f"{len(a['thumbs'])} video thumbnails ({len(media_watch(cfg['_media'][0]))} videos)")
         except Exception as e:  # never fail the build over pictures
             warn(f"Media images skipped: {type(e).__name__}")
     items = enrich(recs, cfg, cache, args.offline)

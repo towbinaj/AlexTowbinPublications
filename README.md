@@ -157,18 +157,19 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
 - Rows with the same title (a repost, or the same story on two sites) show
   once, with **Also at** links. Rows marked *repost* never take the main link.
 - Rows without an http(s) link, and *Title not recorded…* rows, are skipped.
-- **Top of *In the media***: one **Featured** card, then a **Watch** row of every
-  YouTube link (newest first, up to 12). Videos play on the page (YouTube's
+- **Top of *In the media***: one **Featured** card, then a **Watch** row of
+  12 YouTube videos picked at random on each visit from all of them. Videos play on the page (YouTube's
   privacy-enhanced player, loaded only when tapped). Below, the full year list
   with search and type chips; *Blog posts* is the list only.
 - The featured card is a **random item from the past year** (if there's none, a
-  random one from the year before the newest item). It changes once a day.
+  random one from the year before the newest item), picked again on each visit.
 - Optional columns: **Featured** (Y; only those rows are picked from, at random), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture
   for the featured card; otherwise the video's thumbnail or the article's own
   preview image).
-- Pictures are downloaded at build time, cropped to 16:9, re-encoded (no
-  metadata) and served from this site, with one blue tint so they look like a set.
+- Pictures are downloaded once (kept between builds in the Actions cache, so a
+  build only fetches new ones), cropped to 16:9, re-encoded (no metadata) and
+  served from this site, with one blue tint so they look like a set.
   If a picture can't be fetched the card is shown without it.
 - Without the secret, or if the sheet can't be read, there's no Media page or
   link (the build log says why) and the rest of the site builds as usual.
