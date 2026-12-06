@@ -798,9 +798,10 @@ def test_media_paper_links_outlets_dead_links_and_featured_n(tmp_path):
     assert all(r["title"] != "Story about a paper" for r in build.featured_pool(media))  # Featured = N
     dead = build.check_media_links(media, build.Cache(path=tmp_path / "c.json"),
                                    check=lambda u: "broken" if "gone" in u else "ok")
-    assert [r["title"] for r in dead] == ["Gone story"] and media[2]["dead"]
+    assert [r["title"] for r in dead] == ["Gone story"]
+    media = build.drop_dead_media(media, dead)
     html = build.media_body(media, blog, {"thumbs": {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"}})
-    assert 'href="https://web.archive.org/web/2/https://example.org/gone"' in html
+    assert "Gone story" not in html and "example.org/gone" not in html  # dead links aren't shown
     assert 'href="../p/pr-1/">Read the paper' in html and 'data-o="YouTube"' in html and 'data-y="2026"' in html
     assert 'id="h-outlets"' in html and 'data-o="AuntMinnie">AuntMinnie</button>' in html
     assert 'id="moutlet"' in html and 'id="myear"' in html
@@ -812,7 +813,7 @@ def test_media_paper_links_outlets_dead_links_and_featured_n(tmp_path):
 
 
 def test_media_mention_check_cached(tmp_path):
-    rows = [{"title": t, "url": f"https://example.org/{t}", "outlet": "X", "dead": t == "gone"} for t in ("a", "b", "c", "gone")]
+    rows = [{"title": t, "url": f"https://example.org/{t}", "outlet": "X", "verified": t == "ok"} for t in ("a", "b", "c", "ok")]
     seen = []
 
     def check(url, words):
@@ -822,7 +823,27 @@ def test_media_mention_check_cached(tmp_path):
     cache = build.Cache(path=tmp_path / "c.json")
     res = build.check_media_mentions(rows, cache, ["Towbin AJ", "Towbin A"], check=check)
     assert [r["title"] for r in res["yes"]] == ["a"] and [r["title"] for r in res["no"]] == ["b"]
-    assert [r["title"] for r in res["blocked"]] == ["c"] and "https://example.org/gone" not in seen
+    assert [r["title"] for r in res["blocked"]] == ["c"] and "https://example.org/ok" not in seen  # Verified = Y
     n = len(seen)
     build.check_media_mentions(rows, cache, ["Towbin AJ"], check=check)
     assert len(seen) == n  # cached
+    import time
+    old = time.time() - 40 * 86400  # after 30 days only the unconfirmed ones are checked again
+    for u in ("a", "b", "c"):
+        cache.data["mn:https://example.org/" + u]["t"] = old
+    seen.clear()
+    build.check_media_mentions(rows, cache, ["Towbin AJ"], check=check)
+    assert sorted(seen) == ["https://example.org/b", "https://example.org/c"]
+
+
+def test_media_dead_main_link_moves_to_also_and_verified_column():
+    rows = [MEDIA_HEAD + ["Verified"],
+            ["Story", "https://example.org/gone", "Old site", "2026-03-01", "", ""],
+            ["Story", "https://example.org/copy", "New site", "2026-03-02", "", "Y"],
+            ["Story", "https://example.org/copy2", "Third", "2026-03-02", "", ""]]
+    media, _ = build.parse_media(rows)
+    assert media[0]["verified"]  # any row of a merged entry counts
+    m = media[0]
+    dead = [{"url": m["url"]}]
+    out = build.drop_dead_media(media, dead)
+    assert out[0]["url"] != m["url"] and len(out[0]["also"]) == 1

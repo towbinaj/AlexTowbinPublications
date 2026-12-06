@@ -171,15 +171,19 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
   brackets, so *YouTube (SIIM)* and *YouTube (Merative)* count as YouTube.
 - **Filters** above the list: search, type chips, an outlet menu and a year menu
   (with counts), and *Clear all ×* when anything is set.
-- **Broken links**: each build checks the media links (cached for days, like the
-  paper links). A link that returns 404 or whose site is gone gets an
-  *Archived copy* link (Internet Archive) and is listed in the run summary.
-- **Name check**: each build also opens every working media link and looks for the
-  surname from `author_names` on the page (cached 30 days). Pages that load without it,
-  and pages that block automated visits, are listed in the build log and run summary.
+- **Broken links**: each build checks the media links, *Also at* links included
+  (cached for days, like the paper links). A link that returns 404 or whose site is
+  gone is left off the Media page and listed in the run summary; if an entry's main
+  link is gone but an *Also at* link works, the entry moves to that link.
+- **Name check**: links not marked **Verified** are opened once and searched for the
+  surname from `author_names`. A page with the name is confirmed for good and never
+  checked again. Pages without it, and pages that block automated visits, are listed
+  in the run summary (rechecked every 30 days) until you check them yourself and put
+  Y in the sheet's **Verified** column.
 - **Videos for search engines**: each dated video is described in the page's
   structured data (schema.org VideoObject), so Google can list it with its thumbnail.
-- Optional columns: **Featured** (Y: only those rows are picked from, at random;
+- Optional columns: **Verified** (Y: you've confirmed the page is about you; the
+  name check skips it), **Featured** (Y: only those rows are picked from, at random;
   N: never featured), **Paper** (the paper's CV number, e.g. `PR-123`: the row gets
   a *Read the paper* link and the paper's page lists the story under *In the news*), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture

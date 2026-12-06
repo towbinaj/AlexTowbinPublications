@@ -1188,7 +1188,8 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
 MEDIA_COLUMNS = {"title": "title", "url": "url", "publication or website": "outlet", "publication": "outlet",
                  "website": "outlet", "outlet": "outlet", "published date": "date", "date": "date",
                  "publication year": "year", "year": "year", "featured": "featured", "quote": "quote",
-                 "summary": "quote", "image": "image", "paper": "paper", "cv #": "paper", "cv number": "paper"}
+                 "summary": "quote", "image": "image", "paper": "paper", "cv #": "paper", "cv number": "paper",
+                 "verified": "verified", "checked": "verified"}
 MEDIA_KINDS = [("Interview", r"\binterview"), ("Podcast", r"\bpodcast|siimcast"), ("Video", r"\bvideo\b|youtube"),
                ("Webinar", r"\bwebinar|virtual event"), ("Press release", r"press release"),
                ("Newsletter", r"newsletter|media brief")]
@@ -1266,7 +1267,7 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
                      "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
                      "yt": yt, "featured": yes(r.get("featured")), "nofeature": no(r.get("featured")),
-                     "paper": paper_id(r.get("paper", "")), "dead": False,
+                     "paper": paper_id(r.get("paper", "")), "verified": yes(r.get("verified")),
                      "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
     # Newest first, sheet order on ties; reposts last so the original keeps the main link.
     rows.sort(key=lambda x: x["sort"], reverse=True)
@@ -1277,6 +1278,7 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         k = (r["blog"], media_key(r["title"]))
         if k in groups:
             g = groups[k]
+            g["verified"] = g["verified"] or r["verified"]
             if r["url"] != g["url"] and all(r["url"] != a["url"] for a in g["also"]):
                 g["also"].append({"outlet": r["outlet"] or "another site", "url": r["url"]})
             continue
@@ -1415,9 +1417,6 @@ def media_list(rows: list[dict], root: str = "../") -> str:
         kinds = f'<span class="mk">{esc(" · ".join(r["kinds"]))}</span>' if r["kinds"] else ""
         when = f' · <time datetime="{esc(r["sort"].replace("-00", ""))}">{esc(r["date"])}</time>' if r["date"] else ""
         extra = []
-        if r.get("dead"):
-            extra.append(f'<a href="https://web.archive.org/web/2/{esc(r["url"])}" rel="noopener">Archived copy</a> '
-                         '<span class="mdead">(the original page is gone)</span>')
         if r.get("paper"):
             extra.append(f'<a href="{root}p/{esc(r["paper"])}/">Read the paper</a>')
         if r["also"]:
@@ -1970,25 +1969,41 @@ def check_links(items: list[dict], cache: "Cache", check=link_status, workers: i
 
 
 def check_media_links(rows: list[dict], cache: "Cache", check=link_status) -> list[dict]:
-    """Mark media rows whose link is gone (404/410 or no such site); they get an archive link."""
-    broken = check_links([{"link": r["url"], "r": r} for r in rows], cache, check)
-    for b in broken:
-        b["r"]["dead"] = True
-    return [b["r"] for b in broken]
+    """Check every media link (main and "Also at"). Returns the broken ones as
+    {title, outlet, url}; drop_dead_media() then takes them off the page."""
+    links = [{"link": r["url"], "r": r, "outlet": r["outlet"]} for r in rows]
+    links += [{"link": a["url"], "r": r, "outlet": a["outlet"]} for r in rows for a in r.get("also", [])]
+    return [{"title": b["r"]["title"], "outlet": b["outlet"], "url": b["link"]} for b in check_links(links, cache, check)]
+
+
+def drop_dead_media(rows: list[dict], dead: list[dict]) -> list[dict]:
+    """Leave out links that are gone (owner's rule, 2026-12-06: flagged in the run summary,
+    not shown). A row whose main link is gone but has a working "Also at" link moves to it."""
+    gone = {d["url"] for d in dead}
+    out = []
+    for r in rows:
+        also = [a for a in r.get("also", []) if a["url"] not in gone]
+        if r["url"] in gone:
+            if not also:
+                continue
+            first, also = also[0], also[1:]
+            r = {**r, "url": first["url"], "outlet": first["outlet"], "yt": youtube_id(first["url"])}
+        out.append({**r, "also": also})
+    return out
 
 
 def report_media_links(dead: list[dict], env=os.environ) -> None:
     if not dead:
         log("Media links: none broken")
         return
-    warn(f"{len(dead)} media link(s) look broken (404 or site gone); they show an Internet Archive link. See the run summary.")
+    warn(f"{len(dead)} media link(s) look broken (404 or site gone); they're left off the Media page. See the run summary.")
     path = env.get("GITHUB_STEP_SUMMARY")
     if path:
         def cell(x):
             return str(x).replace("|", "\\|").replace("\n", " ")
         rows = ["## Broken media links", "", f"{len(dead)} link(s) in the media sheet returned 404 or point to a site that "
-                "no longer exists. The Media page shows an *Archived copy* link for them; update the URL in the sheet if "
-                "the story moved.", "", "| Title | Outlet | Link |", "|---|---|---|"]
+                "no longer exists. They're left off the Media page until the link works again; update the URL in the sheet "
+                "if the story moved (the Internet Archive may have a copy).", "", "| Title | Outlet | Link |", "|---|---|---|"]
         rows += [f"| {cell(r['title'][:90])} | {cell(r['outlet'])} | {cell(r['url'])} |" for r in dead]
         with open(path, "a") as f:
             f.write("\n".join(rows) + "\n")
@@ -2029,17 +2044,18 @@ def page_mentions(url: str, words: list[str]) -> str:
 
 def check_media_mentions(rows: list[dict], cache: "Cache", names: list[str], check=page_mentions,
                          workers: int = 12) -> dict[str, list[dict]]:
-    """For each media link (not ones already known to be gone): does the page mention the owner?
-    Results cached for 30 days ('blocked' for 3). Returns {'yes'|'no'|'blocked': rows}."""
+    """Does each media page mention the owner? Rows marked Verified = Y in the sheet are skipped.
+    A 'yes' is kept for good (once confirmed it's done); 'no' and 'blocked' are retried after
+    30 days until the owner checks them and marks them Verified. Returns {'yes'|'no'|'blocked': rows}."""
     from concurrent.futures import ThreadPoolExecutor
     words = sorted({n.split()[0].lower() for n in names if n.strip()})
     out: dict[str, list[dict]] = {"yes": [], "no": [], "blocked": []}
     todo = []
     for r in rows:
-        if r.get("dead"):
+        if r.get("verified"):
             continue
-        st = cache.get("mn:" + r["url"], 30 * 86400)
-        if st == "blocked" and cache.get("mn:" + r["url"], 3 * 86400) is None:
+        st = cache.get("mn:" + r["url"], 3650 * 86400)
+        if st in ("no", "blocked") and cache.get("mn:" + r["url"], 30 * 86400) is None:
             st = None
         if st is None:
             todo.append(r)
@@ -2055,8 +2071,8 @@ def check_media_mentions(rows: list[dict], cache: "Cache", names: list[str], che
 
 def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
     n = sum(len(v) for v in res.values())
-    log(f"Media mention check: {len(res['yes'])} of {n} pages mention you, {len(res['no'])} load without your name, "
-        f"{len(res['blocked'])} couldn't be read (blocked, sign-in or video pages)")
+    log(f"Media name check ({n} rows not marked Verified): {len(res['yes'])} have your name, {len(res['no'])} load "
+        f"without it, {len(res['blocked'])} couldn't be read (blocked, sign-in or video pages)")
     for st, label in (("no", "No mention"), ("blocked", "Couldn't read")):
         for r in res[st]:
             log(f"  {label}: {r['title'][:90]} | {r['outlet'][:40]} | {r['url']}")
@@ -2064,8 +2080,9 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
     if path and (res["no"] or res["blocked"]):
         def cell(x):
             return str(x).replace("|", "\\|").replace("\n", " ")
-        rows = ["## Media pages without your name", "", "Pages that load but don't contain your name (it may be in a "
+        rows = ["## Media pages to check", "", "Pages that load but don't contain your name (it may be in a "
                 "photo, video or audio only), then pages that couldn't be read (they block automated visits).", "",
+                "Put Y in the sheet's Verified column once you've checked one; it won't be listed again.", "",
                 "| Result | Title | Outlet | Link |", "|---|---|---|---|"]
         rows += [f"| {label} | {cell(r['title'][:90])} | {cell(r['outlet'])} | {cell(r['url'])} |"
                  for st, label in (("no", "No mention"), ("blocked", "Couldn't read")) for r in res[st]]
@@ -2383,7 +2400,6 @@ def main(argv=None) -> int:
         Image.new("RGB", (600, 800), (120, 132, 150)).save(b, "JPEG")
         cfg["_portrait"] = make_portrait(b.getvalue(), cfg["name"])
         cfg["_media"] = parse_media(demo_media())
-        cfg["_media"][0][6]["dead"] = True  # show what a gone link looks like
 
         def fake_get(url, n=[0]):  # placeholder pictures, no network
             n[0] += 1
@@ -2434,15 +2450,6 @@ def main(argv=None) -> int:
         raise SystemExit("No publications found in the sheet (check the tab names in config.json).")
 
     cache = Cache()
-    if cfg.get("_media") and not args.offline:
-        try:
-            cfg["_media_assets"] = media_assets(cfg["_media"][0], cache)
-            a = cfg["_media_assets"]
-            log(f"Media pictures: {sum(1 for e in a['feat'].values() if e.get('img'))} of {len(a['feat'])} past-year items "
-                f"(only those can be featured), "
-                f"{len(a['thumbs'])} video thumbnails ({len(media_watch(cfg['_media'][0]))} videos)")
-        except Exception as e:  # never fail the build over pictures
-            warn(f"Media images skipped: {type(e).__name__}")
     items = enrich(recs, cfg, cache, args.offline)
     n_new = mark_new(items, cache)
     log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")
@@ -2456,12 +2463,21 @@ def main(argv=None) -> int:
         if cfg.get("_media"):
             try:
                 dead_media = check_media_links(cfg["_media"][0] + cfg["_media"][1], cache)
+                cfg["_media"] = tuple(drop_dead_media(x, dead_media) for x in cfg["_media"])
             except Exception as e:
                 warn(f"Media link check skipped: {type(e).__name__}")
             try:
                 mentions = check_media_mentions(cfg["_media"][0] + cfg["_media"][1], cache, cfg["author_names"])
             except Exception as e:
                 warn(f"Media mention check skipped: {type(e).__name__}")
+            try:
+                cfg["_media_assets"] = media_assets(cfg["_media"][0], cache)
+                a = cfg["_media_assets"]
+                log(f"Media pictures: {sum(1 for e in a['feat'].values() if e.get('img'))} of {len(a['feat'])} past-year "
+                    f"items (only those can be featured), "
+                    f"{len(a['thumbs'])} video thumbnails ({len(media_watch(cfg['_media'][0]))} videos)")
+            except Exception as e:  # never fail the build over pictures
+                warn(f"Media images skipped: {type(e).__name__}")
     cache.save()
 
     folder = google_id(os.environ.get("PUBS_DRIVE_FOLDER"))
