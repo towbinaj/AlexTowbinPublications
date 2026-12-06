@@ -30,6 +30,7 @@
 <link rel="preload" href="../fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../style.css?v={{VERSION}}">
+{{JSONLD}}
 </head>
 <body class="paper-page media-page">
 <header class="topbar" id="bar">
@@ -104,21 +105,57 @@
       } catch (e) {}
     }
     if (!secs.length || !tools) return;
-    var cur = secs[0], kind = "";
+    var cur = secs[0], kind = "", selO = document.getElementById("moutlet"), selY = document.getElementById("myear"),
+        clear = document.getElementById("mclear");
     tools.hidden = false;
     function apply() {
-      var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), n = 0, total = 0;
+      var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), n = 0, total = 0, o = selO.value, y = selY.value;
       cur.querySelectorAll(".mlist").forEach(function (ol) {
         var shown = 0;
         ol.querySelectorAll(".mitem").forEach(function (li) {
           var t = li.textContent.toLowerCase(), ok = (!kind || (" " + li.dataset.k + " ").indexOf(" " + kind + " ") >= 0) &&
+            (!o || li.dataset.o === o) && (!y || li.dataset.y === y) &&
             words.every(function (w) { return t.indexOf(w) >= 0; });
           li.hidden = !ok; total++; if (ok) { n++; shown++; }
         });
         ol.hidden = !shown; ol.previousElementSibling.hidden = !shown;
       });
       count.textContent = (n === total ? n : n + " of " + total) + (cur.id === "blog" ? " post" : " item") + (total === 1 ? "" : "s");
+      clear.hidden = !(kind || o || y || words.length);
     }
+    // Outlet and year menus, from the items in the current part (most coverage first; newest year first).
+    function menus() {
+      var oc = {}, yc = {};
+      cur.querySelectorAll(".mitem").forEach(function (li) {
+        oc[li.dataset.o] = (oc[li.dataset.o] || 0) + 1; if (li.dataset.y) yc[li.dataset.y] = (yc[li.dataset.y] || 0) + 1;
+      });
+      function fill(sel, label, counts, order) {
+        sel.textContent = "";
+        var all = document.createElement("option"); all.value = ""; all.textContent = label; sel.appendChild(all);
+        Object.keys(counts).sort(order(counts)).forEach(function (k) {
+          var op = document.createElement("option"); op.value = k; op.textContent = k + " (" + counts[k] + ")"; sel.appendChild(op);
+        });
+      }
+      fill(selO, "All outlets", oc, function (c) { return function (a, b) { return c[b] - c[a] || a.localeCompare(b); }; });
+      fill(selY, "All years", yc, function () { return function (a, b) { return b - a; }; });
+    }
+    selO.addEventListener("change", apply); selY.addEventListener("change", apply);
+    clear.addEventListener("click", function () { q.value = ""; selO.value = ""; selY.value = ""; kind = ""; chips(); apply(); q.focus(); });
+    // Coverage by outlet: tap a bar to filter the list to that outlet; "Show all" opens the rest.
+    document.querySelectorAll(".mob").forEach(function (b) {
+      b.addEventListener("click", function () {
+        selO.value = b.dataset.o; apply();
+        tools.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+    });
+    var more = document.getElementById("mob-more");
+    if (more) more.addEventListener("click", function () {
+      var open = more.getAttribute("aria-expanded") !== "true";
+      [].slice.call(document.querySelectorAll("#mob li")).slice(10).forEach(function (li) { li.hidden = !open; });
+      more.setAttribute("aria-expanded", String(open));
+      more.textContent = open ? "Show top 10" : more.dataset.label;
+    });
+    if (more) more.dataset.label = more.textContent;
     function chips() {
       chipBox.textContent = "";
       var ks = (cur.dataset.kinds || "").split("|").filter(Boolean);
@@ -132,7 +169,7 @@
     }
     function show(id) {
       var s = document.getElementById(id);
-      cur = secs.indexOf(s) >= 0 ? s : secs[0]; kind = "";
+      cur = secs.indexOf(s) >= 0 ? s : secs[0]; kind = ""; menus();
       secs.forEach(function (x) { x.hidden = x !== cur; });
       cur.insertBefore(tools, cur.querySelector(".march"));  // search sits just above the list
       tabs.forEach(function (t) { if (t.dataset.s === cur.id) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });

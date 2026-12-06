@@ -166,7 +166,19 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
 - The featured card is a **random item with a picture from the past year** (if there's none, a
   random one from the year before the newest item), picked again on each visit.
 - Only items with a picture are featured (none with a picture: no card).
-- Optional columns: **Featured** (Y; only those rows are picked from, at random), **Quote** (shown on the featured card in quotes;
+- **Coverage by outlet**: ranked bars of items per outlet (top 10, *Show all*);
+  tap one to filter the list to it. Outlets are grouped by the name before any
+  brackets, so *YouTube (SIIM)* and *YouTube (Merative)* count as YouTube.
+- **Filters** above the list: search, type chips, an outlet menu and a year menu
+  (with counts), and *Clear all ×* when anything is set.
+- **Broken links**: each build checks the media links (cached for days, like the
+  paper links). A link that returns 404 or whose site is gone gets an
+  *Archived copy* link (Internet Archive) and is listed in the run summary.
+- **Videos for search engines**: each dated video is described in the page's
+  structured data (schema.org VideoObject), so Google can list it with its thumbnail.
+- Optional columns: **Featured** (Y: only those rows are picked from, at random;
+  N: never featured), **Paper** (the paper's CV number, e.g. `PR-123`: the row gets
+  a *Read the paper* link and the paper's page lists the story under *In the news*), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture
   for the featured card; otherwise the video's thumbnail or the article's own
   preview image).

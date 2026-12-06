@@ -1188,7 +1188,7 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
 MEDIA_COLUMNS = {"title": "title", "url": "url", "publication or website": "outlet", "publication": "outlet",
                  "website": "outlet", "outlet": "outlet", "published date": "date", "date": "date",
                  "publication year": "year", "year": "year", "featured": "featured", "quote": "quote",
-                 "summary": "quote", "image": "image"}
+                 "summary": "quote", "image": "image", "paper": "paper", "cv #": "paper", "cv number": "paper"}
 MEDIA_KINDS = [("Interview", r"\binterview"), ("Podcast", r"\bpodcast|siimcast"), ("Video", r"\bvideo\b|youtube"),
                ("Webinar", r"\bwebinar|virtual event"), ("Press release", r"press release"),
                ("Newsletter", r"newsletter|media brief")]
@@ -1214,6 +1214,17 @@ def media_date(v: str, year: str = "") -> tuple[str, str, int | None]:
         return f"{d.year}-00-00", str(d.year), d.year
     y = year_of(v, year or "")
     return (f"{y}-00-00", str(y), y) if y else ("0000-00-00", "", None)
+
+
+def paper_id(v: str) -> str:
+    """'PR-123' / 'npr 12' → the paper's page id ('pr-123'), else ''."""
+    m = re.match(r"^\s*(N?PR)\s*-?\s*0*(\d{1,4})\s*$", v or "", flags=re.I)
+    return f"{m.group(1).lower()}-{int(m.group(2))}" if m else ""
+
+
+def outlet_group(outlet: str) -> str:
+    """'YouTube (SIIM)' → 'YouTube', 'DOTmed (Spanish edition)' → 'DOTmed': one name per outlet."""
+    return re.sub(r"\s*\([^()]*\)\s*$", "", outlet or "").strip() or outlet or "Other"
 
 
 def youtube_id(url: str) -> str:
@@ -1254,7 +1265,8 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
             kinds.append("Video")
         rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
                      "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
-                     "yt": yt, "featured": yes(r.get("featured")),
+                     "yt": yt, "featured": yes(r.get("featured")), "nofeature": no(r.get("featured")),
+                     "paper": paper_id(r.get("paper", "")), "dead": False,
                      "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
     # Newest first, sheet order on ties; reposts last so the original keeps the main link.
     rows.sort(key=lambda x: x["sort"], reverse=True)
@@ -1392,7 +1404,7 @@ def read_media(gs: requests.Session, sheet_id: str, tab: str = "") -> list[list[
     return r.json().get("values", [])
 
 
-def media_list(rows: list[dict]) -> str:
+def media_list(rows: list[dict], root: str = "../") -> str:
     out, year = [], "x"
     for r in rows:
         if r["year"] != year:
@@ -1402,11 +1414,18 @@ def media_list(rows: list[dict]) -> str:
             out.append(f'<h3 class="yr"><span>{esc(year or "Undated")}</span></h3><ol class="mlist">')
         kinds = f'<span class="mk">{esc(" · ".join(r["kinds"]))}</span>' if r["kinds"] else ""
         when = f' · <time datetime="{esc(r["sort"].replace("-00", ""))}">{esc(r["date"])}</time>' if r["date"] else ""
-        also = ""
+        extra = []
+        if r.get("dead"):
+            extra.append(f'<a href="https://web.archive.org/web/2/{esc(r["url"])}" rel="noopener">Archived copy</a> '
+                         '<span class="mdead">(the original page is gone)</span>')
+        if r.get("paper"):
+            extra.append(f'<a href="{root}p/{esc(r["paper"])}/">Read the paper</a>')
         if r["also"]:
-            also = '<p class="malso">Also at ' + ", ".join(
-                f'<a href="{esc(a["url"])}" rel="noopener">{esc(a["outlet"])}</a>' for a in r["also"]) + "</p>"
-        out.append(f'<li class="mitem" data-k="{esc(" ".join(k.lower() for k in r["kinds"]))}">'
+            extra.append("Also at " + ", ".join(
+                f'<a href="{esc(a["url"])}" rel="noopener">{esc(a["outlet"])}</a>' for a in r["also"]))
+        also = f'<p class="malso">{" · ".join(extra)}</p>' if extra else ""
+        out.append(f'<li class="mitem" data-k="{esc(" ".join(k.lower() for k in r["kinds"]))}" '
+                   f'data-o="{esc(outlet_group(r["outlet"]))}" data-y="{esc(r["year"] or "")}">'
                    f'<a class="mt" href="{esc(r["url"])}" rel="noopener">{esc(r["title"])}</a>'
                    f'<p class="mm"><span class="mo">{esc(r["outlet"])}</span>{when}{kinds}</p>{also}</li>')
     if out:
@@ -1438,6 +1457,7 @@ def featured_pool(media: list[dict], today: date | None = None) -> list[dict]:
     """What the featured card picks from: rows marked Featured = Y; else the past year;
     else the year before the newest dated item. Newest first."""
     today = today or date.today()
+    media = [r for r in media if not r.get("nofeature")]  # Featured = N: never in the card
     marked = [r for r in media if r.get("featured")]
     if marked:
         return marked
@@ -1521,6 +1541,27 @@ def media_listen_html(pods: list[dict]) -> str:
             f'<ul class="mvrow mprow">{cards}</ul></section>')
 
 
+def media_outlets_html(rows: list[dict], top: int = 10) -> str:
+    """Coverage per outlet: ranked bars; tapping one filters the list to that outlet."""
+    counts: dict[str, int] = {}
+    for r in rows:
+        g = outlet_group(r["outlet"])
+        counts[g] = counts.get(g, 0) + 1
+    ranked = sorted(counts.items(), key=lambda x: (-x[1], x[0].lower()))
+    if len(ranked) < 2:
+        return ""
+    mx = ranked[0][1]
+    lis = "".join(
+        f'<li{" hidden" if i >= top else ""}><button type="button" class="hl mob" data-o="{esc(name)}">{esc(name)}</button>'
+        f'<span class="hb"><i style="width:{max(2, round(n / mx * 100))}%"></i></span><span class="hn">{n}</span></li>'
+        for i, (name, n) in enumerate(ranked))
+    more = (f'<button type="button" class="linkbtn" id="mob-more" aria-expanded="false">Show all {len(ranked)} outlets</button>'
+            if len(ranked) > top else "")
+    return (f'<section class="mwatch mout" aria-labelledby="h-outlets"><h2 id="h-outlets" class="msub">Coverage by outlet</h2>'
+            f'<p class="ilead">{len(rows)} items from {len(ranked)} outlets. Tap one to see its coverage.</p>'
+            f'<ol class="hbars" id="mob">{lis}</ol>{more}</section>')
+
+
 def featured_with_pictures(media: list[dict], assets: dict, today: date | None = None) -> list[dict]:
     """The featured choices that have a picture (owner's rule, 2026-12-06: only feature items with images)."""
     return [r for r in featured_pool(media, today) if assets.get("feat", {}).get(r["url"], {}).get("img")]
@@ -1535,6 +1576,9 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) 
     out = [f'<nav class="mtabs" aria-label="Sections">{tabs}</nav>' if len(secs) > 1 else ""]
     tools = ('<div class="mtools" hidden><input type="search" id="msearch" placeholder="Search titles and outlets" '
              'aria-label="Search" autocomplete="off"><div class="quick" id="mkinds" role="group" aria-label="Type"></div>'
+             '<div class="mfilters"><label><span class="sr">Outlet</span><select id="moutlet"></select></label>'
+             '<label><span class="sr">Year</span><select id="myear"></select></label>'
+             '<button type="button" class="qchip qclear" id="mclear" hidden>Clear all ×</button></div>'
              '<p class="count" id="mcount" aria-live="polite"></p></div>')
     for i, (sid, label, rows) in enumerate(secs):
         kinds = [k for k, _ in MEDIA_KINDS if any(k in r["kinds"] for r in rows)]
@@ -1543,16 +1587,36 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) 
             pool = featured_with_pictures(rows, assets)
             f = random.Random(date.today().isoformat()).choice(pool) if pool else None
             top = ((media_featured_html(f, assets, pool) if f else "") + media_watch_html(media_watch(rows), assets)
-                   + media_listen_html(media_listen(rows)))
+                   + media_listen_html(media_listen(rows)) + media_outlets_html(rows))
         arch = f'<h2 class="msub{"" if top else " mfirst"}" id="h-{sid}-all">{"All coverage" if sid == "news" else "All posts"}</h2>'
         out.append(f'<section class="msec" id="{sid}" aria-label="{label}" data-kinds="{esc("|".join(kinds))}">'
                    f'{top}{arch}{tools if i == 0 else ""}<div class="march">{media_list(rows)}</div></section>')
     return "".join(out)
 
 
+def media_jsonld(media: list[dict], assets: dict, site_url: str) -> str:
+    """schema.org VideoObject for each video with a date, so search engines can list them."""
+    vids = []
+    for v in media_watch(media):
+        d = media_day(v)
+        if not d:
+            continue
+        thumb = assets.get("thumbs", {}).get(v["yt"])
+        vids.append({"@type": "VideoObject", "name": v["title"], "description": f'{v["title"]} ({v["outlet"]})',
+                     "uploadDate": d.isoformat(),
+                     "thumbnailUrl": f"{site_url}media/{thumb}" if thumb else f"https://i.ytimg.com/vi/{v['yt']}/hqdefault.jpg",
+                     "embedUrl": f"https://www.youtube.com/embed/{v['yt']}", "url": v["url"]})
+    if not vids:
+        return ""
+    data = {"@context": "https://schema.org", "@graph": vids}
+    return ('<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+            + "</script>")
+
+
 def media_page(media: list[dict], blog: list[dict], cfg: dict, site_url: str, template: str, version: str,
                years: str, profiles: str, counter: str) -> str:
     vals = {
+        "{{JSONLD}}": media_jsonld(media, cfg.get("_media_assets") or {}, site_url),
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}media/"),
         "{{DESCRIPTION}}": esc(f"Interviews, podcasts, news coverage and blog posts by {cfg['name']}."),
@@ -1567,7 +1631,7 @@ def media_page(media: list[dict], blog: list[dict], cfg: dict, site_url: str, te
 
 
 def demo_media() -> list[list[str]]:
-    rows = [["Title", "URL", "Publication or Website", "Published Date", "Publication Year", "Featured", "Quote", "Image"]]
+    rows = [["Title", "URL", "Publication or Website", "Published Date", "Publication Year", "Featured", "Quote", "Image", "Paper"]]
     outlets = ["Radiology Business", "AuntMinnie", "RSNA News", "Health Imaging", "Diagnostic Imaging", "DOTmed"]
     notes = ["", " (podcast)", " (video)", " (interview)", " (webinar, speaker)", "", " (press release)", ""]
     for i in range(26):
@@ -1584,7 +1648,8 @@ def demo_media() -> list[list[str]]:
         rows.append([f"Conversation on imaging leadership, episode {i + 1} (video)", f"https://www.youtube.com/watch?v=demo{i:02d}abcde",
                      "YouTube (Demo Channel)", f"Oct {10 + i}, {2026 - i // 6}", ""])
     rows[3] += ["Y", "Removing friction from clinical workflows is the next big step for AI in imaging.",
-                "https://example.org/featured.jpg"]
+                "https://example.org/featured.jpg", "PR-1"]
+    rows[5] += ["", "", "", "PR-1"]
     rows.append(["Imaging informatics story number 1 (AuntMinnie repost)", "https://example.net/repost/1", "Repost Site", "", "2026"])
     rows.append(["Title not recorded in FY16 review (Demo 1)", "https://example.org/x", "Demo", "", "2016"])
     return rows
@@ -1790,6 +1855,15 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
             t = t.replace(k, v)
         (OUT / name).write_text(t)
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {site_url}sitemap.xml\n")
+    ids = {it["id"] for it in pub}
+    news: dict[str, list[dict]] = {}
+    for r in media + blog:
+        if r.get("paper") and r["paper"] not in ids:
+            warn(f"Media sheet: Paper {r['paper'].upper()} isn't on the site; link dropped ({r['title'][:60]})")
+            r["paper"] = ""
+        elif r.get("paper"):
+            news.setdefault(r["paper"], []).append(r)
+    cfg["_news"] = news
     # One page per paper (share links, Google Scholar), plus the sitemap and feed.
     pcfg = dict(cfg, _topic_colors=colors, _years=years, _profiles=profiles_html(cfg, all_icons))
     template = (SITE / "paper.html").read_text()
@@ -1893,6 +1967,31 @@ def check_links(items: list[dict], cache: "Cache", check=link_status, workers: i
                 status[u] = st
                 cache.put(f"lk:{u}", st)
     return [it for it in items if it.get("link") and status.get(it["link"]) == "broken"]
+
+
+def check_media_links(rows: list[dict], cache: "Cache", check=link_status) -> list[dict]:
+    """Mark media rows whose link is gone (404/410 or no such site); they get an archive link."""
+    broken = check_links([{"link": r["url"], "r": r} for r in rows], cache, check)
+    for b in broken:
+        b["r"]["dead"] = True
+    return [b["r"] for b in broken]
+
+
+def report_media_links(dead: list[dict], env=os.environ) -> None:
+    if not dead:
+        log("Media links: none broken")
+        return
+    warn(f"{len(dead)} media link(s) look broken (404 or site gone); they show an Internet Archive link. See the run summary.")
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path:
+        def cell(x):
+            return str(x).replace("|", "\\|").replace("\n", " ")
+        rows = ["## Broken media links", "", f"{len(dead)} link(s) in the media sheet returned 404 or point to a site that "
+                "no longer exists. The Media page shows an *Archived copy* link for them; update the URL in the sheet if "
+                "the story moved.", "", "| Title | Outlet | Link |", "|---|---|---|"]
+        rows += [f"| {cell(r['title'][:90])} | {cell(r['outlet'])} | {cell(r['url'])} |" for r in dead]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
 
 
 def report_links(broken: list[dict], env=os.environ) -> None:
@@ -2009,6 +2108,16 @@ def scholar_name(a: str) -> str:
     return f"{m.group(1)}, {m.group(2)}" if m else a.strip()
 
 
+def paper_news_html(rows: list[dict]) -> str:
+    """'In the news' on a paper's page: media rows whose Paper column names it."""
+    if not rows:
+        return ""
+    lis = "".join(f'<li><a href="{esc(r["url"])}" rel="noopener">{esc(r["title"])}</a> '
+                  f'<span class="pnm">{esc(r["outlet"])}{" · " + esc(r["date"]) if r.get("date") else ""}</span></li>'
+                  for r in rows)
+    return f'<section class="pnews" aria-labelledby="h-news"><h2 id="h-news">In the news</h2><ul>{lis}</ul></section>'
+
+
 def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) -> str:
     authors = [a for a in it.get("authors", []) if a and a != "…"]
     page_url = f"{site_url}p/{it['id']}/"
@@ -2096,6 +2205,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         "{{EYEBROW}}": esc(" · ".join(x for x in [kind, str(it.get("year") or "")] if x)),
         "{{TITLE}}": esc(it["title"]), "{{AUTHORS}}": au_html, "{{VENUE}}": venue, "{{BADGES}}": "".join(badges),
         "{{ACTIONS}}": "".join(acts), "{{ABSTRACT}}": abstract or '<p class="noabs">No abstract available.</p>',
+        "{{NEWS}}": paper_news_html(cfg.get("_news", {}).get(it["id"], [])),
         "{{TOPICS}}": topics, "{{IDS}}": "".join(ids), "{{ID}}": esc(it["id"]), "{{PIXEL}}": pixel,
         "{{VERSION}}": version, "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{NAV}}": page_nav("", "../../"),
@@ -2194,6 +2304,7 @@ def main(argv=None) -> int:
         Image.new("RGB", (600, 800), (120, 132, 150)).save(b, "JPEG")
         cfg["_portrait"] = make_portrait(b.getvalue(), cfg["name"])
         cfg["_media"] = parse_media(demo_media())
+        cfg["_media"][0][6]["dead"] = True  # show what a gone link looks like
 
         def fake_get(url, n=[0]):  # placeholder pictures, no network
             n[0] += 1
@@ -2257,11 +2368,17 @@ def main(argv=None) -> int:
     n_new = mark_new(items, cache)
     log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")
     broken = None
+    dead_media = None
     if not args.offline:
         try:
             broken = check_links(items, cache)
         except Exception as e:  # never fail the build over the link report
             warn(f"Link check skipped: {type(e).__name__}")
+        if cfg.get("_media"):
+            try:
+                dead_media = check_media_links(cfg["_media"][0] + cfg["_media"][1], cache)
+            except Exception as e:
+                warn(f"Media link check skipped: {type(e).__name__}")
     cache.save()
 
     folder = google_id(os.environ.get("PUBS_DRIVE_FOLDER"))
@@ -2285,6 +2402,8 @@ def main(argv=None) -> int:
     log("Portrait: " + (f"from {cfg.get('_portrait_from')}" if cfg.get("_portrait") else "none"))
     if broken is not None:
         report_links(broken)
+    if dead_media is not None:
+        report_media_links(dead_media)
     report_top_cited(items)
     report_partial_authors(items)
     write_site(items, cfg, site_url)

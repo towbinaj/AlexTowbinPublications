@@ -783,3 +783,29 @@ def test_media_listen_row_and_featured_needs_picture():
     html = build.media_body(media, blog, {"feat": {"https://example.org/s": {"img": "f/x.jpg"}}})
     assert 'id="h-listen"' in html and "Listen" in html and 'href="https://example.org/p1"' in html
     assert html.count('class="mfeat') == 1 and "Plain story</a></h2>" in html  # the only item with a picture
+
+
+def test_media_paper_links_outlets_dead_links_and_featured_n(tmp_path):
+    assert build.paper_id("PR-123") == "pr-123" and build.paper_id(" npr 7 ") == "npr-7" and build.paper_id("PR-007") == "pr-7"
+    assert build.paper_id("12") == "" and build.paper_id("") == ""
+    assert build.outlet_group("YouTube (SIIM)") == "YouTube" and build.outlet_group("DOTmed") == "DOTmed"
+    rows = [MEDIA_HEAD + ["Featured", "Quote", "Image", "Paper"],
+            ["Story about a paper", "https://example.org/a", "AuntMinnie", "2026-03-01", "", "N", "", "", "PR-1"],
+            ["Talk", "https://www.youtube.com/watch?v=s1VGV2UWJXw", "YouTube (SIIM)", "2026-02-01", ""],
+            ["Gone story", "https://example.org/gone", "AuntMinnie", "2025-05-01", ""]]
+    media, blog = build.parse_media(rows)
+    assert media[0]["paper"] == "pr-1" and media[0]["nofeature"]
+    assert all(r["title"] != "Story about a paper" for r in build.featured_pool(media))  # Featured = N
+    dead = build.check_media_links(media, build.Cache(path=tmp_path / "c.json"),
+                                   check=lambda u: "broken" if "gone" in u else "ok")
+    assert [r["title"] for r in dead] == ["Gone story"] and media[2]["dead"]
+    html = build.media_body(media, blog, {"thumbs": {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"}})
+    assert 'href="https://web.archive.org/web/2/https://example.org/gone"' in html
+    assert 'href="../p/pr-1/">Read the paper' in html and 'data-o="YouTube"' in html and 'data-y="2026"' in html
+    assert 'id="h-outlets"' in html and 'data-o="AuntMinnie">AuntMinnie</button>' in html
+    assert 'id="moutlet"' in html and 'id="myear"' in html
+    ld = build.media_jsonld(media, {"thumbs": {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"}}, "https://example.org/")
+    assert '"VideoObject"' in ld and '"uploadDate": "2026-02-01"' in ld and "https://example.org/media/v/s1VGV2UWJXw.jpg" in ld
+    news = build.paper_news_html([media[0]])
+    assert "In the news" in news and 'href="https://example.org/a"' in news and "AuntMinnie" in news
+    assert build.paper_news_html([]) == ""

@@ -88,7 +88,12 @@ This repo will be **public** (GitHub Pages).
   links, reshuffled each visit, that play in place, then a **Listen** row (`media_listen`:
   Podcast rows not on YouTube, text cards with a wave icon, link out; no embedded players,
   hosts differ; owner OK'd 2026-12-06). Only items with a picture are featured
-  (`featured_with_pictures`, owner's rule 2026-12-06) (youtube-nocookie, iframe only after a tap). No outlet filter,
+  (`featured_with_pictures`, owner's rule 2026-12-06); `Featured` = N excludes a row.
+  Also (owner asked, 2026-12-06): *Coverage by outlet* bars (`media_outlets_html`,
+  `outlet_group` strips trailing brackets; tap = filter), outlet + year menus and Clear all,
+  media link check (`check_media_links`, Internet Archive link on dead rows, run summary),
+  VideoObject JSON-LD (`media_jsonld`), and a `Paper` column (`paper_id`, PR-/NPR-) that links
+  the row to `p/<id>/` and adds *In the news* to that paper's page (`paper_news_html`). (youtube-nocookie, iframe only after a tap). No outlet filter,
   no third-party images in the list. Pictures: `media_assets()` downloads, center-crops
   16:9 and re-encodes them into `media/` (no hotlinking), one blue soft-light tint; kept in `.cache/media` (Actions cache with meta.json) so each picture is downloaded once.
 - **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select
