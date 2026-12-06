@@ -1540,25 +1540,27 @@ def media_listen_html(pods: list[dict]) -> str:
             f'<ul class="mvrow mprow">{cards}</ul></section>')
 
 
-def media_outlets_html(rows: list[dict], top: int = 10) -> str:
-    """Coverage per outlet: ranked bars; tapping one filters the list to that outlet."""
+PRESS_SKIP_DEFAULT = ["Radiating Hope", "Cincinnati Children's", "YouTube", "SIIM", "PR Newswire", "GlobeNewswire",
+                      "Virtus", "Vega"]
+
+
+def media_press_html(rows: list[dict], skip: list[str] | None = None, top: int = 8) -> str:
+    """"As featured in": the outlets with the most coverage, as a quiet row of names (owner chose,
+    2026-12-06, over a bar chart). Leaves out the owner's own channels, platforms and reposts
+    (config "press_skip", matched at the start of the name). Tapping a name filters the list."""
+    skip = [x.lower() for x in (PRESS_SKIP_DEFAULT if skip is None else skip)]
     counts: dict[str, int] = {}
     for r in rows:
         g = outlet_group(r["outlet"])
-        counts[g] = counts.get(g, 0) + 1
-    ranked = sorted(counts.items(), key=lambda x: (-x[1], x[0].lower()))
-    if len(ranked) < 2:
+        if g and not any(g.lower().startswith(x) for x in skip):
+            counts[g] = counts.get(g, 0) + 1
+    ranked = [k for k, _ in sorted(counts.items(), key=lambda x: (-x[1], x[0].lower()))][:top]
+    if len(ranked) < 3:
         return ""
-    mx = ranked[0][1]
-    lis = "".join(
-        f'<li{" hidden" if i >= top else ""}><button type="button" class="hl mob" data-o="{esc(name)}">{esc(name)}</button>'
-        f'<span class="hb"><i style="width:{max(2, round(n / mx * 100))}%"></i></span><span class="hn">{n}</span></li>'
-        for i, (name, n) in enumerate(ranked))
-    more = (f'<button type="button" class="linkbtn" id="mob-more" aria-expanded="false">Show all {len(ranked)} outlets</button>'
-            if len(ranked) > top else "")
-    return (f'<section class="mwatch mout" aria-labelledby="h-outlets"><h2 id="h-outlets" class="msub">Coverage by outlet</h2>'
-            f'<p class="ilead">{len(rows)} items from {len(ranked)} outlets. Tap one to see its coverage.</p>'
-            f'<ol class="hbars" id="mob">{lis}</ol>{more}</section>')
+    names = "".join(f'<li><button type="button" class="mob" data-o="{esc(n)}" '
+                    f'aria-label="{esc(n)}: show its coverage">{esc(n)}</button></li>' for n in ranked)
+    return (f'<section class="mpress" aria-labelledby="h-press"><h2 id="h-press" class="msub">As featured in</h2>'
+            f'<ul>{names}</ul></section>')
 
 
 def featured_with_pictures(media: list[dict], assets: dict, today: date | None = None) -> list[dict]:
@@ -1566,7 +1568,8 @@ def featured_with_pictures(media: list[dict], assets: dict, today: date | None =
     return [r for r in featured_pool(media, today) if assets.get("feat", {}).get(r["url"], {}).get("img")]
 
 
-def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) -> str:
+def media_body(media: list[dict], blog: list[dict], assets: dict | None = None,
+               press_skip: list[str] | None = None) -> str:
     assets = assets or {}
     secs = [("news", "In the media", media), ("blog", "Blog posts", blog)]
     secs = [s for s in secs if s[2]]
@@ -1585,8 +1588,8 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) 
         if sid == "news":
             pool = featured_with_pictures(rows, assets)
             f = random.Random(date.today().isoformat()).choice(pool) if pool else None
-            top = ((media_featured_html(f, assets, pool) if f else "") + media_watch_html(media_watch(rows), assets)
-                   + media_listen_html(media_listen(rows)) + media_outlets_html(rows))
+            top = ((media_featured_html(f, assets, pool) if f else "") + media_press_html(rows, press_skip)
+                   + media_watch_html(media_watch(rows), assets) + media_listen_html(media_listen(rows)))
         arch = f'<h2 class="msub{"" if top else " mfirst"}" id="h-{sid}-all">{"All coverage" if sid == "news" else "All posts"}</h2>'
         out.append(f'<section class="msec" id="{sid}" aria-label="{label}" data-kinds="{esc("|".join(kinds))}">'
                    f'{top}{arch}{tools if i == 0 else ""}<div class="march">{media_list(rows)}</div></section>')
@@ -1619,7 +1622,7 @@ def media_page(media: list[dict], blog: list[dict], cfg: dict, site_url: str, te
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}media/"),
         "{{DESCRIPTION}}": esc(f"Interviews, podcasts, news coverage and blog posts by {cfg['name']}."),
-        "{{NAV}}": page_nav("media", "../"), "{{BODY}}": media_body(media, blog, cfg.get("_media_assets")),
+        "{{NAV}}": page_nav("media", "../"), "{{BODY}}": media_body(media, blog, cfg.get("_media_assets"), cfg.get("press_skip")),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/media/"),

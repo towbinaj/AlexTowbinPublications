@@ -1,3 +1,4 @@
+import re
 """Offline tests for scripts/build.py (no network: HTTP is stubbed)."""
 import json
 import shutil
@@ -803,7 +804,7 @@ def test_media_paper_links_outlets_dead_links_and_featured_n(tmp_path):
     html = build.media_body(media, blog, {"thumbs": {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"}})
     assert "Gone story" not in html and "example.org/gone" not in html  # dead links aren't shown
     assert 'href="../p/pr-1/">Read the paper' in html and 'data-o="YouTube"' in html and 'data-y="2026"' in html
-    assert 'id="h-outlets"' in html and 'data-o="AuntMinnie">AuntMinnie</button>' in html
+    assert 'id="h-press"' not in html  # fewer than 3 outlets: no "As featured in" row
     assert 'id="moutlet"' in html and 'id="myear"' in html
     ld = build.media_jsonld(media, {"thumbs": {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"}}, "https://example.org/")
     assert '"VideoObject"' in ld and '"uploadDate": "2026-02-01"' in ld and "https://example.org/media/v/s1VGV2UWJXw.jpg" in ld
@@ -849,3 +850,13 @@ def test_media_dead_main_link_moves_to_also_and_verified_column():
     dead = [{"url": m["url"]}]
     out = build.drop_dead_media(media, dead)
     assert out[0]["url"] != m["url"] and len(out[0]["also"]) == 1
+
+
+def test_media_press_row_skips_own_channels():
+    rows = [{"outlet": o} for o in ["Radiating Hope (Cincinnati Children's Radiology Blog)"] * 9 + ["YouTube (SIIM)"] * 5
+            + ["AuntMinnie"] * 4 + ["DOTmed"] * 3 + ["SIIM Blog"] * 3 + ["RSNA News"] * 2 + ["Healio"]]
+    html = build.media_press_html(rows)
+    names = re.findall(r'data-o="([^"]+)"', html)
+    assert names == ["AuntMinnie", "DOTmed", "RSNA News", "Healio"] and "As featured in" in html
+    assert build.media_press_html(rows, top=2) == ""  # needs at least 3 names
+    assert "YouTube" in build.media_press_html(rows, skip=[])

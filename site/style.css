@@ -577,9 +577,12 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 .mfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; }
 .mfilters select { height: 34px; max-width: 100%; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 0 10px; font: inherit; font-size: 14px; }
 .mfilters label { min-width: 0; }
-.mout .hbars li { grid-template-columns: minmax(0, 15em) 1fr 2.6em; }
-.mob { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: var(--ink-2); cursor: pointer; }
-.mob:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+/* "As featured in": outlet names in the display serif, no counts or bars */
+.mpress { margin: 34px 0 0; padding: 18px 0 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.mpress .msub { margin-top: 0; }
+.mpress ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 34px; row-gap: 8px; }
+.mob { background: none; border: 0; padding: 0; text-align: left; font: 400 24px/1.15 var(--serif); letter-spacing: .005em; color: var(--ink-2); cursor: pointer; transition: color .15s; }
+.mob:hover, .mob:focus-visible { color: var(--accent); }
 .linkbtn { margin-top: 10px; border: 0; background: none; padding: 4px 0; color: var(--accent); font: 500 14px/1 var(--sans); cursor: pointer; }
 .linkbtn:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* "In the news" on a paper's page */
@@ -600,7 +603,7 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 .mpmeta { margin-top: auto; font-size: 13px; color: var(--muted); }
 @media (max-width: 640px) {
   .mprow { grid-auto-columns: 64%; }
-  .mout .hbars li { grid-template-columns: minmax(0, 1fr) 30% 2.4em; }
+  .mpress ul { column-gap: 22px; } .mob { font-size: 20px; }
   .mfilters label { flex: 1 1 40%; } .mfilters select { width: 100%; }
   .mfeat { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
   .mfeat.noimg { padding: 20px; }

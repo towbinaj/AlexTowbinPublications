@@ -166,9 +166,12 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
 - The featured card is a **random item with a picture from the past year** (if there's none, a
   random one from the year before the newest item), picked again on each visit.
 - Only items with a picture are featured (none with a picture: no card).
-- **Coverage by outlet**: ranked bars of items per outlet (top 10, *Show all*);
-  tap one to filter the list to it. Outlets are grouped by the name before any
-  brackets, so *YouTube (SIIM)* and *YouTube (Merative)* count as YouTube.
+- **As featured in**: below the featured card, the 8 outlets with the most
+  coverage, as a row of names (no counts); tap one to filter the list to it.
+  Outlets are grouped by the name before any brackets (*YouTube (SIIM)* counts as
+  YouTube). Your own channels, platforms and reposts are left out: `config.json`
+  `press_skip` (names starting with any of them; default your department blog,
+  Cincinnati Children's, YouTube, SIIM, PR Newswire, GlobeNewswire, Virtus, Vega).
 - **Filters** above the list: search, type chips, an outlet menu and a year menu
   (with counts), and *Clear all ×* when anything is set.
 - **Broken links**: each build checks the media links, *Also at* links included

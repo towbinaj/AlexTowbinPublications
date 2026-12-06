@@ -89,7 +89,7 @@ This repo will be **public** (GitHub Pages).
   Podcast rows not on YouTube, text cards with a wave icon, link out; no embedded players,
   hosts differ; owner OK'd 2026-12-06). Only items with a picture are featured
   (`featured_with_pictures`, owner's rule 2026-12-06); `Featured` = N excludes a row.
-  Also (owner asked, 2026-12-06): *Coverage by outlet* bars (`media_outlets_html`,
+  Also (owner asked, 2026-12-06): *As featured in* row below the featured card (`media_press_html`: top 8 outlets as serif names, no counts; replaced the outlet bar chart, owner chose 2026-12-06; own channels/platforms/reposts skipped via config `press_skip`;
   `outlet_group` strips trailing brackets; tap = filter), outlet + year menus and Clear all,
   media link check (`check_media_links`, main + Also at links; dead links are **not shown** (`drop_dead_media`, an entry moves to a working Also at link), only listed in the run summary; owner's rule 2026-12-06), name check (`check_media_mentions`: does the page contain the surname (blocked sites: the Internet Archive copy, `archive_mentions`); a yes is cached for good, not rechecked each build; no/blocked rechecked every 30 days and listed in the run summary; sheet column `Verified` = Y skips it, for pages the owner checked by hand; owner asked 2026-12-06),
   VideoObject JSON-LD (`media_jsonld`), and a `Paper` column (`paper_id`, PR-/NPR-) that links

@@ -141,21 +141,13 @@
     }
     selO.addEventListener("change", apply); selY.addEventListener("change", apply);
     clear.addEventListener("click", function () { q.value = ""; selO.value = ""; selY.value = ""; kind = ""; chips(); apply(); q.focus(); });
-    // Coverage by outlet: tap a bar to filter the list to that outlet; "Show all" opens the rest.
+    // "As featured in": tap an outlet to filter the list to its coverage.
     document.querySelectorAll(".mob").forEach(function (b) {
       b.addEventListener("click", function () {
         selO.value = b.dataset.o; apply();
         tools.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
       });
     });
-    var more = document.getElementById("mob-more");
-    if (more) more.addEventListener("click", function () {
-      var open = more.getAttribute("aria-expanded") !== "true";
-      [].slice.call(document.querySelectorAll("#mob li")).slice(10).forEach(function (li) { li.hidden = !open; });
-      more.setAttribute("aria-expanded", String(open));
-      more.textContent = open ? "Show top 10" : more.dataset.label;
-    });
-    if (more) more.dataset.label = more.textContent;
     function chips() {
       chipBox.textContent = "";
       var ks = (cur.dataset.kinds || "").split("|").filter(Boolean);

@@ -26,6 +26,7 @@
   "copyright_start_year": 2026,
   "home_url": "",
   "sites": [],
+  "press_skip": ["Radiating Hope", "Cincinnati Children's", "YouTube", "SIIM", "PR Newswire", "GlobeNewswire", "Virtus", "Vega"],
   "share_pdf_journals": [
     "J Pediatr Case Rep",
     "Appl Radiol"
