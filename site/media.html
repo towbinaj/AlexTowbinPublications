@@ -108,36 +108,48 @@
     var cur = secs[0], kind = "", selO = document.getElementById("moutlet"), selY = document.getElementById("myear"),
         clear = document.getElementById("mclear");
     tools.hidden = false;
+    // An item passes the filters; `skip` leaves one menu out, so each menu can count what it would add.
+    function passes(li, words, o, y, skip) {
+      var t = li.textContent.toLowerCase();
+      return (!kind || (" " + li.dataset.k + " ").indexOf(" " + kind + " ") >= 0) &&
+        (skip === "o" || !o || li.dataset.o === o) && (skip === "y" || !y || li.dataset.y === y) &&
+        words.every(function (w) { return t.indexOf(w) >= 0; });
+    }
     function apply() {
       var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), n = 0, total = 0, o = selO.value, y = selY.value;
       cur.querySelectorAll(".mlist").forEach(function (ol) {
         var shown = 0;
         ol.querySelectorAll(".mitem").forEach(function (li) {
-          var t = li.textContent.toLowerCase(), ok = (!kind || (" " + li.dataset.k + " ").indexOf(" " + kind + " ") >= 0) &&
-            (!o || li.dataset.o === o) && (!y || li.dataset.y === y) &&
-            words.every(function (w) { return t.indexOf(w) >= 0; });
+          var ok = passes(li, words, o, y);
           li.hidden = !ok; total++; if (ok) { n++; shown++; }
         });
         ol.hidden = !shown; ol.previousElementSibling.hidden = !shown;
       });
-      count.textContent = (n === total ? n : n + " of " + total) + (cur.id === "blog" ? " post" : " item") + (total === 1 ? "" : "s");
+      count.textContent = n ? (n === total ? n : n + " of " + total) + (cur.id === "blog" ? " post" : " item") + (total === 1 ? "" : "s")
+                            : "Nothing matches. Try Clear all.";
       clear.hidden = !(kind || o || y || words.length);
+      menus(words, o, y);
     }
-    // Outlet and year menus, from the items in the current part (most coverage first; newest year first).
-    function menus() {
+    // Outlet and year menus, counted within the other filters (so a pick never leads to nothing);
+    // most coverage first, newest year first. The current pick always stays in its menu.
+    function menus(words, o, y) {
+      words = words || []; o = o || ""; y = y || "";
       var oc = {}, yc = {};
       cur.querySelectorAll(".mitem").forEach(function (li) {
-        oc[li.dataset.o] = (oc[li.dataset.o] || 0) + 1; if (li.dataset.y) yc[li.dataset.y] = (yc[li.dataset.y] || 0) + 1;
+        if (passes(li, words, o, y, "o")) oc[li.dataset.o] = (oc[li.dataset.o] || 0) + 1;
+        if (li.dataset.y && passes(li, words, o, y, "y")) yc[li.dataset.y] = (yc[li.dataset.y] || 0) + 1;
       });
-      function fill(sel, label, counts, order) {
+      function fill(sel, label, counts, keep, order) {
+        if (keep && !counts[keep]) counts[keep] = 0;
         sel.textContent = "";
         var all = document.createElement("option"); all.value = ""; all.textContent = label; sel.appendChild(all);
         Object.keys(counts).sort(order(counts)).forEach(function (k) {
           var op = document.createElement("option"); op.value = k; op.textContent = k + " (" + counts[k] + ")"; sel.appendChild(op);
         });
+        sel.value = keep;
       }
-      fill(selO, "All outlets", oc, function (c) { return function (a, b) { return c[b] - c[a] || a.localeCompare(b); }; });
-      fill(selY, "All years", yc, function () { return function (a, b) { return b - a; }; });
+      fill(selO, "All outlets", oc, o, function (c) { return function (a, b) { return c[b] - c[a] || a.localeCompare(b); }; });
+      fill(selY, "All years", yc, y, function () { return function (a, b) { return b - a; }; });
     }
     selO.addEventListener("change", apply); selY.addEventListener("change", apply);
     clear.addEventListener("click", function () { q.value = ""; selO.value = ""; selY.value = ""; kind = ""; chips(); apply(); q.focus(); });
@@ -161,7 +173,7 @@
     }
     function show(id) {
       var s = document.getElementById(id);
-      cur = secs.indexOf(s) >= 0 ? s : secs[0]; kind = ""; menus();
+      cur = secs.indexOf(s) >= 0 ? s : secs[0]; kind = ""; selO.value = ""; selY.value = "";
       secs.forEach(function (x) { x.hidden = x !== cur; });
       cur.insertBefore(tools, cur.querySelector(".march"));  // search sits just above the list
       tabs.forEach(function (t) { if (t.dataset.s === cur.id) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });

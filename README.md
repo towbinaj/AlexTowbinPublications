@@ -173,7 +173,8 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
   `press_skip` (names starting with any of them; default your department blog,
   Cincinnati Children's, YouTube, SIIM, PR Newswire, GlobeNewswire, Virtus, Vega).
 - **Filters** above the list: search, type chips, an outlet menu and a year menu
-  (with counts), and *Clear all ×* when anything is set.
+  (their counts follow the other filters, so every choice shows something), and
+  *Clear all ×* when anything is set.
 - **Broken links**: each build checks the media links, *Also at* links included
   (cached for days, like the paper links). A link that returns 404 or whose site is
   gone is left off the Media page and listed in the run summary; if an entry's main

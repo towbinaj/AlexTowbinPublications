@@ -256,7 +256,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
   .bar-in { gap: 10px; }
   .bar-name { font-size: 20px; }
   .bar-search { flex: 1; }
-  .bar-search input { width: 100%; }
+  .bar-search input { width: 100%; font-size: 16px; }
   .bar-tools { flex: 1; justify-content: flex-end; }
   body.bar-searching .bar-sub { display: none; }
   .bar-nav { margin-left: 4px; gap: 14px; font-size: 11px; letter-spacing: .06em; flex: 0 1 auto; }
@@ -272,7 +272,8 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
   .filters-open { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; font-size: 14px; font-weight: 500; }
   .count { font-size: 13px; }
   .sort { font-size: 0; gap: 0; }
-  .sort select { font-size: 14px; }
+  /* form fields at 16px on phones: smaller text makes iPhone Safari zoom the page on tap */
+  .sort select, .yr-range select { font-size: 16px; }
   .filters { position: fixed; inset: 0 0 0 auto; width: min(340px, 88vw); max-height: none; z-index: 40; background: var(--bg); padding: 18px 20px 40px; box-shadow: var(--shadow); transform: translateX(105%); transition: transform .25s ease; visibility: hidden; }
   body.filters-on .filters { transform: none; visibility: visible; }
   body.filters-on::after { content: ""; position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 35; }
@@ -575,7 +576,7 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 .mvo { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 /* Media filters, outlet chart, archive links */
 .mfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; }
-.mfilters select { height: 34px; max-width: 100%; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 0 10px; font: inherit; font-size: 14px; }
+.mfilters select { height: 38px; max-width: 100%; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 0 10px; font: inherit; font-size: 14px; }
 .mfilters label { min-width: 0; }
 /* "As featured in": outlet names in the display serif, no counts or bars */
 .mpress { margin: 34px 0 0; padding: 18px 0 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -604,7 +605,9 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 @media (max-width: 640px) {
   .mprow { grid-auto-columns: 64%; }
   .mpress ul { column-gap: 22px; } .mob { font-size: 20px; }
-  .mfilters label { flex: 1 1 40%; } .mfilters select { width: 100%; }
+  .mfilters label { flex: 1 1 40%; }
+  /* 16px or more, or iPhone Safari zooms the page when a menu is tapped; 44px tap height */
+  .mfilters select { width: 100%; height: 44px; font-size: 16px; }
   .mfeat { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
   .mfeat.noimg { padding: 20px; }
   .mvrow { grid-auto-columns: 74%; gap: 14px; margin: 0 -18px; padding: 0 18px 10px; scroll-padding: 0 18px; }

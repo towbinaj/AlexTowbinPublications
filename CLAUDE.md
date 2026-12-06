@@ -90,7 +90,7 @@ This repo will be **public** (GitHub Pages).
   hosts differ; owner OK'd 2026-12-06). Only items with a picture are featured
   (`featured_with_pictures`, owner's rule 2026-12-06); `Featured` = N excludes a row.
   Also (owner asked, 2026-12-06): *As featured in* row below the featured card (`media_press_html`: top 8 outlets as serif names, no counts; replaced the outlet bar chart, owner chose 2026-12-06; own channels/platforms/reposts skipped via config `press_skip`;
-  `outlet_group` strips trailing brackets; tap = filter), outlet + year menus and Clear all,
+  `outlet_group` strips trailing brackets; tap = filter), outlet + year menus (counted within the other filters, so no pick leads to nothing; 44px tall, 16px on phones) and Clear all,
   media link check (`check_media_links`, main + Also at links; dead links are **not shown** (`drop_dead_media`, an entry moves to a working Also at link), only listed in the run summary; owner's rule 2026-12-06), name check (`check_media_mentions`: does the page contain the surname (blocked sites: the Internet Archive copy, `archive_mentions`); a yes is cached for good, not rechecked each build; no/blocked rechecked every 30 days and listed in the run summary; sheet column `Verified` = Y skips it, for pages the owner checked by hand; owner asked 2026-12-06),
   VideoObject JSON-LD (`media_jsonld`), and a `Paper` column (`paper_id`, PR-/NPR-) that links
   the row to `p/<id>/` and adds *In the news* to that paper's page (`paper_news_html`). (youtube-nocookie, iframe only after a tap). No outlet filter,
@@ -111,7 +111,7 @@ This repo will be **public** (GitHub Pages).
 ## Conventions
 - Plain HTML/CSS/JS, no framework or build step. Render data with
   `textContent` only. Respect `prefers-reduced-motion`. No horizontal scroll at
-  phone width.
+  phone width. Form fields (inputs, selects) are **16px or larger on phones**, or iPhone Safari zooms the page on tap (owner hit this, 2026-12-06).
 - Engine logic gets offline tests (`tests/`). Never hit the network in tests.
   `site/cite.js` is tested with node (`tests/cite.test.js`).
 - GUI checks: use Playwright at 1440×900 and iPhone 13, and keep those
