@@ -276,6 +276,8 @@
     var box = $("quick"); if (!box) return;
     box.textContent = "";
     var chips = [];
+    // Shown only while "All selected →" is on: tap it to leave that view.
+    if (state.sel) chips.push(["Selected ×", true, function () { state.sel = false; }, "Selected publications only. Tap to show all publications"]);
     var lead = state.role.length === 2 && state.role.indexOf("first") >= 0 && state.role.indexOf("senior") >= 0;
     if (ITEMS.some(function (it) { return it.role === "first" || it.role === "senior"; }))
       chips.push(["Lead author", lead, function () { state.role = lead ? [] : ["first", "senior"]; }]);
@@ -295,6 +297,7 @@
       function () { state.pdf = state.pdf.length === 1 && state.pdf[0] === "pdf" ? [] : ["pdf"]; }]);
     chips.forEach(function (c) {
       var b = el("button", "qchip", c[0]); b.type = "button"; b.setAttribute("aria-pressed", String(c[1]));
+      if (c[3]) { b.title = c[3]; b.setAttribute("aria-label", c[3]); }
       b.addEventListener("click", function () { c[2](); update(true); });
       box.appendChild(b);
     });
