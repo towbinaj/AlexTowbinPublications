@@ -176,7 +176,7 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
   gone is left off the Media page and listed in the run summary; if an entry's main
   link is gone but an *Also at* link works, the entry moves to that link.
 - **Name check**: links not marked **Verified** are opened once and searched for the
-  surname from `author_names`. A page with the name is confirmed for good and never
+  surname from `author_names`. Sites that turn away automated visits are read from the Internet Archive's latest copy instead. A page with the name is confirmed for good and never
   checked again. Pages without it, and pages that block automated visits, are listed
   in the run summary (rechecked every 30 days) until you check them yourself and put
   Y in the sheet's **Verified** column.

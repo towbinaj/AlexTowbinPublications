@@ -821,19 +821,21 @@ def test_media_mention_check_cached(tmp_path):
         assert words == ["towbin"]  # only the surname is looked for, on the page itself
         return {"https://example.org/a": "yes", "https://example.org/b": "no"}.get(url, "blocked")
     cache = build.Cache(path=tmp_path / "c.json")
-    res = build.check_media_mentions(rows, cache, ["Towbin AJ", "Towbin A"], check=check)
+    res = build.check_media_mentions(rows, cache, ["Towbin AJ", "Towbin A"], check=check, archive=lambda u, w: "blocked")
     assert [r["title"] for r in res["yes"]] == ["a"] and [r["title"] for r in res["no"]] == ["b"]
     assert [r["title"] for r in res["blocked"]] == ["c"] and "https://example.org/ok" not in seen  # Verified = Y
     n = len(seen)
-    build.check_media_mentions(rows, cache, ["Towbin AJ"], check=check)
-    assert len(seen) == n  # cached
+    build.check_media_mentions(rows, cache, ["Towbin AJ"], check=check, archive=lambda u, w: 1 / 0)
+    assert len(seen) == n  # cached, archive copy tried once only
     import time
     old = time.time() - 40 * 86400  # after 30 days only the unconfirmed ones are checked again
     for u in ("a", "b", "c"):
         cache.data["mn:https://example.org/" + u]["t"] = old
+    cache.data["ma:https://example.org/c"]["t"] = old
     seen.clear()
-    build.check_media_mentions(rows, cache, ["Towbin AJ"], check=check)
+    res = build.check_media_mentions(rows, cache, ["Towbin AJ"], check=check, archive=lambda u, w: "yes")
     assert sorted(seen) == ["https://example.org/b", "https://example.org/c"]
+    assert [r["title"] for r in res["yes"]] == ["a", "c"] and not res["blocked"]  # c confirmed from the archive copy
 
 
 def test_media_dead_main_link_moves_to_also_and_verified_column():

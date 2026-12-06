@@ -2042,8 +2042,14 @@ def page_mentions(url: str, words: list[str]) -> str:
     return "yes" if any(w in low for w in words) else "no"
 
 
+def archive_mentions(url: str, words: list[str]) -> str:
+    """Same test on the Internet Archive's latest copy of the page (for sites that turn away
+    automated visits). 'yes', 'no' or 'blocked' (no copy)."""
+    return page_mentions("https://web.archive.org/web/2id_/" + url, words)
+
+
 def check_media_mentions(rows: list[dict], cache: "Cache", names: list[str], check=page_mentions,
-                         workers: int = 12) -> dict[str, list[dict]]:
+                         workers: int = 12, archive=archive_mentions) -> dict[str, list[dict]]:
     """Does each media page mention the owner? Rows marked Verified = Y in the sheet are skipped.
     A 'yes' is kept for good (once confirmed it's done); 'no' and 'blocked' are retried after
     30 days until the owner checks them and marks them Verified. Returns {'yes'|'no'|'blocked': rows}."""
@@ -2066,6 +2072,17 @@ def check_media_mentions(rows: list[dict], cache: "Cache", names: list[str], che
             for r, st in zip(todo, ex.map(lambda x: check(x["url"], words), todo)):
                 cache.put("mn:" + r["url"], st)
                 out[st].append(r)
+    # Pages the site wouldn't serve: read the Internet Archive's copy instead (once per page).
+    retry = [r for r in out["blocked"] if cache.get("ma:" + r["url"], 30 * 86400) is None]
+    if retry:
+        with ThreadPoolExecutor(min(workers, 6)) as ex:
+            for r, st in zip(retry, ex.map(lambda x: archive(x["url"], words), retry)):
+                cache.put("ma:" + r["url"], st)
+                if st == "yes":
+                    cache.put("mn:" + r["url"], "yes")
+                    out["blocked"].remove(r)
+                    out["yes"].append(r)
+                    r["via_archive"] = True
     return out
 
 
@@ -2076,6 +2093,9 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
     for st, label in (("no", "No mention"), ("blocked", "Couldn't read")):
         for r in res[st]:
             log(f"  {label}: {r['title'][:90]} | {r['outlet'][:40]} | {r['url']}")
+    for r in res["yes"]:
+        if r.get("via_archive"):
+            log(f"  Confirmed from the Internet Archive copy: {r['title'][:90]} | {r['url']}")
     path = env.get("GITHUB_STEP_SUMMARY")
     if path and (res["no"] or res["blocked"]):
         def cell(x):
