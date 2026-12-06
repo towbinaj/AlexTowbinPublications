@@ -809,3 +809,20 @@ def test_media_paper_links_outlets_dead_links_and_featured_n(tmp_path):
     news = build.paper_news_html([media[0]])
     assert "In the news" in news and 'href="https://example.org/a"' in news and "AuntMinnie" in news
     assert build.paper_news_html([]) == ""
+
+
+def test_media_mention_check_cached(tmp_path):
+    rows = [{"title": t, "url": f"https://example.org/{t}", "outlet": "X", "dead": t == "gone"} for t in ("a", "b", "c", "gone")]
+    seen = []
+
+    def check(url, words):
+        seen.append(url)
+        assert words == ["towbin"]  # only the surname is looked for, on the page itself
+        return {"https://example.org/a": "yes", "https://example.org/b": "no"}.get(url, "blocked")
+    cache = build.Cache(path=tmp_path / "c.json")
+    res = build.check_media_mentions(rows, cache, ["Towbin AJ", "Towbin A"], check=check)
+    assert [r["title"] for r in res["yes"]] == ["a"] and [r["title"] for r in res["no"]] == ["b"]
+    assert [r["title"] for r in res["blocked"]] == ["c"] and "https://example.org/gone" not in seen
+    n = len(seen)
+    build.check_media_mentions(rows, cache, ["Towbin AJ"], check=check)
+    assert len(seen) == n  # cached

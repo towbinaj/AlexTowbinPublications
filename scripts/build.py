@@ -1994,6 +1994,85 @@ def report_media_links(dead: list[dict], env=os.environ) -> None:
             f.write("\n".join(rows) + "\n")
 
 
+BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+              "Version/17.0 Safari/605.1.15")
+
+
+def page_mentions(url: str, words: list[str]) -> str:
+    """'yes' if the page's HTML contains one of `words` (case-insensitive), 'no' if it loads
+    without them, 'blocked' if it can't be read (403, timeout, not HTML…). Only the page is
+    fetched; nothing about the owner is sent."""
+    try:
+        r = requests.get(url, timeout=20, allow_redirects=True, stream=True,
+                         headers={"User-Agent": BROWSER_UA, "Accept": "text/html,*/*;q=0.8", "Accept-Language": "en"})
+        if r.status_code != 200:
+            r.close()
+            return "blocked"
+        ctype = r.headers.get("content-type", "")
+        data = b""
+        for chunk in r.iter_content(65536):
+            data += chunk
+            if len(data) > 3_000_000:
+                break
+        r.close()
+    except requests.RequestException:
+        return "blocked"
+    if "pdf" in ctype:
+        text = data.decode("latin-1", "ignore")
+    elif "html" in ctype or "xml" in ctype or not ctype:
+        text = data.decode(r.encoding or "utf-8", "ignore")
+    else:
+        return "blocked"
+    low = text.lower()
+    return "yes" if any(w in low for w in words) else "no"
+
+
+def check_media_mentions(rows: list[dict], cache: "Cache", names: list[str], check=page_mentions,
+                         workers: int = 12) -> dict[str, list[dict]]:
+    """For each media link (not ones already known to be gone): does the page mention the owner?
+    Results cached for 30 days ('blocked' for 3). Returns {'yes'|'no'|'blocked': rows}."""
+    from concurrent.futures import ThreadPoolExecutor
+    words = sorted({n.split()[0].lower() for n in names if n.strip()})
+    out: dict[str, list[dict]] = {"yes": [], "no": [], "blocked": []}
+    todo = []
+    for r in rows:
+        if r.get("dead"):
+            continue
+        st = cache.get("mn:" + r["url"], 30 * 86400)
+        if st == "blocked" and cache.get("mn:" + r["url"], 3 * 86400) is None:
+            st = None
+        if st is None:
+            todo.append(r)
+        else:
+            out[st].append(r)
+    if todo:
+        with ThreadPoolExecutor(workers) as ex:
+            for r, st in zip(todo, ex.map(lambda x: check(x["url"], words), todo)):
+                cache.put("mn:" + r["url"], st)
+                out[st].append(r)
+    return out
+
+
+def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
+    n = sum(len(v) for v in res.values())
+    log(f"Media mention check: {len(res['yes'])} of {n} pages mention you, {len(res['no'])} load without your name, "
+        f"{len(res['blocked'])} couldn't be read (blocked, sign-in or video pages)")
+    for st, label in (("no", "No mention"), ("blocked", "Couldn't read")):
+        for r in res[st]:
+            log(f"  {label}: {r['title'][:90]} | {r['outlet'][:40]} | {r['url']}")
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path and (res["no"] or res["blocked"]):
+        def cell(x):
+            return str(x).replace("|", "\\|").replace("\n", " ")
+        rows = ["## Media pages without your name", "", "Pages that load but don't contain your name (it may be in a "
+                "photo, video or audio only), then pages that couldn't be read (they block automated visits).", "",
+                "| Result | Title | Outlet | Link |", "|---|---|---|---|"]
+        rows += [f"| {label} | {cell(r['title'][:90])} | {cell(r['outlet'])} | {cell(r['url'])} |"
+                 for st, label in (("no", "No mention"), ("blocked", "Couldn't read")) for r in res[st]]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
+
+
 def report_links(broken: list[dict], env=os.environ) -> None:
     """Warnings on the Actions run, plus a table in the run's summary page."""
     if not broken:
@@ -2368,7 +2447,7 @@ def main(argv=None) -> int:
     n_new = mark_new(items, cache)
     log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")
     broken = None
-    dead_media = None
+    dead_media = mentions = None
     if not args.offline:
         try:
             broken = check_links(items, cache)
@@ -2379,6 +2458,10 @@ def main(argv=None) -> int:
                 dead_media = check_media_links(cfg["_media"][0] + cfg["_media"][1], cache)
             except Exception as e:
                 warn(f"Media link check skipped: {type(e).__name__}")
+            try:
+                mentions = check_media_mentions(cfg["_media"][0] + cfg["_media"][1], cache, cfg["author_names"])
+            except Exception as e:
+                warn(f"Media mention check skipped: {type(e).__name__}")
     cache.save()
 
     folder = google_id(os.environ.get("PUBS_DRIVE_FOLDER"))
@@ -2404,6 +2487,8 @@ def main(argv=None) -> int:
         report_links(broken)
     if dead_media is not None:
         report_media_links(dead_media)
+    if mentions is not None:
+        report_media_mentions(mentions)
     report_top_cited(items)
     report_partial_authors(items)
     write_site(items, cfg, site_url)
