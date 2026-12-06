@@ -88,6 +88,13 @@ A GitHub Action rebuilds the site every hour (best effort), on every push to
 - **New paper:** add a row to the sheet as usual. It appears on the next build.
 - **New PDF:** drop it in the Drive folder, named with the CV number first
   (`PR-123 Author - Title.pdf`).
+- **New media item or blog post:** add a row to the media sheet's *Tracker* tab
+  (see [Media page](#media-page)).
+- **After a build:** the run's summary page (Actions → the run) lists anything
+  to look at: broken paper and media links, media pages that don't seem to name
+  you (hidden until you put Y in *Verified*), and papers with incomplete author
+  lists.
+- **Bio:** edit the sheet's *About* tab.
 - **Publish now:** open the repo's **Actions** tab, choose **Build & deploy
   site**, then **Run workflow**.
 
@@ -146,7 +153,7 @@ on the run's summary page.
 `/media/` lists news coverage, interviews, podcasts and talks (*In the media*) and
 your own posts (*Blog posts*), from a second, private sheet (secret
 `PUBS_MEDIA_SHEET_ID`, shared with the service account as Viewer). It reads the
-first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
+first tab (*Tracker*), columns A–E, plus **Verified** in column F: **Title**, **URL**, **Publication or Website**, **Published Date**
 (`Nov 11, 2026` or `2026-11-11`) and **Publication Year** (used when there's no date).
 - A title ending in **(author)** is a blog post; everything else is media.
 - A note in brackets at the end made only of words like *podcast, video,
@@ -219,7 +226,9 @@ site. The site doesn't show Drive file names or IDs.
 | `PUBS_MEDIA_SHEET_ID` | the media sheet's ID (Media page; optional) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | same values as the photo site |
 
-## One-time setup
+## One-time setup (done)
+
+Kept for reference, in case the site ever has to be set up again.
 
 1. **Google service account** (a robot login for the build; it doesn't expire):
    1. At https://console.cloud.google.com create a project (for example,
@@ -237,14 +246,13 @@ site. The site doesn't show Drive file names or IDs.
    → Actions → New repository secret** and add the secrets in the table above.
    For `GOOGLE_SERVICE_ACCOUNT`, paste the whole JSON file. Then delete the
    downloaded key file.
-3. **Pages:** free GitHub Pages needs the repo to be **public**: go to
-   **Settings → General → Danger zone → Change visibility**. Then go to
+3. **Pages:** free GitHub Pages needs the repo to be **public** (it is). Go to
    **Settings → Pages**, set **Source** to **GitHub Actions**, and set the
    **Custom domain** to `publications.alextowbin.com`.
 4. **DNS (Cloudflare):** add a `CNAME` record named `publications` that points
    to `towbinaj.github.io`, set to **DNS only** (grey cloud). When GitHub
    shows the certificate, turn on **Enforce HTTPS**.
-5. Merge the work branch into `main`. The first build runs automatically.
+5. Push to `main`. The first build runs automatically.
 
 ## Linking the other alextowbin.com sites (later)
 The fixed top bar has a hidden slot for links to your other sites. Fill in
@@ -260,6 +268,7 @@ The fixed top bar has a hidden slot for links to your other sites. Fill in
 ```
 pip install -r requirements.txt pytest
 python -m pytest -q tests              # offline; CI runs it before every build
+node tests/cite.test.js                # citation formats
 python scripts/build.py --demo 150     # synthetic data, no network or secrets
 python -m http.server -d _site 8000
 ```
@@ -269,4 +278,5 @@ file out of the repo.
 
 Citation data comes from PubMed (NLM), Crossref and OpenAlex (CC0). Fonts are
 Geist and Instrument Serif (SIL OFL, `site/fonts/OFL.txt`). Profile icons are
-from Academicons (SIL OFL, `site/ICONS-LICENSE.txt`).
+from Academicons (SIL OFL) and Font Awesome (CC BY 4.0); see
+`site/ICONS-LICENSE.txt`. The world map is from Natural Earth (public domain).
