@@ -5,8 +5,8 @@ publications. See `README.md` for how it works and the setup steps.
 This repo will be **public** (GitHub Pages).
 
 ## Secrets — non-negotiable
-- The **sheet ID**, the **Drive folder ID** and the **Google service-account
-  key** live only in repo secrets (`PUBS_SHEET_ID`, `PUBS_DRIVE_FOLDER`,
+- The **sheet IDs**, the **Drive folder ID** and the **Google service-account
+  key** live only in repo secrets (`PUBS_SHEET_ID`, `PUBS_MEDIA_SHEET_ID`, `PUBS_DRIVE_FOLDER`,
   `GOOGLE_SERVICE_ACCOUNT`). Never put them in code, config, tests, docs,
   commit messages or fixtures, and never print them. On Google API errors,
   log the HTTP status only (the URL contains the IDs).
@@ -35,7 +35,7 @@ This repo will be **public** (GitHub Pages).
 - PDFs are added by dropping them into the Drive folder, named `PR-###` or
   `NPR-###`.
 - Layout: a **fixed top bar** like photo.alextowbin.com (name, page links
-  *Publications / Impact / About* (`page_nav()`, `{{NAV}}` in every template; owner asked 2026-12-05),
+  *Publications / Impact / Media / About* (`page_nav()`; Media only when the media sheet has rows, `NAV_HIDE`, `{{NAV}}` in every template; owner asked 2026-12-05),
   compact search once the big one scrolls away, theme toggle; `#sitebar` nav
   for the other sites). Then search, a filter sidebar (year histogram, type,
   role, full text, topic, journal), and a list grouped by year. Details **expand in
@@ -72,6 +72,16 @@ This repo will be **public** (GitHub Pages).
   square crop, 1x/2x JPEG `about/alex-towbin-portrait.jpg`; drops GPS/camera/all tags
   except Artist/Copyright, adds ImageDescription. Shown as a circle. The bio is the owner's (from
   their long bio, lightly edited); the owner edits it in the sheet.
+- **Media page** (owner chose, 2026-12-06: a page on this site, not a subdomain, and
+  nothing about media on the Impact page): `media/` (template `site/media.html`,
+  `media_page()`), from the private media sheet (`read_media`, first tab: Title, URL,
+  Publication or Website, Published Date, Publication Year; `parse_media`). Two parts,
+  *In the media* and *Blog posts* (title ends in "(author)"; owner asked for blog posts
+  apart from media), switched by `#news` / `#blog`, with search and type chips (small
+  inline script; without it both lists show). Same-title rows (reposts, syndication)
+  merge into one entry with *Also at* links; "Title not recorded…" rows are skipped
+  (owner kept the Richard Towbin SPR article: it mentions the owner). Links are
+  text-only, escaped, http(s) only.
 - **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select
   dropdown, comma or semicolon separated. The tag list is the sheet's own
   dropdown choices (read each build, `read_tag_options`); `config.json`

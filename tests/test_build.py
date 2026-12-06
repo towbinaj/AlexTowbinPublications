@@ -396,7 +396,8 @@ def test_demo_build_pages_feed_sitemap(tmp_path, monkeypatch):
         assert "{{" not in page and "citation_title" in page
     import xml.dom.minidom
     sm = xml.dom.minidom.parse(str(out / "sitemap.xml"))
-    assert len(sm.getElementsByTagName("url")) == 15  # home, impact/, about/, 12 papers
+    assert len(sm.getElementsByTagName("url")) == 16  # home, impact/, about/, media/ (demo media), 12 papers
+    assert (out / "media" / "index.html").exists()
     about = (out / "about" / "index.html").read_text()
     assert "{{" not in about and 'class="bio"' in about and 'href="../?topic=' in about
     assert 'href="../about/" aria-current="page"' in about and 'class="portrait"' in about
@@ -627,3 +628,55 @@ def test_sheet_authors_column_is_the_fallback():
     pm = {"authors": ["Lookup A", "Towbin AJ"], "title": "A case"}
     assert build.merge(rec, pm, None, None, NAMES)["authors"] == ["Lookup A", "Towbin AJ"]  # PubMed/Crossref win
     assert "authors_sheet" not in build.PUBLIC_FIELDS
+
+
+# ---------------------------------------------------------------- media page
+
+MEDIA_HEAD = ["Title", "URL", "Publication or Website", "Published Date", "Publication Year"]
+
+
+def test_media_date_formats():
+    assert build.media_date("Nov 11, 2026") == ("2026-11-11", "11 Nov 2026", 2026)
+    assert build.media_date("2023-05-30") == ("2023-05-30", "30 May 2023", 2023)
+    assert build.media_date("May 2023")[1:] == ("May 2023", 2023)
+    assert build.media_date("", "2019") == ("2019-00-00", "2019", 2019)
+    assert build.media_date("", "") == ("0000-00-00", "", None)
+
+
+def test_parse_media_blog_kinds_notes_and_reposts():
+    rows = [MEDIA_HEAD,
+            ["A post I wrote (author)", "https://example.org/a", "Society Blog", "Nov 2, 2026", "2026"],
+            ["Talking imaging (podcast and video)", "https://example.org/b", "Some Podcast", "2025-03-01", ""],
+            ["Key trends (RSNA 2025 interview)", "https://example.org/c", "Radiology Business", "Dec 1, 2025", ""],
+            ["VIDEO: Labels matter", "https://example.org/d", "ITN", "", "2021"],
+            ["Talking imaging (repost)", "https://example.net/b", "Repost Site", "", "2025"],
+            ["Same story", "https://example.org/e1", "Site One", "", "2024"],
+            ["Same story", "https://example.org/e2", "Site Two", "", "2024"],
+            ["Title not recorded in FY16 review (Demo 1)", "https://example.org/x", "Demo", "", "2016"],
+            ["No link", "", "Nowhere", "", "2020"],
+            ["Bad link", "javascript:alert(1)", "Nowhere", "", "2020"]]
+    media, blog = build.parse_media(rows)
+    assert [b["title"] for b in blog] == ["A post I wrote"]
+    titles = [m["title"] for m in media]
+    assert titles == ["Key trends (RSNA 2025 interview)", "Talking imaging", "Same story", "Labels matter"]
+    talk = media[1]
+    assert talk["kinds"] == ["Podcast", "Video"] and talk["url"] == "https://example.org/b"
+    assert talk["also"] == [{"outlet": "Repost Site", "url": "https://example.net/b"}]
+    assert media[0]["kinds"] == ["Interview"] and media[3]["kinds"] == ["Video"]
+    assert media[2]["also"] == [{"outlet": "Site Two", "url": "https://example.org/e2"}]
+    assert build.parse_media([]) == ([], [])
+
+
+def test_media_page_escapes_and_nav(tmp_path):
+    rows = [MEDIA_HEAD, ["<b>Hi</b> & bye (author)", "https://example.org/a?x=1&y=2", "Blog <i>", "Nov 2, 2026", ""],
+            ["News item", "https://example.org/n", "Paper", "2026-01-05", ""]]
+    media, blog = build.parse_media(rows)
+    html = build.media_body(media, blog)
+    assert "<b>Hi" not in html and "&lt;b&gt;Hi&lt;/b&gt; &amp; bye" in html
+    assert 'href="https://example.org/a?x=1&amp;y=2"' in html and "Blog &lt;i&gt;" in html
+    assert 'href="#news"' in html and 'href="#blog"' in html
+    build.NAV_HIDE.add("media")
+    assert "media/" not in build.page_nav("home", "")
+    build.NAV_HIDE.discard("media")
+    assert '<a href="../media/" aria-current="page">Media</a>' in build.page_nav("media", "../")
+    build.NAV_HIDE.add("media")

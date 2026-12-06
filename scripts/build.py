@@ -17,7 +17,7 @@ Pipeline (each run, hourly in CI):
 
 PRIVACY: the sheet ID, the Drive folder ID and the Google key come only from
 the environment (repo secrets PUBS_SHEET_ID, PUBS_DRIVE_FOLDER,
-GOOGLE_SERVICE_ACCOUNT). Never print, write or publish them, or any Drive
+GOOGLE_SERVICE_ACCOUNT, and PUBS_MEDIA_SHEET_ID for the Media page). Never print, write or publish them, or any Drive
 file ID or name. The sheet's Notes column is never published.
 
 Usage:
@@ -1097,13 +1097,16 @@ def impact_page(items: list[dict], st: dict, countries: dict[str, tuple[str, int
     return template
 
 
-PAGE_NAV = [("home", "", "Publications"), ("impact", "impact/", "Impact"), ("about", "about/", "About")]
+PAGE_NAV = [("home", "", "Publications"), ("impact", "impact/", "Impact"), ("media", "media/", "Media"), ("about", "about/", "About")]
+NAV_HIDE: set[str] = {"media"}  # write_site shows Media once the media sheet has rows
 
 
 def page_nav(current: str, root: str) -> str:
     """The site's pages in the top bar (owner asked, 2026-12-05; like the photo site's Work / Collections / About)."""
     links = []
     for key, path, label in PAGE_NAV:
+        if key in NAV_HIDE:
+            continue
         href = (root + path) or "./"
         cur = ' aria-current="page"' if key == current else ""
         links.append(f'<a href="{esc(href)}"{cur}>{label}</a>')
@@ -1175,6 +1178,175 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
     for k, v in vals.items():
         template = template.replace(k, v)
     return template
+
+
+# ---------------------------------------------------------------- media
+
+# Media coverage and blog posts: a second, private sheet (repo secret PUBS_MEDIA_SHEET_ID),
+# columns Title, URL, Publication or Website, Published Date, Publication Year.
+# A title ending in "(author)" is a blog post (owner asked, 2026-12-06); everything else is media.
+MEDIA_COLUMNS = {"title": "title", "url": "url", "publication or website": "outlet", "publication": "outlet",
+                 "website": "outlet", "outlet": "outlet", "published date": "date", "date": "date",
+                 "publication year": "year", "year": "year"}
+MEDIA_KINDS = [("Interview", r"\binterview"), ("Podcast", r"\bpodcast|siimcast"), ("Video", r"\bvideo\b|youtube"),
+               ("Webinar", r"\bwebinar|virtual event"), ("Press release", r"press release"),
+               ("Newsletter", r"newsletter|media brief")]
+# A trailing "(…)" made only of these words is a note for the site, not part of the title.
+MEDIA_NOTE_WORDS = {"author", "podcast", "video", "webinar", "speaker", "interview", "press", "release", "newsletter",
+                    "media", "brief", "virtual", "event", "mentioned", "also", "on", "youtube", "fireside", "chat",
+                    "moderator", "named", "as", "reviewer", "repost", "and", "auntminnie", "panelist"}
+MEDIA_DATE_FORMATS = ("%b %d, %Y", "%B %d, %Y", "%Y-%m-%d", "%m/%d/%Y", "%d %b %Y", "%d %B %Y", "%b %Y", "%B %Y", "%Y")
+
+
+def media_date(v: str, year: str = "") -> tuple[str, str, int | None]:
+    """(sort key YYYY-MM-DD, label, year) from "Nov 11, 2026", "2023-05-30", "May 2023" or a year."""
+    v = re.sub(r"\s+", " ", (v or "").replace("Sept ", "Sep ")).strip().rstrip(".")
+    for f in MEDIA_DATE_FORMATS:
+        try:
+            d = datetime.strptime(v, f)
+        except ValueError:
+            continue
+        if "%d" in f:
+            return d.strftime("%Y-%m-%d"), f"{d.day} {d:%b %Y}", d.year
+        if "%b" in f or "%B" in f:
+            return d.strftime("%Y-%m-00"), f"{d:%b %Y}", d.year
+        return f"{d.year}-00-00", str(d.year), d.year
+    y = year_of(v, year or "")
+    return (f"{y}-00-00", str(y), y) if y else ("0000-00-00", "", None)
+
+
+def media_key(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", title.lower())
+
+
+def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
+    """(media, blog posts), newest first. Rows need a title and an http(s) link; "Title not
+    recorded…" rows are skipped. Rows with the same title (reposts, the same story on two
+    sites) become one entry with "Also at" links."""
+    if not values:
+        return [], []
+    head = [MEDIA_COLUMNS.get(_norm_header(h), "") for h in values[0]]
+    rows = []
+    for n, raw in enumerate(values[1:]):
+        r = {k: str(raw[i]).strip() for i, k in enumerate(head) if k and i < len(raw)}
+        title, url = re.sub(r"\s+", " ", r.get("title", ""))[:300], safe_url(r.get("url", ""))
+        if not title or not url or title.lower().startswith("title not recorded"):
+            continue
+        m = re.search(r"\s*\(([^()]*)\)\s*$", title)
+        note = m.group(1).lower() if m else ""
+        words = set(re.findall(r"[a-z]+", note))
+        shown = title[:m.start()].strip() if m and words and words <= MEDIA_NOTE_WORDS else title
+        shown = re.sub(r"^VIDEO:\s*", "", shown, flags=re.I) or shown
+        outlet = re.sub(r"\s+", " ", r.get("outlet", ""))[:120]
+        hay = f"{title} {outlet}".lower()
+        kinds = [k for k, rx in MEDIA_KINDS if re.search(rx, hay)]
+        sort, label, year = media_date(r.get("date", ""), r.get("year", ""))
+        rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
+                     "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n})
+    # Newest first, sheet order on ties; reposts last so the original keeps the main link.
+    rows.sort(key=lambda x: x["sort"], reverse=True)
+    rows.sort(key=lambda x: x["repost"])
+    groups: dict[tuple, dict] = {}
+    out = []
+    for r in rows:
+        k = (r["blog"], media_key(r["title"]))
+        if k in groups:
+            g = groups[k]
+            if r["url"] != g["url"] and all(r["url"] != a["url"] for a in g["also"]):
+                g["also"].append({"outlet": r["outlet"] or "another site", "url": r["url"]})
+            continue
+        r["also"] = []
+        groups[k] = r
+        out.append(r)
+    out.sort(key=lambda x: x["n"])
+    out.sort(key=lambda x: x["sort"], reverse=True)
+    for r in out:
+        for x in ("repost", "n"):
+            r.pop(x, None)
+    return [r for r in out if not r["blog"]], [r for r in out if r["blog"]]
+
+
+def read_media(gs: requests.Session, sheet_id: str, tab: str = "") -> list[list[str]] | None:
+    """Rows of the media sheet's first tab (or `tab`). None if it can't be read."""
+    rng = f"'{tab}'!A1:J3000" if tab else "A1:J3000"
+    r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/{rng}",
+               params={"majorDimension": "ROWS"}, timeout=HTTP_TIMEOUT)
+    if r.status_code != 200:
+        # Status only: the URL contains the (secret) sheet ID.
+        warn(f"Couldn't read the media sheet (HTTP {r.status_code}); no Media page this run. "
+             "Is it shared with the service account's email (Viewer)?")
+        return None
+    return r.json().get("values", [])
+
+
+def media_list(rows: list[dict]) -> str:
+    out, year = [], "x"
+    for r in rows:
+        if r["year"] != year:
+            if year != "x":
+                out.append("</ol>")
+            year = r["year"]
+            out.append(f'<h3 class="yr"><span>{esc(year or "Undated")}</span></h3><ol class="mlist">')
+        kinds = f'<span class="mk">{esc(" · ".join(r["kinds"]))}</span>' if r["kinds"] else ""
+        when = f' · <time datetime="{esc(r["sort"].replace("-00", ""))}">{esc(r["date"])}</time>' if r["date"] else ""
+        also = ""
+        if r["also"]:
+            also = '<p class="malso">Also at ' + ", ".join(
+                f'<a href="{esc(a["url"])}" rel="noopener">{esc(a["outlet"])}</a>' for a in r["also"]) + "</p>"
+        out.append(f'<li class="mitem" data-k="{esc(" ".join(k.lower() for k in r["kinds"]))}">'
+                   f'<a class="mt" href="{esc(r["url"])}" rel="noopener">{esc(r["title"])}</a>'
+                   f'<p class="mm"><span class="mo">{esc(r["outlet"])}</span>{when}{kinds}</p>{also}</li>')
+    if out:
+        out.append("</ol>")
+    return "".join(out)
+
+
+def media_body(media: list[dict], blog: list[dict]) -> str:
+    secs = [("news", "In the media", media), ("blog", "Blog posts", blog)]
+    secs = [s for s in secs if s[2]]
+    tabs = "".join(f'<a href="#{sid}" class="mtab" data-s="{sid}">{label}<span class="cn">{len(rows)}</span></a>'
+                   for sid, label, rows in secs)
+    out = [f'<nav class="mtabs" aria-label="Sections">{tabs}</nav>' if len(secs) > 1 else "",
+           '<div class="mtools" hidden><input type="search" id="msearch" placeholder="Search titles and outlets" '
+           'aria-label="Search media" autocomplete="off"><div class="quick" id="mkinds" role="group" aria-label="Type"></div>'
+           '<p class="count" id="mcount" aria-live="polite"></p></div>']
+    for sid, label, rows in secs:
+        kinds = [k for k, _ in MEDIA_KINDS if any(k in r["kinds"] for r in rows)]
+        out.append(f'<section class="msec" id="{sid}" aria-labelledby="h-{sid}" data-kinds="{esc("|".join(kinds))}">'
+                   f'<h2 id="h-{sid}">{label}</h2>{media_list(rows)}</section>')
+    return "".join(out)
+
+
+def media_page(media: list[dict], blog: list[dict], cfg: dict, site_url: str, template: str, version: str,
+               years: str, profiles: str, counter: str) -> str:
+    vals = {
+        "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
+        "{{PAGE_URL}}": esc(f"{site_url}media/"),
+        "{{DESCRIPTION}}": esc(f"Interviews, podcasts, news coverage and blog posts by {cfg['name']}."),
+        "{{NAV}}": page_nav("media", "../"), "{{BODY}}": media_body(media, blog),
+        "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
+        "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
+        "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/media/"),
+    }
+    for k, v in vals.items():
+        template = template.replace(k, v)
+    return template
+
+
+def demo_media() -> list[list[str]]:
+    rows = [["Title", "URL", "Publication or Website", "Published Date", "Publication Year"]]
+    outlets = ["Radiology Business", "AuntMinnie", "RSNA News", "Health Imaging", "Diagnostic Imaging", "DOTmed"]
+    notes = ["", " (podcast)", " (video)", " (interview)", " (webinar, speaker)", "", " (press release)", ""]
+    for i in range(26):
+        y = 2026 - i // 3
+        rows.append([f"Imaging informatics story number {i + 1}{notes[i % len(notes)]}", f"https://example.org/story/{i}",
+                     outlets[i % len(outlets)], f"{['Jan', 'Mar', 'Jun', 'Sep', 'Nov'][i % 5]} {1 + i % 27}, {y}", str(y)])
+    for i in range(7):
+        rows.append([f"Notes from the society chair, part {i + 1} (author)", f"https://example.org/blog/{i}",
+                     "Society Blog", f"{2026 - i // 2}-0{1 + i % 9}-15", ""])
+    rows.append(["Imaging informatics story number 1 (AuntMinnie repost)", "https://example.net/repost/1", "Repost Site", "", "2026"])
+    rows.append(["Title not recorded in FY16 review (Demo 1)", "https://example.org/x", "Demo", "", "2016"])
+    return rows
 
 
 def stats(items: list[dict], countries: dict[str, tuple[str, int]] | None = None) -> dict:
@@ -1330,7 +1502,13 @@ def sort_items(items: list[dict]) -> list[dict]:
 def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
-    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "impact.html", "about.html", "*.md"))
+    shutil.copytree(SITE, OUT, ignore=shutil.ignore_patterns("index.html", "404.html", "paper.html", "impact.html", "about.html", "media.html", "*.md"))
+    media, blog = cfg.get("_media") or ([], [])
+    media_on = bool(media or blog)
+    if media_on:
+        NAV_HIDE.discard("media")
+    else:
+        NAV_HIDE.add("media")
     items = sort_items(items)
     st = stats(items, cfg.get("_countries"))
     pub = [public_item(it) for it in items]
@@ -1363,7 +1541,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         "{{CONFIG}}": json.dumps(page_cfg).replace("</", "<\\/"),
         "{{NF_CONFIG}}": json.dumps({"goatcounter": counter, "prefix": cfg.get("goatcounter_prefix", "")}).replace("</", "<\\/"),
         "{{COUNT}}": str(st["total"]), "{{VERSION}}": (version := hashlib.sha1(json.dumps(payload).encode() + b"".join(
-            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "impact.html", "about.html", "../scripts/icons.json"))).hexdigest()[:8]),
+            (SITE / f).read_bytes() for f in ("style.css", "app.js", "cite.js", "paper.html", "impact.html", "about.html", "media.html", "../scripts/icons.json"))).hexdigest()[:8]),
     }
     for name in ("index.html", "404.html"):
         t = (SITE / name).read_text().replace("{{NAV}}", page_nav("home" if name == "index.html" else "", "" if name == "index.html" else "/"))
@@ -1389,8 +1567,14 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     (OUT / "about" / "index.html").write_text(about_page(
         items, st, cfg, site_url, (SITE / "about.html").read_text(), version, years,
         profiles_html(cfg, all_icons, root="../"), counter))
+    if media_on:
+        (OUT / "media").mkdir(exist_ok=True)
+        (OUT / "media" / "index.html").write_text(media_page(
+            media, blog, cfg, site_url, (SITE / "media.html").read_text(), version, years,
+            profiles_html(cfg, all_icons, root="../"), counter))
     today = date.today().isoformat()
-    urls = [site_url, f"{site_url}impact/", f"{site_url}about/"] + [f"{site_url}p/{it['id']}/" for it in pub]
+    urls = [site_url, f"{site_url}impact/", f"{site_url}about/"] + ([f"{site_url}media/"] if media_on else [])
+    urls += [f"{site_url}p/{it['id']}/" for it in pub]
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
         + "".join(f"<url><loc>{esc(u)}</loc><lastmod>{today}</lastmod></url>" for u in urls) + "</urlset>\n")
@@ -1765,6 +1949,7 @@ def main(argv=None) -> int:
         b = BytesIO()
         Image.new("RGB", (600, 800), (120, 132, 150)).save(b, "JPEG")
         cfg["_portrait"] = make_portrait(b.getvalue(), cfg["name"])
+        cfg["_media"] = parse_media(demo_media())
         write_site(items, cfg, site_url, demo=True)
         return 0
 
@@ -1772,6 +1957,8 @@ def main(argv=None) -> int:
     if args.rows:
         tabs = json.loads(args.rows.read_text())
         cfg["_bio"] = clean_bio(tabs.get(cfg.get("bio_tab", "About")))
+        if tabs.get(cfg.get("media_tab") or "Media"):
+            cfg["_media"] = parse_media(tabs[cfg.get("media_tab") or "Media"])
     else:
         sheet_id = google_id(os.environ.get("PUBS_SHEET_ID"))
         gs = google_session()
@@ -1786,6 +1973,14 @@ def main(argv=None) -> int:
         bio = read_bio(gs, sheet_id, cfg.get("bio_tab", "About"))
         if bio:
             cfg["_bio"] = bio
+        media_id = google_id(os.environ.get("PUBS_MEDIA_SHEET_ID"))
+        if media_id:
+            got = read_media(gs, media_id, cfg.get("media_tab", ""))
+            if got is not None:
+                cfg["_media"] = parse_media(got)
+                log(f"Media sheet: {len(cfg['_media'][0])} media items, {len(cfg['_media'][1])} blog posts")
+        else:
+            log("Media page: off (no PUBS_MEDIA_SHEET_ID secret)")
     recs = []
     for tab, kind in cfg["tabs"].items():
         got = parse_rows(tabs.get(tab, []), kind)

@@ -20,7 +20,7 @@ Also on the site:
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
-- **Pages in the top bar**: *Publications* (the list), *Impact* and *About*,
+- **Pages in the top bar**: *Publications* (the list), *Impact*, *Media* and *About*,
   like Work / Collections / About on the photo site. They appear on every page.
 - An **Impact report** page (`/impact/`). It's static, built each run, and holds
   everything numeric: output counts (publications, first and senior author, as
@@ -142,8 +142,26 @@ CV: `Smith A, Towbin AJ, Jones B`). A paper with none of these shows only its
 first author and you; those papers are listed under *Incomplete author lists*
 on the run's summary page.
 
+### Media page
+`/media/` lists news coverage, interviews, podcasts and talks (*In the media*) and
+your own posts (*Blog posts*), from a second, private sheet (secret
+`PUBS_MEDIA_SHEET_ID`, shared with the service account as Viewer). It reads the
+first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
+(`Nov 11, 2026` or `2026-11-11`) and **Publication Year** (used when there's no date).
+- A title ending in **(author)** is a blog post; everything else is media.
+- A note in brackets at the end made only of words like *podcast, video,
+  webinar, speaker, interview, press release, newsletter, mentioned, repost*
+  is dropped from the shown title; those words (and the outlet, e.g. YouTube
+  or SIIMcast) set the type label and the type chips. Other brackets, like
+  *(RSNA 2025 interview)*, stay in the title.
+- Rows with the same title (a repost, or the same story on two sites) show
+  once, with **Also at** links. Rows marked *repost* never take the main link.
+- Rows without an http(s) link, and *Title not recorded…* rows, are skipped.
+- Without the secret, or if the sheet can't be read, there's no Media page or
+  link (the build log says why) and the rest of the site builds as usual.
+
 ## Privacy
-The sheet ID, the Drive folder ID and the Google key exist only as **GitHub
+The sheet IDs, the Drive folder ID and the Google key exist only as **GitHub
 repo secrets**. They are never in the code, the config, the logs or the built
 site. The site doesn't show Drive file names or IDs.
 
@@ -152,6 +170,7 @@ site. The site doesn't show Drive file names or IDs.
 | `GOOGLE_SERVICE_ACCOUNT` | the whole JSON key file of a Google service account |
 | `PUBS_SHEET_ID` | the long ID in the sheet's URL, between `/d/` and `/edit` |
 | `PUBS_DRIVE_FOLDER` | the ID at the end of the PDF folder's URL |
+| `PUBS_MEDIA_SHEET_ID` | the media sheet's ID (Media page; optional) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | same values as the photo site |
 
 ## One-time setup

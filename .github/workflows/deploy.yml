@@ -49,6 +49,7 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
           PUBS_SHEET_ID: ${{ secrets.PUBS_SHEET_ID }}
           PUBS_DRIVE_FOLDER: ${{ secrets.PUBS_DRIVE_FOLDER }}
+          PUBS_MEDIA_SHEET_ID: ${{ secrets.PUBS_MEDIA_SHEET_ID }}
           # Cloudflare R2 (same values as the photo site); allowed PDFs go to img.alextowbin.com/pubs/.
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
