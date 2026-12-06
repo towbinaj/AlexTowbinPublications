@@ -2033,6 +2033,8 @@ def report_media_links(dead: list[dict], env=os.environ) -> None:
         log("Media links: none broken")
         return
     warn(f"{len(dead)} media link(s) look broken (404 or site gone); they're left off the Media page. See the run summary.")
+    for r in dead:
+        log(f"  Broken: {r['title'][:90]} | {r['outlet'][:40]} | {r['url']}")
     path = env.get("GITHUB_STEP_SUMMARY")
     if path:
         def cell(x):
