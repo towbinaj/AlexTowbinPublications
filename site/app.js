@@ -272,12 +272,14 @@
 
   // Quick chips: Lead author, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text (owner asked, 2026-12-05;
   // Most cited, New and With trainees were dropped).
+  var quickClear = false;
   function renderQuick() {
     var box = $("quick"); if (!box) return;
     box.textContent = "";
     var chips = [];
-    // Shown only while "All selected →" is on: tap it to leave that view.
-    if (state.sel) chips.push(["Selected ×", true, function () { state.sel = false; }, "Selected publications only. Tap to show all publications"]);
+    // Every paper marked Featured (also reached from "All selected →").
+    if (ITEMS.some(function (it) { return it.featured; }))
+      chips.push(["Selected", state.sel, function () { state.sel = !state.sel; }]);
     var lead = state.role.length === 2 && state.role.indexOf("first") >= 0 && state.role.indexOf("senior") >= 0;
     if (ITEMS.some(function (it) { return it.role === "first" || it.role === "senior"; }))
       chips.push(["Lead author", lead, function () { state.role = lead ? [] : ["first", "senior"]; }]);
@@ -295,12 +297,20 @@
       chips.push(["100+ citations", state.c100, function () { state.c100 = !state.c100; }]);
     if (ITEMS.some(function (it) { return it.pdf; })) chips.push(["Full text", state.pdf.length === 1 && state.pdf[0] === "pdf",
       function () { state.pdf = state.pdf.length === 1 && state.pdf[0] === "pdf" ? [] : ["pdf"]; }]);
+    // "Clear all": first in the row whenever a search, filter or year range is on.
+    var hasClear = !!(activeCount() || state.q);
+    if (hasClear) {
+      var clr = el("button", "qchip qclear", "Clear all ×"); clr.type = "button";
+      clr.setAttribute("aria-label", "Clear all filters and search");
+      clr.addEventListener("click", resetAll);
+      box.appendChild(clr);
+    }
     chips.forEach(function (c) {
       var b = el("button", "qchip", c[0]); b.type = "button"; b.setAttribute("aria-pressed", String(c[1]));
-      if (c[3]) { b.title = c[3]; b.setAttribute("aria-label", c[3]); }
       b.addEventListener("click", function () { c[2](); update(true); });
       box.appendChild(b);
     });
+    if (hasClear !== quickClear) { quickClear = hasClear; box.scrollLeft = 0; }  // keep "Clear all" in view when it appears
   }
 
   function renderHist(list) {
