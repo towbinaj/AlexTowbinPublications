@@ -1408,6 +1408,27 @@ def read_media(gs: requests.Session, sheet_id: str, tab: str = "") -> list[list[
     return r.json().get("values", [])
 
 
+def read_verified(gs: requests.Session, sheet_id: str, tab: str = "Verified") -> set[str]:
+    """URLs the owner has checked by hand: column A of the media sheet's Verified tab (kept apart
+    from the main tab, whose extra columns get wiped when it's refreshed). Empty if there's no tab."""
+    r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/'{tab}'!A1:A5000",
+               params={"majorDimension": "ROWS"}, timeout=HTTP_TIMEOUT)
+    if r.status_code != 200:
+        return set()
+    return {safe_url(str(row[0]).strip()) for row in r.json().get("values", []) if row and safe_url(str(row[0]).strip())}
+
+
+def mark_verified(groups: tuple, urls: set[str]) -> int:
+    """Rows whose link (or an Also at link) is on the Verified tab count as Verified = Y."""
+    n = 0
+    for rows in groups:
+        for r in rows:
+            if not r.get("verified") and (r["url"] in urls or any(a["url"] in urls for a in r.get("also", []))):
+                r["verified"] = True
+                n += 1
+    return n
+
+
 def media_list(rows: list[dict], root: str = "../") -> str:
     out, year = [], "x"
     for r in rows:
@@ -2120,7 +2141,7 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
         for r in res[st]:
             log(f"  {label}: {r['title'][:90]} | {r['outlet'][:40]} | {r['url']}")
     for r in res.get("hidden", []):
-        log(f"  Hidden (page doesn't name you; mark Verified = Y to show it): {r['title'][:90]} | {r['url']}")
+        log(f"  Hidden (page doesn't name you; add the link to the Verified tab to show it): {r['title'][:90]} | {r['url']}")
     for r in res["yes"]:
         if r.get("via_archive"):
             log(f"  Confirmed from the Internet Archive copy: {r['title'][:90]} | {r['url']}")
@@ -2131,7 +2152,7 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
         rows = ["## Media pages to check", "", "Pages that load but don't contain your name are hidden from the Media page (unless the title "
                 "says \"not named\"); your name may be in a photo, video or audio only. Then pages that couldn't be "
                 "read (they block automated visits); those stay on the page.", "",
-                "Put Y in the sheet's Verified column once you've checked one; it won't be listed again.", "",
+                "Once you've checked one, paste its link into the sheet's Verified tab (column A); it will show and won't be listed again.", "",
                 "| Result | Title | Outlet | Link |", "|---|---|---|---|"]
         hidden = {r["url"] for r in res.get("hidden", [])}
         rows += [f"| {'Hidden: no mention' if r['url'] in hidden else label} | {cell(r['title'][:90])} | "
@@ -2491,6 +2512,8 @@ def main(argv=None) -> int:
             if got is not None:
                 cfg["_media"] = parse_media(got)
                 log(f"Media sheet: {len(cfg['_media'][0])} media items, {len(cfg['_media'][1])} blog posts")
+                ver = read_verified(gs, media_id, cfg.get("media_verified_tab", "Verified"))
+                log(f"Verified tab: {len(ver)} links, {mark_verified(cfg['_media'], ver)} more entries verified")
         else:
             log("Media page: off (no PUBS_MEDIA_SHEET_ID secret)")
     recs = []

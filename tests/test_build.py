@@ -878,3 +878,12 @@ def test_media_hides_wrong_links():
     keep, hidden = build.hide_unconfirmed_media(media, no)
     assert [r["title"] for r in hidden] == ["Wrong page"]
     assert sorted(r["url"] for r in keep) == ["https://example.org/f", "https://example.org/s", "https://example.org/v"]
+
+
+def test_media_verified_tab_marks_rows():
+    rows = [MEDIA_HEAD, ["A story", "https://example.org/a", "X", "2026-01-01", ""],
+            ["A story (repost)", "https://example.org/copy", "Y", "2026-01-02", ""],
+            ["Other", "https://example.org/b", "X", "2026-01-03", ""]]
+    groups = build.parse_media(rows)
+    assert build.mark_verified(groups, {"https://example.org/copy"}) == 1  # an Also at link counts
+    assert [r["title"] for r in groups[0] if r["verified"]] == ["A story"]
