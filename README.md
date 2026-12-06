@@ -180,11 +180,15 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
   (cached for days, like the paper links). A link that returns 404 or whose site is
   gone is left off the Media page and listed in the run summary; if an entry's main
   link is gone but an *Also at* link works, the entry moves to that link.
+  A link that redirects to the site's home page (the article was removed) counts as gone.
 - **Name check**: links not marked **Verified** are opened once and searched for the
   surname from `author_names`. Sites that turn away automated visits are read from the Internet Archive's latest copy instead. A page with the name is confirmed for good and never
   checked again. Pages without it, and pages that block automated visits, are listed
   in the run summary (rechecked every 30 days) until you check them yourself and put
   Y in the sheet's **Verified** column.
+  A page that loads but doesn't name you is **left off the Media page** (it's likely the
+  wrong link), unless its title says "not named" (research coverage you know doesn't
+  mention you) or it's marked Verified. Pages that block the check stay on the page.
 - **Videos for search engines**: each dated video is described in the page's
   structured data (schema.org VideoObject), so Google can list it with its thumbnail.
 - Optional columns: **Verified** (Y: you've confirmed the page is about you; the

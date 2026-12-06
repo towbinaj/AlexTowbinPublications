@@ -1268,6 +1268,7 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
                      "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
                      "yt": yt, "featured": yes(r.get("featured")), "nofeature": no(r.get("featured")),
                      "paper": paper_id(r.get("paper", "")), "verified": yes(r.get("verified")),
+                     "not_named": bool(re.search(r"\bnot named\b", title, flags=re.I)),
                      "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
     # Newest first, sheet order on ties; reposts last so the original keeps the main link.
     rows.sort(key=lambda x: x["sort"], reverse=True)
@@ -1279,6 +1280,7 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         if k in groups:
             g = groups[k]
             g["verified"] = g["verified"] or r["verified"]
+            g["not_named"] = g["not_named"] or r["not_named"]
             if r["url"] != g["url"] and all(r["url"] != a["url"] for a in g["also"]):
                 g["also"].append({"outlet": r["outlet"] or "another site", "url": r["url"]})
             continue
@@ -1948,7 +1950,16 @@ def link_status(url: str) -> str:
         return "unknown"
     if r.status_code in (404, 410):
         return "broken"
+    if r.status_code < 400 and moved_to_home(url, r.url):
+        return "broken"  # the article is gone and the site sends visitors to its home page
     return "ok" if r.status_code < 400 else "unknown"
+
+
+def moved_to_home(url: str, final: str) -> bool:
+    """True when a link to an article page ended up at a site's home page after redirects."""
+    from urllib.parse import urlparse
+    a, b = urlparse(url), urlparse(final or url)
+    return a.path.strip("/") != "" and b.path.strip("/") == "" and not b.query
 
 
 def check_links(items: list[dict], cache: "Cache", check=link_status, workers: int = 12) -> list[dict]:
@@ -1957,8 +1968,8 @@ def check_links(items: list[dict], cache: "Cache", check=link_status, workers: i
     urls = sorted({it["link"] for it in items if it.get("link")})
     status, todo = {}, []
     for u in urls:
-        st = cache.get(f"lk:{u}", LINK_OK_TTL)
-        if st == "broken" and cache.get(f"lk:{u}", LINK_BAD_TTL) is None:
+        st = cache.get(f"lk2:{u}", LINK_OK_TTL)
+        if st == "broken" and cache.get(f"lk2:{u}", LINK_BAD_TTL) is None:
             st = None  # re-check broken ones daily
         if st is None:
             todo.append(u)
@@ -1968,7 +1979,7 @@ def check_links(items: list[dict], cache: "Cache", check=link_status, workers: i
         with ThreadPoolExecutor(workers) as ex:
             for u, st in zip(todo, ex.map(check, todo)):
                 status[u] = st
-                cache.put(f"lk:{u}", st)
+                cache.put(f"lk2:{u}", st)
     return [it for it in items if it.get("link") and status.get(it["link"]) == "broken"]
 
 
@@ -2090,13 +2101,26 @@ def check_media_mentions(rows: list[dict], cache: "Cache", names: list[str], che
     return out
 
 
+def hide_unconfirmed_media(rows: list[dict], no_mention: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Leave out entries whose page loads but doesn't name the owner (owner's rule, 2026-12-06:
+    wrong links aren't shown), unless the sheet says Verified = Y or the title notes "not named"
+    (research coverage the owner knows doesn't mention them). Returns (kept, hidden)."""
+    bad = {r["url"] for r in no_mention}
+    keep, hidden = [], []
+    for r in rows:
+        (hidden if r["url"] in bad and not r.get("verified") and not r.get("not_named") else keep).append(r)
+    return keep, hidden
+
+
 def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
-    n = sum(len(v) for v in res.values())
+    n = sum(len(res[k]) for k in ("yes", "no", "blocked"))
     log(f"Media name check ({n} rows not marked Verified): {len(res['yes'])} have your name, {len(res['no'])} load "
         f"without it, {len(res['blocked'])} couldn't be read (blocked, sign-in or video pages)")
     for st, label in (("no", "No mention"), ("blocked", "Couldn't read")):
         for r in res[st]:
             log(f"  {label}: {r['title'][:90]} | {r['outlet'][:40]} | {r['url']}")
+    for r in res.get("hidden", []):
+        log(f"  Hidden (page doesn't name you; mark Verified = Y to show it): {r['title'][:90]} | {r['url']}")
     for r in res["yes"]:
         if r.get("via_archive"):
             log(f"  Confirmed from the Internet Archive copy: {r['title'][:90]} | {r['url']}")
@@ -2104,12 +2128,16 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
     if path and (res["no"] or res["blocked"]):
         def cell(x):
             return str(x).replace("|", "\\|").replace("\n", " ")
-        rows = ["## Media pages to check", "", "Pages that load but don't contain your name (it may be in a "
-                "photo, video or audio only), then pages that couldn't be read (they block automated visits).", "",
+        rows = ["## Media pages to check", "", "Pages that load but don't contain your name are hidden from the Media page (unless the title "
+                "says \"not named\"); your name may be in a photo, video or audio only. Then pages that couldn't be "
+                "read (they block automated visits); those stay on the page.", "",
                 "Put Y in the sheet's Verified column once you've checked one; it won't be listed again.", "",
                 "| Result | Title | Outlet | Link |", "|---|---|---|---|"]
-        rows += [f"| {label} | {cell(r['title'][:90])} | {cell(r['outlet'])} | {cell(r['url'])} |"
-                 for st, label in (("no", "No mention"), ("blocked", "Couldn't read")) for r in res[st]]
+        hidden = {r["url"] for r in res.get("hidden", [])}
+        rows += [f"| {'Hidden: no mention' if r['url'] in hidden else label} | {cell(r['title'][:90])} | "
+                 f"{cell(r['outlet'])} | {cell(r['url'])} |"
+                 for st, label in (("no", "No mention (shown: not named)"), ("blocked", "Couldn't read (shown)"))
+                 for r in res[st]]
         with open(path, "a") as f:
             f.write("\n".join(rows) + "\n")
 
@@ -2492,6 +2520,9 @@ def main(argv=None) -> int:
                 warn(f"Media link check skipped: {type(e).__name__}")
             try:
                 mentions = check_media_mentions(cfg["_media"][0] + cfg["_media"][1], cache, cfg["author_names"])
+                split = [hide_unconfirmed_media(x, mentions["no"]) for x in cfg["_media"]]
+                cfg["_media"] = tuple(k for k, _ in split)
+                mentions["hidden"] = [r for _, h in split for r in h]
             except Exception as e:
                 warn(f"Media mention check skipped: {type(e).__name__}")
             try:

@@ -860,3 +860,21 @@ def test_media_press_row_skips_own_channels():
     assert names == ["AuntMinnie", "DOTmed", "RSNA News", "Healio"] and "As featured in" in html
     assert build.media_press_html(rows, top=2) == ""  # needs at least 3 names
     assert "YouTube" in build.media_press_html(rows, skip=[])
+
+
+def test_media_hides_wrong_links():
+    assert build.moved_to_home("https://ex.org/news/story-1", "https://ex.org/")
+    assert build.moved_to_home("https://old.example.org/a/b", "https://www.new.example.com")
+    assert not build.moved_to_home("https://ex.org/news/1", "https://ex.org/news/1/")
+    assert not build.moved_to_home("https://www.2minutemedicine.com/?p=15413", "https://www.2minutemedicine.com/?p=15413")
+    assert not build.moved_to_home("https://ex.org/a", "https://ex.org/?p=7")
+    rows = [MEDIA_HEAD + ["Verified"],
+            ["Wrong page", "https://example.org/w", "X", "2026-01-01", "", ""],
+            ["Study coverage (research coverage, not named)", "https://example.org/s", "X", "2026-01-02", "", ""],
+            ["Checked by hand", "https://example.org/v", "X", "2026-01-03", "", "Y"],
+            ["Fine", "https://example.org/f", "X", "2026-01-04", "", ""]]
+    media, _ = build.parse_media(rows)
+    no = [r for r in media if r["url"] != "https://example.org/f"]
+    keep, hidden = build.hide_unconfirmed_media(media, no)
+    assert [r["title"] for r in hidden] == ["Wrong page"]
+    assert sorted(r["url"] for r in keep) == ["https://example.org/f", "https://example.org/s", "https://example.org/v"]
