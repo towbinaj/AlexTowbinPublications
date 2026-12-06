@@ -184,16 +184,16 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
 - **Name check**: links not marked **Verified** are opened once and searched for the
   surname from `author_names`. Sites that turn away automated visits are read from the Internet Archive's latest copy instead. A page with the name is confirmed for good and never
   checked again. Pages without it, and pages that block automated visits, are listed
-  in the run summary (rechecked every 30 days) until you check them yourself and paste
-  the link into the sheet's **Verified tab** (column A, one link per row; column B is
-  for your notes). A separate tab, because refreshing the main tab wipes any extra
-  columns. A Verified column with Y on the main tab still works too.
+  in the run summary (rechecked every 30 days) until you check them yourself and put
+  **Y** in the row's **Verified** column (F). The build remembers a Y by link, for
+  good, so it survives the column being wiped or the rows being re-sorted; put **N**
+  to take it back. The sheet's filter covers A:F, so sorting moves F with its row.
   A page that loads but doesn't name you is **left off the Media page** (it's likely the
   wrong link), unless its title says "not named" (research coverage you know doesn't
   mention you) or it's marked Verified. Pages that block the check stay on the page.
 - **Videos for search engines**: each dated video is described in the page's
   structured data (schema.org VideoObject), so Google can list it with its thumbnail.
-- Optional columns: **Verified** (Y: same as listing the link on the Verified tab), **Featured** (Y: only those rows are picked from, at random;
+- Optional columns: **Verified** (Y: you checked the page by hand; remembered by link even if later cleared; N undoes it), **Featured** (Y: only those rows are picked from, at random;
   N: never featured), **Paper** (the paper's CV number, e.g. `PR-123`: the row gets
   a *Read the paper* link and the paper's page lists the story under *In the news*), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture

@@ -1267,7 +1267,7 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
                      "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
                      "yt": yt, "featured": yes(r.get("featured")), "nofeature": no(r.get("featured")),
-                     "paper": paper_id(r.get("paper", "")), "verified": yes(r.get("verified")),
+                     "paper": paper_id(r.get("paper", "")), "verified": yes(r.get("verified")), "unverified": no(r.get("verified")),
                      "not_named": bool(re.search(r"\bnot named\b", title, flags=re.I)),
                      "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
     # Newest first, sheet order on ties; reposts last so the original keeps the main link.
@@ -1280,6 +1280,7 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         if k in groups:
             g = groups[k]
             g["verified"] = g["verified"] or r["verified"]
+            g["unverified"] = g["unverified"] or r["unverified"]
             g["not_named"] = g["not_named"] or r["not_named"]
             if r["url"] != g["url"] and all(r["url"] != a["url"] for a in g["also"]):
                 g["also"].append({"outlet": r["outlet"] or "another site", "url": r["url"]})
@@ -1408,22 +1409,21 @@ def read_media(gs: requests.Session, sheet_id: str, tab: str = "") -> list[list[
     return r.json().get("values", [])
 
 
-def read_verified(gs: requests.Session, sheet_id: str, tab: str = "Verified") -> set[str]:
-    """URLs the owner has checked by hand: column A of the media sheet's Verified tab (kept apart
-    from the main tab, whose extra columns get wiped when it's refreshed). Empty if there's no tab."""
-    r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/'{tab}'!A1:A5000",
-               params={"majorDimension": "ROWS"}, timeout=HTTP_TIMEOUT)
-    if r.status_code != 200:
-        return set()
-    return {safe_url(str(row[0]).strip()) for row in r.json().get("values", []) if row and safe_url(str(row[0]).strip())}
-
-
-def mark_verified(groups: tuple, urls: set[str]) -> int:
-    """Rows whose link (or an Also at link) is on the Verified tab count as Verified = Y."""
+def remember_verified(groups: tuple, cache: "Cache") -> int:
+    """Verified = Y is remembered by link, for good: if the column is later wiped or the rows are
+    re-sorted, a link checked once stays verified. Verified = N forgets it. Returns how many entries
+    were verified from memory (not marked in the sheet this run)."""
     n = 0
     for rows in groups:
         for r in rows:
-            if not r.get("verified") and (r["url"] in urls or any(a["url"] in urls for a in r.get("also", []))):
+            urls = [r["url"]] + [a["url"] for a in r.get("also", [])]
+            if r.get("verified"):
+                for u in urls:
+                    cache.put("vf:" + u, True)
+            elif r.get("unverified"):
+                for u in urls:
+                    cache.data.pop("vf:" + u, None)
+            elif any(cache.stale("vf:" + u) for u in urls):
                 r["verified"] = True
                 n += 1
     return n
@@ -2143,7 +2143,7 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
         for r in res[st]:
             log(f"  {label}: {r['title'][:90]} | {r['outlet'][:40]} | {r['url']}")
     for r in res.get("hidden", []):
-        log(f"  Hidden (page doesn't name you; add the link to the Verified tab to show it): {r['title'][:90]} | {r['url']}")
+        log(f"  Hidden (page doesn't name you; put Y in its Verified column to show it): {r['title'][:90]} | {r['url']}")
     for r in res["yes"]:
         if r.get("via_archive"):
             log(f"  Confirmed from the Internet Archive copy: {r['title'][:90]} | {r['url']}")
@@ -2154,7 +2154,7 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
         rows = ["## Media pages to check", "", "Pages that load but don't contain your name are hidden from the Media page (unless the title "
                 "says \"not named\"); your name may be in a photo, video or audio only. Then pages that couldn't be "
                 "read (they block automated visits); those stay on the page.", "",
-                "Once you've checked one, paste its link into the sheet's Verified tab (column A); it will show and won't be listed again.", "",
+                "Once you've checked one, put Y in its Verified column (F); it will show and won't be listed again, even if the column is later wiped.", "",
                 "| Result | Title | Outlet | Link |", "|---|---|---|---|"]
         hidden = {r["url"] for r in res.get("hidden", [])}
         rows += [f"| {'Hidden: no mention' if r['url'] in hidden else label} | {cell(r['title'][:90])} | "
@@ -2514,8 +2514,6 @@ def main(argv=None) -> int:
             if got is not None:
                 cfg["_media"] = parse_media(got)
                 log(f"Media sheet: {len(cfg['_media'][0])} media items, {len(cfg['_media'][1])} blog posts")
-                ver = read_verified(gs, media_id, cfg.get("media_verified_tab", "Verified"))
-                log(f"Verified tab: {len(ver)} links, {mark_verified(cfg['_media'], ver)} more entries verified")
         else:
             log("Media page: off (no PUBS_MEDIA_SHEET_ID secret)")
     recs = []
@@ -2529,6 +2527,9 @@ def main(argv=None) -> int:
     cache = Cache()
     items = enrich(recs, cfg, cache, args.offline)
     n_new = mark_new(items, cache)
+    if cfg.get("_media"):
+        log(f"Verified: {remember_verified(cfg['_media'], cache)} entries remembered from earlier runs "
+            "(Verified = Y is kept by link even if the column is wiped; N forgets it)")
     log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")
     broken = None
     dead_media = mentions = None

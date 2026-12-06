@@ -880,10 +880,24 @@ def test_media_hides_wrong_links():
     assert sorted(r["url"] for r in keep) == ["https://example.org/f", "https://example.org/s", "https://example.org/v"]
 
 
-def test_media_verified_tab_marks_rows():
-    rows = [MEDIA_HEAD, ["A story", "https://example.org/a", "X", "2026-01-01", ""],
-            ["A story (repost)", "https://example.org/copy", "Y", "2026-01-02", ""],
-            ["Other", "https://example.org/b", "X", "2026-01-03", ""]]
-    groups = build.parse_media(rows)
-    assert build.mark_verified(groups, {"https://example.org/copy"}) == 1  # an Also at link counts
-    assert [r["title"] for r in groups[0] if r["verified"]] == ["A story"]
+def test_media_verified_is_remembered_by_link(tmp_path):
+    head = MEDIA_HEAD + ["Verified"]
+    cache = build.Cache(tmp_path / "m.json", now=1000)
+    first = build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", "Y"],
+                               ["Other", "https://example.org/b", "X", "2026-01-03", "", ""]])
+    assert build.remember_verified(first, cache) == 0
+    # The column is wiped (or the rows re-sorted): the checked link stays verified.
+    wiped = build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", ""],
+                               ["Other", "https://example.org/b", "X", "2026-01-03", "", ""]])
+    assert build.remember_verified(wiped, cache) == 1
+    assert [r["title"] for r in wiped[0] if r["verified"]] == ["A story"]
+    # N forgets it.
+    build.remember_verified(build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", "N"]]), cache)
+    again = build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", ""]])
+    assert build.remember_verified(again, cache) == 0 and not again[0][0]["verified"]
+    # A link checked once also counts when it later shows up as an Also at link.
+    cache.put("vf:https://example.org/copy", True)
+    grouped = build.parse_media([head, ["A story", "https://example.org/a2", "X", "2026-01-01", "", ""],
+                                 ["A story (repost)", "https://example.org/copy", "Y", "2026-01-02", "", ""]])
+    assert build.remember_verified(grouped, cache) == 1
+
