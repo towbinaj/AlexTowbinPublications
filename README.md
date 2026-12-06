@@ -161,8 +161,9 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
   YouTube link (newest first, up to 12). Videos play on the page (YouTube's
   privacy-enhanced player, loaded only when tapped). Below, the full year list
   with search and type chips; *Blog posts* is the list only.
-- Optional columns: **Featured** (Y; picks the big card, newest if several,
-  otherwise the newest item), **Quote** (shown on the featured card in quotes;
+- The featured card is a **random item from the past year** (if there's none, a
+  random one from the year before the newest item). It changes once a day.
+- Optional columns: **Featured** (Y; only those rows are picked from, at random), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture
   for the featured card; otherwise the video's thumbnail or the article's own
   preview image).

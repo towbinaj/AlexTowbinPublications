@@ -1385,10 +1385,32 @@ def media_list(rows: list[dict]) -> str:
     return "".join(out)
 
 
-def pick_featured(media: list[dict]) -> dict | None:
-    """The row marked Featured = Y (newest if several), else the newest media item."""
+def media_day(r: dict) -> date | None:
+    """The row's date (a year-only date counts as 1 January, a month-only one as the 1st)."""
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", r.get("sort", ""))
+    if not m or m.group(1) == "0000":
+        return None
+    y, mo, d = (int(x) for x in m.groups())
+    return date(y, mo or 1, d or 1)
+
+
+def pick_featured(media: list[dict], today: date | None = None) -> dict | None:
+    """The big card (owner's rule, 2026-12-06): a random item from the past year; if there is
+    none, a random item from the year before the newest one. Rows marked Featured = Y win
+    (random among them). The pick changes once a day (seeded by the date), so the card and its
+    picture stay the same across that day's builds."""
+    today = today or date.today()
+    rnd = random.Random(today.isoformat())
     marked = [r for r in media if r.get("featured")]
-    return (marked or media or [None])[0]
+    if marked:
+        return rnd.choice(marked)
+    dated = [(media_day(r), r) for r in media if media_day(r)]
+    if not dated:
+        return media[0] if media else None
+    newest = max(d for d, _ in dated)
+    end = today if (today - newest).days <= 365 else newest
+    pool = [r for d, r in dated if 0 <= (end - d).days <= 365]
+    return rnd.choice(pool)
 
 
 def media_watch(media: list[dict], limit: int = 12) -> list[dict]:

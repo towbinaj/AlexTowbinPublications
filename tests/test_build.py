@@ -708,7 +708,7 @@ def test_media_featured_watch_and_assets(tmp_path):
             ["A talk", "https://www.youtube.com/watch?v=s1VGV2UWJXw", "YouTube (Channel)", "2026-03-01", ""],
             ["Writing (author)", "https://example.org/blog", "Blog", "2026-01-01", ""]]
     media, blog = build.parse_media(rows)
-    assert build.pick_featured(media)["title"] == "Picked story"
+    assert build.pick_featured(media)["title"] == "Picked story"  # Featured = Y
     assert [v["yt"] for v in build.media_watch(media)] == ["s1VGV2UWJXw"]
     assert media[1]["kinds"] == ["Video"]  # YouTube link counts as a video
     calls = []
@@ -733,3 +733,19 @@ def test_media_featured_watch_and_assets(tmp_path):
     # no network/images: the page still builds, with a text-only featured card and plain video cards
     bare = build.media_body(media, blog, {})
     assert 'class="mfeat noimg"' in bare and "<img" not in bare
+
+
+def test_pick_featured_random_past_year():
+    from datetime import date
+    rows = [{"title": t, "sort": d, "featured": False} for t, d in
+            [("a", "2026-11-01"), ("b", "2026-03-00"), ("c", "2025-12-15"), ("old", "2024-01-01"), ("nodate", "0000-00-00")]]
+    today = date(2026, 12, 6)
+    picks = {build.pick_featured(rows, date(2026, 12, d))["title"] for d in range(1, 31)}
+    assert picks <= {"a", "b", "c"} and len(picks) > 1           # only the past year, and it varies by day
+    assert build.pick_featured(rows, today) is build.pick_featured(rows, today)  # same all day
+    stale = [r for r in rows if r["title"] in ("old", "nodate")] + [{"title": "older", "sort": "2023-06-01", "featured": False},
+                                                                  {"title": "ancient", "sort": "2019-01-01", "featured": False}]
+    assert {build.pick_featured(stale, date(2026, 12, d))["title"] for d in range(1, 31)} <= {"old", "older"}
+    rows[3]["featured"] = True
+    assert build.pick_featured(rows, today)["title"] == "old"      # Featured = Y wins
+    assert build.pick_featured([], today) is None
