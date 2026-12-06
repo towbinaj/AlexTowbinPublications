@@ -1187,7 +1187,8 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
 # A title ending in "(author)" is a blog post (owner asked, 2026-12-06); everything else is media.
 MEDIA_COLUMNS = {"title": "title", "url": "url", "publication or website": "outlet", "publication": "outlet",
                  "website": "outlet", "outlet": "outlet", "published date": "date", "date": "date",
-                 "publication year": "year", "year": "year"}
+                 "publication year": "year", "year": "year", "featured": "featured", "quote": "quote",
+                 "summary": "quote", "image": "image"}
 MEDIA_KINDS = [("Interview", r"\binterview"), ("Podcast", r"\bpodcast|siimcast"), ("Video", r"\bvideo\b|youtube"),
                ("Webinar", r"\bwebinar|virtual event"), ("Press release", r"press release"),
                ("Newsletter", r"newsletter|media brief")]
@@ -1213,6 +1214,13 @@ def media_date(v: str, year: str = "") -> tuple[str, str, int | None]:
         return f"{d.year}-00-00", str(d.year), d.year
     y = year_of(v, year or "")
     return (f"{y}-00-00", str(y), y) if y else ("0000-00-00", "", None)
+
+
+def youtube_id(url: str) -> str:
+    """The video ID of a youtube.com/watch, youtu.be, /shorts/ or /embed/ link, else ""."""
+    m = re.match(r"^https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)"
+                 r"([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])", url or "")
+    return m.group(1) if m else ""
 
 
 def media_key(title: str) -> str:
@@ -1241,8 +1249,13 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         hay = f"{title} {outlet}".lower()
         kinds = [k for k, rx in MEDIA_KINDS if re.search(rx, hay)]
         sort, label, year = media_date(r.get("date", ""), r.get("year", ""))
+        yt = youtube_id(url)
+        if yt and "Video" not in kinds:
+            kinds.append("Video")
         rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
-                     "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n})
+                     "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
+                     "yt": yt, "featured": yes(r.get("featured")),
+                     "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
     # Newest first, sheet order on ties; reposts last so the original keeps the main link.
     rows.sort(key=lambda x: x["sort"], reverse=True)
     rows.sort(key=lambda x: x["repost"])
@@ -1264,6 +1277,77 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         for x in ("repost", "n"):
             r.pop(x, None)
     return [r for r in out if not r["blog"]], [r for r in out if r["blog"]]
+
+
+def page_meta(html: str) -> dict:
+    """og:image / og:description (or twitter:/name= variants) from an article's HTML."""
+    out = {}
+    for tag in re.findall(r"<meta\b[^>]*>", html[:300_000], flags=re.I):
+        k = re.search(r'(?:property|name)\s*=\s*["\']([^"\']+)', tag, flags=re.I)
+        v = re.search(r'content\s*=\s*["\']([^"\']*)', tag, flags=re.I)
+        if not k or not v:
+            continue
+        key = k.group(1).lower()
+        for want, names in (("image", ("og:image", "og:image:url", "twitter:image")),
+                            ("desc", ("og:description", "description", "twitter:description"))):
+            if key in names and want not in out and v.group(1).strip():
+                out[want] = __import__("html").unescape(v.group(1).strip())
+    return out
+
+
+def media_image(data: bytes, size: tuple[int, int]) -> bytes | None:
+    """Center-crop to `size`'s shape, resize, re-encode as JPEG (drops all metadata)."""
+    from io import BytesIO
+    from PIL import Image, ImageOps
+    try:
+        im = Image.open(BytesIO(data))
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    except Exception:
+        return None
+    im = ImageOps.fit(im, size, Image.LANCZOS)
+    b = BytesIO()
+    im.save(b, "JPEG", quality=82, optimize=True, progressive=True)
+    return b.getvalue()
+
+
+def media_assets(media: list[dict], cache: "Cache", get=None) -> dict:
+    """Images for the Media page: the featured card's picture (sheet Image, else the video
+    thumbnail, else the article's preview image) and one thumbnail per video, all re-encoded
+    and served from this site. Page text (og:description) is cached for a week."""
+    get = get or (lambda u: http("GET", u, timeout=20))
+    files, out = {}, {"thumbs": {}}
+
+    def fetch(u):
+        r = get(u)
+        ok = r is not None and r.status_code == 200 and len(r.content) < 15_000_000
+        return r.content if ok else None
+
+    for v in media_watch(media):
+        data = fetch(f"https://i.ytimg.com/vi/{v['yt']}/hqdefault.jpg")
+        jpg = media_image(data, (480, 270)) if data else None
+        if jpg:
+            files[f"v/{v['yt']}.jpg"] = jpg
+            out["thumbs"][v["yt"]] = f"v/{v['yt']}.jpg"
+    f = pick_featured(media)
+    if f:
+        meta = cache.get("mf:" + f["url"], 7 * 86400)
+        if meta is None and not f["yt"]:
+            r = get(f["url"])
+            meta = page_meta(r.text) if r is not None and r.status_code == 200 and "html" in r.headers.get("content-type", "") else {}
+            cache.put("mf:" + f["url"], meta)
+        meta = meta or {}
+        src = f.get("image") or (f"https://i.ytimg.com/vi/{f['yt']}/maxresdefault.jpg" if f["yt"] else safe_url(meta.get("image", "")))
+        data = fetch(src) if src else None
+        if data is None and f["yt"]:
+            data = fetch(f"https://i.ytimg.com/vi/{f['yt']}/hqdefault.jpg")
+        jpg = media_image(data, (960, 540)) if data else None
+        if jpg:
+            files["featured.jpg"] = jpg
+            out["featured_img"] = "featured.jpg?v=" + hashlib.sha1(jpg).hexdigest()[:8]
+        if meta.get("desc"):
+            out["featured_desc"] = re.sub(r"\s+", " ", meta["desc"])[:260]
+    out["files"] = files
+    return out
 
 
 def read_media(gs: requests.Session, sheet_id: str, tab: str = "") -> list[list[str]] | None:
@@ -1301,19 +1385,65 @@ def media_list(rows: list[dict]) -> str:
     return "".join(out)
 
 
-def media_body(media: list[dict], blog: list[dict]) -> str:
+def pick_featured(media: list[dict]) -> dict | None:
+    """The row marked Featured = Y (newest if several), else the newest media item."""
+    marked = [r for r in media if r.get("featured")]
+    return (marked or media or [None])[0]
+
+
+def media_watch(media: list[dict], limit: int = 12) -> list[dict]:
+    """YouTube rows for the Watch row, newest first."""
+    return [r for r in media if r.get("yt")][:limit]
+
+
+def media_featured_html(f: dict, assets: dict) -> str:
+    img = ""
+    if assets.get("featured_img"):
+        img = (f'<a class="mfimg" href="{esc(f["url"])}" rel="noopener" tabindex="-1" aria-hidden="true">'
+               f'<img src="{esc(assets["featured_img"])}" alt="" width="960" height="540"></a>')
+    q = f.get("quote") or ""
+    summary = (f'<p class="mfq">“{esc(q.strip(chr(34) + "“”"))}”</p>' if q
+               else f'<p class="mfs">{esc(assets["featured_desc"])}</p>' if assets.get("featured_desc") else "")
+    when = f' · <time>{esc(f["date"])}</time>' if f.get("date") else ""
+    return (f'<article class="mfeat{" noimg" if not img else ""}">{img}<div class="mfbody"><p class="eyebrow">Featured</p>'
+            f'<h2 class="mft"><a href="{esc(f["url"])}" rel="noopener">{esc(f["title"])}</a></h2>{summary}'
+            f'<p class="mm"><span class="mo">{esc(f["outlet"])}</span>{when}</p></div></article>')
+
+
+def media_watch_html(vids: list[dict], assets: dict) -> str:
+    if not vids:
+        return ""
+    cards = []
+    for v in vids:
+        thumb = assets.get("thumbs", {}).get(v["yt"])
+        pic = (f'<img src="{esc(thumb)}" alt="" width="480" height="270" loading="lazy">' if thumb else "")
+        cards.append(f'<li class="mvid"><a class="mvplay" href="{esc(v["url"])}" rel="noopener" data-yt="{esc(v["yt"])}" '
+                     f'aria-label="Play video: {esc(v["title"])}">{pic}<span class="mvbtn" aria-hidden="true"></span></a>'
+                     f'<p class="mvt">{esc(v["title"])}</p><p class="mvo">{esc(v["outlet"])}'
+                     f'{" · " + esc(v["date"]) if v.get("date") else ""}</p></li>')
+    return (f'<section class="mwatch" aria-labelledby="h-watch"><h2 id="h-watch" class="msub">Watch</h2>'
+            f'<ul class="mvrow">{"".join(cards)}</ul></section>')
+
+
+def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) -> str:
+    assets = assets or {}
     secs = [("news", "In the media", media), ("blog", "Blog posts", blog)]
     secs = [s for s in secs if s[2]]
     tabs = "".join(f'<a href="#{sid}" class="mtab" data-s="{sid}">{label}<span class="cn">{len(rows)}</span></a>'
                    for sid, label, rows in secs)
-    out = [f'<nav class="mtabs" aria-label="Sections">{tabs}</nav>' if len(secs) > 1 else "",
-           '<div class="mtools" hidden><input type="search" id="msearch" placeholder="Search titles and outlets" '
-           'aria-label="Search media" autocomplete="off"><div class="quick" id="mkinds" role="group" aria-label="Type"></div>'
-           '<p class="count" id="mcount" aria-live="polite"></p></div>']
-    for sid, label, rows in secs:
+    out = [f'<nav class="mtabs" aria-label="Sections">{tabs}</nav>' if len(secs) > 1 else ""]
+    tools = ('<div class="mtools" hidden><input type="search" id="msearch" placeholder="Search titles and outlets" '
+             'aria-label="Search" autocomplete="off"><div class="quick" id="mkinds" role="group" aria-label="Type"></div>'
+             '<p class="count" id="mcount" aria-live="polite"></p></div>')
+    for i, (sid, label, rows) in enumerate(secs):
         kinds = [k for k, _ in MEDIA_KINDS if any(k in r["kinds"] for r in rows)]
-        out.append(f'<section class="msec" id="{sid}" aria-labelledby="h-{sid}" data-kinds="{esc("|".join(kinds))}">'
-                   f'<h2 id="h-{sid}">{label}</h2>{media_list(rows)}</section>')
+        top = ""
+        if sid == "news":
+            f = pick_featured(rows)
+            top = (media_featured_html(f, assets) if f else "") + media_watch_html(media_watch(rows), assets)
+        arch = f'<h2 class="msub{"" if top else " mfirst"}" id="h-{sid}-all">{"All coverage" if sid == "news" else "All posts"}</h2>'
+        out.append(f'<section class="msec" id="{sid}" aria-label="{label}" data-kinds="{esc("|".join(kinds))}">'
+                   f'{top}{arch}{tools if i == 0 else ""}<div class="march">{media_list(rows)}</div></section>')
     return "".join(out)
 
 
@@ -1323,7 +1453,7 @@ def media_page(media: list[dict], blog: list[dict], cfg: dict, site_url: str, te
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}media/"),
         "{{DESCRIPTION}}": esc(f"Interviews, podcasts, news coverage and blog posts by {cfg['name']}."),
-        "{{NAV}}": page_nav("media", "../"), "{{BODY}}": media_body(media, blog),
+        "{{NAV}}": page_nav("media", "../"), "{{BODY}}": media_body(media, blog, cfg.get("_media_assets")),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/media/"),
@@ -1334,7 +1464,7 @@ def media_page(media: list[dict], blog: list[dict], cfg: dict, site_url: str, te
 
 
 def demo_media() -> list[list[str]]:
-    rows = [["Title", "URL", "Publication or Website", "Published Date", "Publication Year"]]
+    rows = [["Title", "URL", "Publication or Website", "Published Date", "Publication Year", "Featured", "Quote", "Image"]]
     outlets = ["Radiology Business", "AuntMinnie", "RSNA News", "Health Imaging", "Diagnostic Imaging", "DOTmed"]
     notes = ["", " (podcast)", " (video)", " (interview)", " (webinar, speaker)", "", " (press release)", ""]
     for i in range(26):
@@ -1344,6 +1474,11 @@ def demo_media() -> list[list[str]]:
     for i in range(7):
         rows.append([f"Notes from the society chair, part {i + 1} (author)", f"https://example.org/blog/{i}",
                      "Society Blog", f"{2026 - i // 2}-0{1 + i % 9}-15", ""])
+    for i in range(5):
+        rows.append([f"Conversation on imaging leadership, episode {i + 1} (video)", f"https://www.youtube.com/watch?v=demo{i}abcdef"[:43],
+                     "YouTube (Demo Channel)", f"Oct {10 + i}, 2026", "2026"])
+    rows[3] += ["Y", "Removing friction from clinical workflows is the next big step for AI in imaging.",
+                "https://example.org/featured.jpg"]
     rows.append(["Imaging informatics story number 1 (AuntMinnie repost)", "https://example.net/repost/1", "Repost Site", "", "2026"])
     rows.append(["Title not recorded in FY16 review (Demo 1)", "https://example.org/x", "Demo", "", "2016"])
     return rows
@@ -1569,6 +1704,9 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         profiles_html(cfg, all_icons, root="../"), counter))
     if media_on:
         (OUT / "media").mkdir(exist_ok=True)
+        for name, data in (cfg.get("_media_assets") or {}).get("files", {}).items():
+            (OUT / "media" / name).parent.mkdir(parents=True, exist_ok=True)
+            (OUT / "media" / name).write_bytes(data)
         (OUT / "media" / "index.html").write_text(media_page(
             media, blog, cfg, site_url, (SITE / "media.html").read_text(), version, years,
             profiles_html(cfg, all_icons, root="../"), counter))
@@ -1950,6 +2088,14 @@ def main(argv=None) -> int:
         Image.new("RGB", (600, 800), (120, 132, 150)).save(b, "JPEG")
         cfg["_portrait"] = make_portrait(b.getvalue(), cfg["name"])
         cfg["_media"] = parse_media(demo_media())
+
+        def fake_get(url, n=[0]):  # placeholder pictures, no network
+            n[0] += 1
+            im = Image.new("RGB", (480, 360), (40 + 25 * (n[0] % 5), 70 + 18 * (n[0] % 4), 110 + 20 * (n[0] % 3)))
+            buf = BytesIO()
+            im.save(buf, "JPEG")
+            return type("R", (), {"status_code": 200, "content": buf.getvalue(), "text": "", "headers": {}})()
+        cfg["_media_assets"] = media_assets(cfg["_media"][0], Cache(path=Path("/nonexistent/x.json")), get=fake_get)
         write_site(items, cfg, site_url, demo=True)
         return 0
 
@@ -1990,6 +2136,13 @@ def main(argv=None) -> int:
         raise SystemExit("No publications found in the sheet (check the tab names in config.json).")
 
     cache = Cache()
+    if cfg.get("_media") and not args.offline:
+        try:
+            cfg["_media_assets"] = media_assets(cfg["_media"][0], cache)
+            a = cfg["_media_assets"]
+            log(f"Media images: featured {'yes' if a.get('featured_img') else 'none'}, {len(a['thumbs'])} video thumbnails")
+        except Exception as e:  # never fail the build over pictures
+            warn(f"Media images skipped: {type(e).__name__}")
     items = enrich(recs, cfg, cache, args.offline)
     n_new = mark_new(items, cache)
     log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")

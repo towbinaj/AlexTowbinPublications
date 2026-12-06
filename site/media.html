@@ -53,11 +53,25 @@
   </div>
 </footer>
 <script>
-  // Media page: section switch (#news / #blog), search and type chips. Without scripts both lists show in full.
+  // Media page: section switch (#news / #blog), search and type chips over the year lists, and
+  // videos that play in place (YouTube's privacy-enhanced player loads only on tap).
+  // Without scripts both lists show in full and video cards link to YouTube.
   (function () {
     var secs = [].slice.call(document.querySelectorAll(".msec")), tabs = [].slice.call(document.querySelectorAll(".mtab"));
     var tools = document.querySelector(".mtools"), q = document.getElementById("msearch"),
         chipBox = document.getElementById("mkinds"), count = document.getElementById("mcount");
+    document.querySelectorAll(".mvplay").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        var f = document.createElement("iframe");
+        f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(a.dataset.yt) + "?autoplay=1&rel=0";
+        f.title = a.getAttribute("aria-label").replace(/^Play video: /, "");
+        f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        f.allowFullscreen = true; f.className = "mvframe";
+        a.replaceWith(f);
+      });
+    });
     if (!secs.length || !tools) return;
     var cur = secs[0], kind = "";
     tools.hidden = false;
@@ -89,6 +103,7 @@
       var s = document.getElementById(id);
       cur = secs.indexOf(s) >= 0 ? s : secs[0]; kind = "";
       secs.forEach(function (x) { x.hidden = x !== cur; });
+      cur.insertBefore(tools, cur.querySelector(".march"));  // search sits just above the list
       tabs.forEach(function (t) { if (t.dataset.s === cur.id) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
       chips(); apply();
     }

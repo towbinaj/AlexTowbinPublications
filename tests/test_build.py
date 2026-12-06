@@ -680,3 +680,56 @@ def test_media_page_escapes_and_nav(tmp_path):
     build.NAV_HIDE.discard("media")
     assert '<a href="../media/" aria-current="page">Media</a>' in build.page_nav("media", "../")
     build.NAV_HIDE.add("media")
+
+
+def test_youtube_id_and_page_meta():
+    assert build.youtube_id("https://www.youtube.com/watch?v=s1VGV2UWJXw") == "s1VGV2UWJXw"
+    assert build.youtube_id("https://www.youtube.com/watch?feature=x&v=s1VGV2UWJXw#t=2") == "s1VGV2UWJXw"
+    assert build.youtube_id("https://youtu.be/s1VGV2UWJXw?t=3") == "s1VGV2UWJXw"
+    assert build.youtube_id("https://www.youtube.com/shorts/fdDHa09akTY") == "fdDHa09akTY"
+    assert build.youtube_id("https://example.org/watch?v=s1VGV2UWJXw") == ""
+    html = ('<meta property="og:image" content="https://example.org/a.jpg">'
+            '<meta content="Big &amp; bold" name="description"><meta property="og:description" content="">')
+    assert build.page_meta(html) == {"image": "https://example.org/a.jpg", "desc": "Big & bold"}
+
+
+def _jpeg(w=480, h=360):
+    from io import BytesIO
+    from PIL import Image
+    b = BytesIO()
+    Image.new("RGB", (w, h), (10, 20, 30)).save(b, "JPEG")
+    return b.getvalue()
+
+
+def test_media_featured_watch_and_assets(tmp_path):
+    rows = [MEDIA_HEAD + ["Featured", "Quote", "Image"],
+            ["Newest story", "https://example.org/new", "Paper", "2026-11-01", ""],
+            ["Picked story", "https://example.org/pick", "Journal", "2025-01-01", "", "Y", "A line I said.", ""],
+            ["A talk", "https://www.youtube.com/watch?v=s1VGV2UWJXw", "YouTube (Channel)", "2026-03-01", ""],
+            ["Writing (author)", "https://example.org/blog", "Blog", "2026-01-01", ""]]
+    media, blog = build.parse_media(rows)
+    assert build.pick_featured(media)["title"] == "Picked story"
+    assert [v["yt"] for v in build.media_watch(media)] == ["s1VGV2UWJXw"]
+    assert media[1]["kinds"] == ["Video"]  # YouTube link counts as a video
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        if url == "https://example.org/pick":
+            return type("R", (), {"status_code": 200, "headers": {"content-type": "text/html"}, "content": b"",
+                                  "text": '<meta property="og:image" content="https://example.org/p.jpg">'
+                                          '<meta property="og:description" content="Summary here">'})()
+        return type("R", (), {"status_code": 200, "headers": {}, "content": _jpeg(), "text": ""})()
+    a = build.media_assets(media, build.Cache(path=tmp_path / "c.json"), get=get)
+    assert a["thumbs"] == {"s1VGV2UWJXw": "v/s1VGV2UWJXw.jpg"} and "featured.jpg" in a["files"]
+    assert a["featured_img"].startswith("featured.jpg?v=") and a["featured_desc"] == "Summary here"
+    assert "https://i.ytimg.com/vi/s1VGV2UWJXw/hqdefault.jpg" in calls and "https://example.org/p.jpg" in calls
+    from io import BytesIO
+    from PIL import Image
+    assert Image.open(BytesIO(a["files"]["featured.jpg"])).size == (960, 540)
+    html = build.media_body(media, blog, a)
+    assert 'data-yt="s1VGV2UWJXw"' in html and "“A line I said.”" in html and "Featured" in html
+    assert html.count('class="mfeat') == 1 and 'src="featured.jpg?v=' in html
+    # no network/images: the page still builds, with a text-only featured card and plain video cards
+    bare = build.media_body(media, blog, {})
+    assert 'class="mfeat noimg"' in bare and "<img" not in bare
