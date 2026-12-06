@@ -1499,6 +1499,33 @@ def media_watch_html(vids: list[dict], assets: dict) -> str:
             f'<ul class="mvrow" data-shown="{WATCH_SHOWN}">{"".join(cards)}</ul></section>')
 
 
+def media_listen(media: list[dict]) -> list[dict]:
+    """Podcasts that aren't on YouTube (those play in Watch), newest first."""
+    return [r for r in media if "Podcast" in r["kinds"] and not r.get("yt")]
+
+
+WAVE_SVG = ('<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" '
+            'stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>')
+
+
+def media_listen_html(pods: list[dict]) -> str:
+    if not pods:
+        return ""
+    cards = "".join(
+        f'<li class="mpod"><a class="mpcard" href="{esc(p["url"])}" rel="noopener">'
+        f'<span class="mpico">{WAVE_SVG}</span><span class="mpshow">{esc(p["outlet"])}</span>'
+        f'<span class="mpt">{esc(p["title"])}</span>'
+        f'<span class="mpmeta">{esc(p["date"]) + " · " if p.get("date") else ""}Listen<span aria-hidden="true"> ↗</span></span></a></li>'
+        for p in pods)
+    return (f'<section class="mwatch" aria-labelledby="h-listen"><h2 id="h-listen" class="msub">Listen</h2>'
+            f'<ul class="mvrow mprow">{cards}</ul></section>')
+
+
+def featured_with_pictures(media: list[dict], assets: dict, today: date | None = None) -> list[dict]:
+    """The featured choices that have a picture (owner's rule, 2026-12-06: only feature items with images)."""
+    return [r for r in featured_pool(media, today) if assets.get("feat", {}).get(r["url"], {}).get("img")]
+
+
 def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) -> str:
     assets = assets or {}
     secs = [("news", "In the media", media), ("blog", "Blog posts", blog)]
@@ -1513,8 +1540,10 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None) 
         kinds = [k for k, _ in MEDIA_KINDS if any(k in r["kinds"] for r in rows)]
         top = ""
         if sid == "news":
-            f = pick_featured(rows)
-            top = (media_featured_html(f, assets, featured_pool(rows)) if f else "") + media_watch_html(media_watch(rows), assets)
+            pool = featured_with_pictures(rows, assets)
+            f = random.Random(date.today().isoformat()).choice(pool) if pool else None
+            top = ((media_featured_html(f, assets, pool) if f else "") + media_watch_html(media_watch(rows), assets)
+                   + media_listen_html(media_listen(rows)))
         arch = f'<h2 class="msub{"" if top else " mfirst"}" id="h-{sid}-all">{"All coverage" if sid == "news" else "All posts"}</h2>'
         out.append(f'<section class="msec" id="{sid}" aria-label="{label}" data-kinds="{esc("|".join(kinds))}">'
                    f'{top}{arch}{tools if i == 0 else ""}<div class="march">{media_list(rows)}</div></section>')
@@ -1545,6 +1574,9 @@ def demo_media() -> list[list[str]]:
         y = 2026 - i // 3
         rows.append([f"Imaging informatics story number {i + 1}{notes[i % len(notes)]}", f"https://example.org/story/{i}",
                      outlets[i % len(outlets)], f"{['Jan', 'Mar', 'Jun', 'Sep', 'Nov'][i % 5]} {1 + i % 27}, {y}", str(y)])
+    for i in range(4):
+        rows.append([f"Talking imaging informatics, episode {20 + i} (podcast)", f"https://example.org/pod/{i}",
+                     ["SIIMcast", "AJR Podcasts", "RadioGraphics Podcast", "healthsystemCIO"][i], f"2026-0{2 + i}-10", ""])
     for i in range(7):
         rows.append([f"Notes from the society chair, part {i + 1} (author)", f"https://example.org/blog/{i}",
                      "Society Blog", f"{2026 - i // 2}-0{1 + i % 9}-15", ""])
@@ -2216,7 +2248,8 @@ def main(argv=None) -> int:
         try:
             cfg["_media_assets"] = media_assets(cfg["_media"][0], cache)
             a = cfg["_media_assets"]
-            log(f"Media pictures: {sum(1 for e in a['feat'].values() if e.get('img'))} of {len(a['feat'])} featured choices, "
+            log(f"Media pictures: {sum(1 for e in a['feat'].values() if e.get('img'))} of {len(a['feat'])} past-year items "
+                f"(only those can be featured), "
                 f"{len(a['thumbs'])} video thumbnails ({len(media_watch(cfg['_media'][0]))} videos)")
         except Exception as e:  # never fail the build over pictures
             warn(f"Media images skipped: {type(e).__name__}")

@@ -738,7 +738,7 @@ def test_media_featured_watch_and_assets(tmp_path):
     assert html.count('class="mfeat') == 1 and f'src="{pick["img"]}"' in html
     # no network/images: the page still builds, with a text-only featured card and plain video cards
     bare = build.media_body(media, blog, {})
-    assert 'class="mfeat noimg"' in bare and "<img" not in bare
+    assert "mfeat" not in bare and "<img" not in bare  # only items with a picture are featured
 
 
 def test_pick_featured_random_past_year():
@@ -771,3 +771,15 @@ def test_media_watch_random_set_and_featured_choices(tmp_path):
     assert 'id="mfdata"' in card and card.count('"u": "https://youtu.be/') == len(pool) > 1
     tricky = dict(pool[0], title="</script><b>x")
     assert "</script><b>" not in build.media_featured_html(tricky, {}, [tricky, pool[1]]).split('id="mfdata">')[1].split("</script>")[0]
+
+
+def test_media_listen_row_and_featured_needs_picture():
+    rows = [MEDIA_HEAD,
+            ["Episode one (podcast)", "https://example.org/p1", "SIIMcast", "2026-05-01", ""],
+            ["On video too (podcast and video)", "https://www.youtube.com/watch?v=s1VGV2UWJXw", "Show", "2026-04-01", ""],
+            ["Plain story", "https://example.org/s", "Paper", "2026-06-01", ""]]
+    media, blog = build.parse_media(rows)
+    assert [p["title"] for p in build.media_listen(media)] == ["Episode one"]  # YouTube podcasts play in Watch
+    html = build.media_body(media, blog, {"feat": {"https://example.org/s": {"img": "f/x.jpg"}}})
+    assert 'id="h-listen"' in html and "Listen" in html and 'href="https://example.org/p1"' in html
+    assert html.count('class="mfeat') == 1 and "Plain story</a></h2>" in html  # the only item with a picture

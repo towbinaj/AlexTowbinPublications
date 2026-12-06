@@ -85,7 +85,10 @@ This repo will be **public** (GitHub Pages).
   mockup, 2026-12-06, worried 180 mixed items would look cluttered): *In the media*
   opens with one Featured card (random from the past year, else from the year before the newest item, a new pick on each visit from JSON in the page (`featured_pool`; no-JS fallback = the day's pick), owner asked 2026-12-06; sheet `Featured` = Y rows win; `Quote` / og:description;
   `Image` / video thumbnail / og:image) and a sideways-scrolling **Watch** row of a random 12 (`WATCH_SHOWN`) of all YouTube
-  links, reshuffled each visit, that play in place (youtube-nocookie, iframe only after a tap). No outlet filter,
+  links, reshuffled each visit, that play in place, then a **Listen** row (`media_listen`:
+  Podcast rows not on YouTube, text cards with a wave icon, link out; no embedded players,
+  hosts differ; owner OK'd 2026-12-06). Only items with a picture are featured
+  (`featured_with_pictures`, owner's rule 2026-12-06) (youtube-nocookie, iframe only after a tap). No outlet filter,
   no third-party images in the list. Pictures: `media_assets()` downloads, center-crops
   16:9 and re-encodes them into `media/` (no hotlinking), one blue soft-light tint; kept in `.cache/media` (Actions cache with meta.json) so each picture is downloaded once.
 - **Tags** (owner chose, 2026-12-04): one sheet column `Tags`, a multi-select

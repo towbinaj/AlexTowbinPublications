@@ -158,11 +158,14 @@ first tab: **Title**, **URL**, **Publication or Website**, **Published Date**
   once, with **Also at** links. Rows marked *repost* never take the main link.
 - Rows without an http(s) link, and *Title not recorded…* rows, are skipped.
 - **Top of *In the media***: one **Featured** card, then a **Watch** row of
-  12 YouTube videos picked at random on each visit from all of them. Videos play on the page (YouTube's
+  12 YouTube videos picked at random on each visit from all of them, then a
+  **Listen** row: matching cards (no pictures) for podcasts that aren't on
+  YouTube, newest first, each opening the episode. Podcasts on YouTube play in Watch. Videos play on the page (YouTube's
   privacy-enhanced player, loaded only when tapped). Below, the full year list
   with search and type chips; *Blog posts* is the list only.
-- The featured card is a **random item from the past year** (if there's none, a
+- The featured card is a **random item with a picture from the past year** (if there's none, a
   random one from the year before the newest item), picked again on each visit.
+- Only items with a picture are featured (none with a picture: no card).
 - Optional columns: **Featured** (Y; only those rows are picked from, at random), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture
   for the featured card; otherwise the video's thumbnail or the article's own
