@@ -192,7 +192,9 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
 - **Media and papers** (owner asked, 2026-12-07; nothing about media on the Impact
   page, decided 2026-12-06): the Paper column links a story to `p/<id>/`
   (*Read the paper*, *Research* type and chip, *In the news* on the paper's page
-  and badge in the list). The build only **suggests** links
+  and badge in the list). Paper can hold several CV numbers (`PR-38, PR-88`,
+  `paper_ids`); each paper counts the story (owner asked, 2026-12-07) and the row
+  reads *Read the papers: <journal year>, …*. The build only **suggests** links
   (`suggest_media_papers`, `paper_refs`: a DOI / PubMed / PMC link to the paper on
   the story's page, or its full title of 6+ words; `mp:` cache, a find kept for
   good, a miss retried after 30 days) in the run summary; the owner fills in the
