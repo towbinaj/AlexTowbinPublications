@@ -913,6 +913,17 @@
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(function (data) {
+    // A page the browser kept from before a site update (Home Screen apps keep pages for a
+    // long time) loads the new one, once per update, at an address no cache has seen.
+    if (data.code && CFG.code && data.code !== CFG.code) {
+      var key = "pubs-updated-" + data.code, done = false;
+      try { done = !!sessionStorage.getItem(key); sessionStorage.setItem(key, "1"); } catch (e) { done = true; }
+      if (!done) {
+        var q = new URLSearchParams(location.search); q.set("v", data.code);
+        location.replace(location.pathname + "?" + q.toString() + location.hash);
+        return;
+      }
+    }
     DATA = data;
     ITEMS = data.items || [];
     var ys = {};

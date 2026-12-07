@@ -225,6 +225,9 @@ Skipped on purpose: Altmetric/Dimensions badges (third-party tracking), live soc
   **16px or larger on phones**, or iPhone Safari zooms on tap. Hover colors only
   under `@media (hover:hover)` (sticky hover on iPhone).
 - Engine logic gets offline tests. Never hit the network in tests.
+- Stale pages: `pubs.json` and the page config carry the same `code` hash (index.html, app.js,
+  cite.js, style.css). A page kept from before an update (Home Screen apps keep pages long)
+  sees the mismatch and loads the new page once (`?v=<code>`, guarded by sessionStorage).
 - Low maintenance: no expiring tokens (the service-account key doesn't expire).
 - Update `README.md` (owner-facing) and this file when behavior or settings
   change.

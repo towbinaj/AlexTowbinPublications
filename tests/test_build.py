@@ -996,3 +996,11 @@ def test_media_story_about_two_papers_counts_for_both():
     html = build.media_list(media)
     assert ('Read the papers: <a href="../p/pr-38/">AJR 2017</a>, <a href="../p/pr-88/">Radiology 2016</a>' in html)
     assert 'href="../p/pr-38/">Read the paper</a>' in html  # one paper left: the usual link
+
+
+def test_page_and_data_share_the_code_version(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "OUT", tmp_path / "out")
+    cfg = build.load_config()
+    build.write_site(build.demo_items(3, cfg["author_names"]), cfg, "https://example.org/", demo=True)
+    code = json.loads((tmp_path / "out" / "pubs.json").read_text())["code"]
+    assert re.fullmatch(r"[0-9a-f]{8}", code) and f'"code": "{code}"' in (tmp_path / "out" / "index.html").read_text()

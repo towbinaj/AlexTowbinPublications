@@ -1912,6 +1912,10 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     payload = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "demo": demo,
                "stats": st, "topics": topics, "topic_colors": {t: colors[t] for t in topics if t in colors},
                "items": pub}
+    # The page's code version, also in pubs.json (always fetched fresh): a page a browser kept
+    # from before an update sees the mismatch and loads the new page once.
+    code = hashlib.sha1(b"".join((SITE / f).read_bytes() for f in ("index.html", "app.js", "cite.js", "style.css"))).hexdigest()[:8]
+    payload["code"] = code
     (OUT / "pubs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     if demo:
         (OUT / "pdf").mkdir(exist_ok=True)
@@ -1926,7 +1930,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     used = {ICON_FOR.get(p["name"].lower()) for p in profiles}
     icons = {k: v for k, v in all_icons.items() if k in used}
     page_cfg = {"name": cfg["name"], "sites": cfg.get("sites", []), "home_url": cfg.get("home_url", ""),
-                "profiles": profiles, "icons": icons, "goatcounter": counter, "goatcounter_prefix": cfg.get("goatcounter_prefix", "")}
+                "profiles": profiles, "icons": icons, "goatcounter": counter, "goatcounter_prefix": cfg.get("goatcounter_prefix", ""), "code": code}
     desc = cfg.get("description", "")
     subs = {
         "{{TITLE}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),
