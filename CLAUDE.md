@@ -193,6 +193,15 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   `NPR-`) links the row to `p/<id>/` and adds *In the news* there
   (`paper_news_html`).
 
+## Ideas for later (owner may ask; not started)
+Suggested 2026-12-07; the owner said maybe later:
+1. Talks page (invited lectures, keynotes, grand rounds) from a sheet tab, like Media.
+2. Honors and current roles on About, from the About tab.
+3. Optional plain-language *Summary* column for selected papers (details, paper page, meta description).
+4. Fill `config.json` `sites` (Photography + Publications) so the sites link to each other.
+5. *Download CV* on About from a PDF in the Drive folder (only if the owner wants the CV public).
+Skipped on purpose: Altmetric/Dimensions badges (third-party tracking), live social feeds (expiring tokens), contact form.
+
 ## Conventions
 - Plain HTML/CSS/JS, no framework or build step. Render data with
   `textContent` only; treat sheet data as untrusted. Respect
