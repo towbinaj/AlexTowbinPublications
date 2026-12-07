@@ -597,6 +597,12 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 .pnews li { padding: 6px 0; }
 .pnews a { color: var(--ink); font-weight: 500; }
 .pnm { display: block; font-size: 13.5px; color: var(--muted); font-style: italic; }
+.dnews { margin: 16px 0 4px; }
+.dnews h4 { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 8px; }
+.dnews ul { list-style: none; margin: 0; padding: 0; }
+.dnews li { padding: 5px 0; }
+.dnews a { color: var(--ink); font-weight: 500; }
+@media (hover: hover) { .dnews a:hover { color: var(--accent); } }
 /* Listen: podcast cards, no pictures */
 .mprow { grid-auto-columns: 240px; }
 .mpcard { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 158px; box-sizing: border-box; padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color .15s; }

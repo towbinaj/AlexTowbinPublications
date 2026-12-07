@@ -124,7 +124,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   Top 1%, 100+ citations, Full text. Most cited / New / With trainees chips were
   removed (2026-12-05); New badges and the Sort menu stay. *In the news* chip
   (`?news=1`) and badge (2026-12-07): papers with stories in the media sheet's
-  Paper column (`news` count in pubs.json, from `link_media_papers`).
+  Paper column (`news` list of {t, o, d, u} in pubs.json, from `link_media_papers`),
+  listed under *In the news* in the expanded details (below the abstract).
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
   role* (between First and Senior author, same order on the Impact report).
 - New badges (first-seen dates in the cache as `_seen`, `NEW_DAYS` = 60) and

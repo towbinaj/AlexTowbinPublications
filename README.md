@@ -18,7 +18,8 @@ Also on the site:
   *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
 - **In the news** badges on papers that news stories are about (from the media
-  sheet's **Paper** column; the stories are listed on the paper's page), and an
+  sheet's **Paper** column; the stories are listed under *In the news* when you open a
+  paper, and on the paper's page), and an
   *In the news* quick filter (`?news=1`).
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed

@@ -466,7 +466,7 @@
     if ((it.topics || []).length) b.appendChild(el("span", "ttext", it.topics.slice(0, 2).join(" · ")));
     if (it.top) { var tp1 = el("span", "tag top", "Top " + it.top + "%"); tp1.title = "Among the most cited " + it.top + "% of papers in its field and year (OpenAlex)"; b.appendChild(tp1); }
     if (it.new) b.appendChild(el("span", "tag new", "New"));
-    if (it.news) { var nw = el("span", "tag news", "In the news"); nw.title = "Covered in " + it.news + " news stor" + (it.news === 1 ? "y" : "ies") + " (listed on the paper's page)"; b.appendChild(nw); }
+    if (it.news) { var nw = el("span", "tag news", "In the news"); nw.title = "Covered in " + it.news.length + " news stor" + (it.news.length === 1 ? "y" : "ies") + " (listed in the details)"; b.appendChild(nw); }
     if (it.trainee) { var tr = el("span", "tag trainee", "Mentor"); tr.title = "Written with a trainee I mentored"; b.appendChild(tr); }
     if (it.kind === "other") b.appendChild(el("span", "tag other", "Other"));
     if (it.status && /epub|ahead|press|accepted/i.test(it.status)) b.appendChild(el("span", "tag warn", "Ahead of print"));
@@ -564,6 +564,24 @@
       d.appendChild(ab);
     } else {
       d.appendChild(el("p", "noabs", "No abstract available."));
+    }
+
+    // Stories about this paper, from the media sheet's Paper column (owner asked, 2026-12-07).
+    if ((it.news || []).length) {
+      var nw = el("section", "dnews");
+      nw.appendChild(el("h4", null, "In the news"));
+      var ul = el("ul");
+      it.news.forEach(function (n) {
+        var li = el("li"), href = /^https?:\/\//.test(n.u || "") ? n.u : "";
+        if (href) {
+          var a = el("a", null, n.t); a.href = href; a.rel = "noopener"; a.target = "_blank";
+          li.appendChild(a);
+        } else li.appendChild(el("span", null, n.t));
+        li.appendChild(el("span", "pnm", n.o + (n.d ? " · " + n.d : "")));
+        ul.appendChild(li);
+      });
+      nw.appendChild(ul);
+      d.appendChild(nw);
     }
 
     if ((it.topics || []).length) {

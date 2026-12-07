@@ -1904,7 +1904,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     st = stats(items, cfg.get("_countries"))
     cfg["_news"] = link_media_papers(media, blog, {it["id"] for it in items}, {
         it["id"]: " ".join(str(x) for x in (it.get("journal"), it.get("year")) if x) for it in items})
-    pub = [public_item(it) | ({"news": len(cfg["_news"][it["id"]])} if it["id"] in cfg["_news"] else {})
+    pub = [public_item(it) | ({"news": [{"t": r["title"], "o": r["outlet"], "d": r.get("date", ""), "u": r["url"]}
+                                        for r in cfg["_news"][it["id"]]]} if it["id"] in cfg["_news"] else {})
            for it in items]
     topics = sorted({t for it in pub for t in it.get("topics", [])})
     colors = topic_colors(cfg.get("tags", []))

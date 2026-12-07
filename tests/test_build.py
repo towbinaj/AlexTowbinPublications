@@ -969,7 +969,8 @@ def test_media_paper_column_gives_news_badge_and_research_type(tmp_path, monkeyp
     build.write_site(items, cfg, "https://example.org/", demo=True)
     pubs = json.loads((tmp_path / "out" / "pubs.json").read_text())["items"]
     by = {p["id"]: p for p in pubs}
-    assert by["pr-1"]["news"] == 2 and "news" not in by["pr-2"]
+    assert [n["t"] for n in by["pr-1"]["news"]] == ["Story about a paper", "Another story"] and "news" not in by["pr-2"]
+    assert by["pr-1"]["news"][0] == {"t": "Story about a paper", "o": "AuntMinnie", "d": by["pr-1"]["news"][0]["d"], "u": "https://example.org/a"}
 
 
 def test_media_paper_column_is_remembered_by_link(tmp_path):
