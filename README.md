@@ -159,7 +159,14 @@ on the run's summary page.
 your own posts (*Blog posts*), from a second, private sheet (secret
 `PUBS_MEDIA_SHEET_ID`, shared with the service account as Viewer). It reads the
 first tab (*Tracker*), columns A–E, plus **Verified** (F) and **Paper** (G), which you
-fill in by hand: **Title**, **URL**, **Publication or Website**, **Published Date**
+fill in by hand, and **Role** (H), **Format** (I) and **Notes** (J):
+- **Role** *Author* = your own blog post; a role with *not named* (e.g. *Research coverage,
+  not named*) = a story you know doesn't name you; *Interviewed* sets the Interview type.
+- **Format** sets the type (Video, Podcast, Webinar, Press release, Newsletter…).
+- **Notes** is for you: it's never shown on the site. A note with *repost* keeps that row
+  from taking the main link.
+- **Verified** *Dead* or *Incorrect* leaves the row off the site (remembered by link too).
+- Older rows can still carry these as a bracket note at the end of the title. **Title**, **URL**, **Publication or Website**, **Published Date**
 (`Nov 11, 2026` or `2026-11-11`) and **Publication Year** (used when there's no date).
 - A title ending in **(author)** is a blog post; everything else is media.
 - A note in brackets at the end made only of words like *podcast, video,
@@ -210,7 +217,7 @@ fill in by hand: **Title**, **URL**, **Publication or Website**, **Published Dat
   in the run summary (rechecked every 30 days) until you check them yourself and put
   **Y** in the row's **Verified** column (F). The build remembers a Y by link, for
   good, so it survives the column being wiped or the rows being re-sorted; put **N**
-  to take it back. The sheet's filter covers A:G, so sorting moves F and G with their rows.
+  to take it back. The sheet's filter covers A:J, so sorting moves every column with its row.
   A page that loads but doesn't name you is **left off the Media page** (it's likely the
   wrong link), unless its title says "not named" (research coverage you know doesn't
   mention you) or it's marked Verified. Pages that block the check stay on the page.

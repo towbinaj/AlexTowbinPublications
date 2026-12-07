@@ -158,7 +158,12 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   not a subdomain). Source: the private media sheet's first tab, *Tracker*
   (`read_media`, `parse_media`): Title, URL, Publication or Website, Published
   Date, Publication Year, plus Verified (F) and Paper (G), which the owner fills
-  in by hand, and optional Featured, Quote, Image.
+  in by hand, Role (H), Format (I), Notes (J) (owner moved the title notes there,
+  2026-12-07: Role *Author* = blog post, a role with *not named* = not_named,
+  *Interviewed* → Interview type; Format → types; Notes is read for *repost* only
+  and **never published**), and optional Featured, Quote, Image. Verified *Dead* /
+  *Incorrect* (`MEDIA_BAD`) leaves a row off the site, remembered by link like Y
+  (`media_marked_bad`, `vf:` = "bad"). The sheet's filter covers A:J.
 - Two parts, *In the media* and *Blog posts* (title ends in "(author)"),
   switched by `#news` / `#blog`. Same-title rows merge into one entry with
   *Also at* links. "Title not recorded…" rows and rows without an http(s) link
@@ -188,8 +193,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
     **one column on the main tab** (owner rejected a separate tab as "too
     complex"). Whatever refreshes the sheet rewrites A:E and has wiped F, so a Y
     is remembered by link in the cache for good (`remember_verified`, `vf:`
-    keys); N forgets it. The sheet's basic filter covers A:G so sorting keeps F and G
-    with their rows.
+    keys); N forgets it. The sheet's basic filter covers A:J so sorting keeps every column
+    with its row.
 - **Media and papers** (owner asked, 2026-12-07; nothing about media on the Impact
   page, decided 2026-12-06): the Paper column links a story to `p/<id>/`
   (*Read the paper*, *Research* type and chip, *In the news* on the paper's page

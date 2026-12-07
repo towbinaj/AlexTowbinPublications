@@ -1189,7 +1189,10 @@ MEDIA_COLUMNS = {"title": "title", "url": "url", "publication or website": "outl
                  "website": "outlet", "outlet": "outlet", "published date": "date", "date": "date",
                  "publication year": "year", "year": "year", "featured": "featured", "quote": "quote",
                  "summary": "quote", "image": "image", "paper": "paper", "cv #": "paper", "cv number": "paper",
-                 "verified": "verified", "checked": "verified"}
+                 "verified": "verified", "checked": "verified", "role": "role", "format": "format",
+                 "type": "format", "notes": "notes", "note": "notes"}
+# Verified column values that mean "don't show this row" (owner marks dead or wrong links by hand).
+MEDIA_BAD = {"dead", "incorrect", "wrong", "broken", "hide"}
 MEDIA_KINDS = [("Interview", r"\binterview"), ("Podcast", r"\bpodcast|siimcast"), ("Video", r"\bvideo\b|youtube"),
                ("Webinar", r"\bwebinar|virtual event"), ("Press release", r"press release"),
                ("Newsletter", r"newsletter|media brief")]
@@ -1267,19 +1270,25 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         words = set(re.findall(r"[a-z]+", note))
         shown = title[:m.start()].strip() if m and words and words <= MEDIA_NOTE_WORDS else title
         shown = re.sub(r"^VIDEO:\s*", "", shown, flags=re.I) or shown
+        if r.get("verified", "").strip().lower() in MEDIA_BAD:
+            continue  # marked Dead / Incorrect in the Verified column
         outlet = re.sub(r"\s+", " ", r.get("outlet", ""))[:120]
-        hay = f"{title} {outlet}".lower()
+        # Role / Format / Notes columns (2026-12-07) carry what the title notes used to; Notes is
+        # read for "repost" only and never published (like the publications sheet's Notes).
+        role, fmt, notes = (r.get(k, "").lower() for k in ("role", "format", "notes"))
+        hay = f"{title} {outlet} {fmt} {role if 'interview' in role else ''}".lower()
         kinds = [k for k, rx in MEDIA_KINDS if re.search(rx, hay)]
         sort, label, year = media_date(r.get("date", ""), r.get("year", ""))
         yt = youtube_id(url)
         if yt and "Video" not in kinds:
             kinds.append("Video")
         rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
-                     "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
+                     "kinds": kinds, "blog": "author" in words or role.strip() == "author",
+                     "repost": "repost" in words or "repost" in notes, "n": n,
                      "yt": yt, "featured": yes(r.get("featured")), "nofeature": no(r.get("featured")),
                      "papers": paper_ids(r.get("paper", "")),
                      "nopaper": (r.get("paper") or "").strip().lower() in {"none", "no", "n", "-"}, "verified": yes(r.get("verified")), "unverified": no(r.get("verified")),
-                     "not_named": bool(re.search(r"\bnot named\b", title, flags=re.I)),
+                     "not_named": bool(re.search(r"\bnot named\b", f"{title} {role}", flags=re.I)),
                      "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
     # Newest first, sheet order on ties; reposts last so the original keeps the main link.
     rows.sort(key=lambda x: x["sort"], reverse=True)
@@ -1439,10 +1448,26 @@ def remember_papers(groups: tuple, cache: "Cache") -> int:
     return n
 
 
-def remember_verified(groups: tuple, cache: "Cache") -> int:
-    """Verified = Y is remembered by link, for good: if the column is later wiped or the rows are
-    re-sorted, a link checked once stays verified. Verified = N forgets it. Returns how many entries
-    were verified from memory (not marked in the sheet this run)."""
+def media_marked_bad(values: list[list[str]]) -> set[str]:
+    """Links whose Verified cell says Dead / Incorrect (those rows are never shown)."""
+    if not values:
+        return set()
+    head = [MEDIA_COLUMNS.get(_norm_header(h), "") for h in values[0]]
+    out = set()
+    for raw in values[1:]:
+        r = {k: str(raw[i]).strip() for i, k in enumerate(head) if k and i < len(raw)}
+        if r.get("verified", "").lower() in MEDIA_BAD and safe_url(r.get("url", "")):
+            out.add(safe_url(r["url"]))
+    return out
+
+
+def remember_verified(groups: tuple, cache: "Cache", bad=()) -> int:
+    """The Verified column is remembered by link, for good: if it's later wiped or the rows are
+    re-sorted, a link checked once stays verified (Y), and one marked Dead / Incorrect (`bad`)
+    stays hidden. N forgets either. Remembered-bad entries get r["bad"] (left off the page) and
+    remembered-bad Also at links are dropped. Returns how many entries were verified from memory."""
+    for u in bad:
+        cache.put("vf:" + u, "bad")
     n = 0
     for rows in groups:
         for r in rows:
@@ -1453,9 +1478,12 @@ def remember_verified(groups: tuple, cache: "Cache") -> int:
             elif r.get("unverified"):
                 for u in urls:
                     cache.data.pop("vf:" + u, None)
-            elif any(cache.stale("vf:" + u) for u in urls):
+            elif cache.stale("vf:" + r["url"]) == "bad":
+                r["bad"] = True
+            elif any(cache.stale("vf:" + u) is True for u in urls):
                 r["verified"] = True
                 n += 1
+            r["also"] = [a for a in r.get("also", []) if cache.stale("vf:" + a["url"]) != "bad"]
     return n
 
 
@@ -2677,6 +2705,8 @@ def main(argv=None) -> int:
             got = read_media(gs, media_id, cfg.get("media_tab", ""))
             if got is not None:
                 cfg["_media"] = parse_media(got)
+                cfg["_media_bad"] = media_marked_bad(got)
+                log(f"Media sheet: {len(cfg['_media_bad'])} links marked Dead or Incorrect in Verified (not shown)")
                 log(f"Media sheet: {len(cfg['_media'][0])} media items, {len(cfg['_media'][1])} blog posts")
         else:
             log("Media page: off (no PUBS_MEDIA_SHEET_ID secret)")
@@ -2692,8 +2722,12 @@ def main(argv=None) -> int:
     items = enrich(recs, cfg, cache, args.offline)
     n_new = mark_new(items, cache)
     if cfg.get("_media"):
-        log(f"Verified: {remember_verified(cfg['_media'], cache)} entries remembered from earlier runs "
-            "(Verified = Y is kept by link even if the column is wiped; N forgets it)")
+        log(f"Verified: {remember_verified(cfg['_media'], cache, cfg.pop('_media_bad', set()))} entries remembered "
+            "from earlier runs (Y, Dead and Incorrect are kept by link even if the column is wiped; N forgets)")
+        gone = sum(1 for x in cfg["_media"] for r in x if r.get("bad"))
+        cfg["_media"] = tuple([r for r in x if not r.get("bad")] for x in cfg["_media"])
+        if gone:
+            log(f"Verified: {gone} entries hidden because an earlier run saw them marked Dead or Incorrect")
         log(f"Paper links: {remember_papers(cfg['_media'], cache)} remembered from earlier runs "
             "(kept by link even if the column is wiped; none unlinks)")
     log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")

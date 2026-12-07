@@ -1004,3 +1004,33 @@ def test_page_and_data_share_the_code_version(tmp_path, monkeypatch):
     build.write_site(build.demo_items(3, cfg["author_names"]), cfg, "https://example.org/", demo=True)
     code = json.loads((tmp_path / "out" / "pubs.json").read_text())["code"]
     assert re.fullmatch(r"[0-9a-f]{8}", code) and f'"code": "{code}"' in (tmp_path / "out" / "index.html").read_text()
+
+
+def test_media_role_format_notes_columns_and_dead_marks(tmp_path):
+    head = MEDIA_HEAD + ["Verified", "Paper", "Role", "Format", "Notes"]
+    rows = [head,
+            ["My post", "https://example.org/post", "Society Blog", "2026-01-05", "", "Y", "", "Author", "", ""],
+            ["A podcast", "https://example.org/pod", "SIIMcast", "2026-01-04", "", "Y", "", "Speaker", "Podcast (video)", ""],
+            ["Study story", "https://example.org/study", "AuntMinnie", "2026-01-03", "", "", "", "Research coverage, not named", "", ""],
+            ["Talked to me", "https://example.org/int", "RSNA News", "2026-01-02", "", "Y", "", "Interviewed", "", "Name misspelled"],
+            ["Talked to me", "https://example.org/copy", "Virtus", "2026-01-02", "", "Y", "", "", "", "AuntMinnie repost"],
+            ["Gone page", "https://example.org/gone", "ACR", "2025-01-01", "", "Dead", "", "", "", ""],
+            ["Wrong page", "https://example.org/wrong", "ACR", "2025-01-01", "", "Incorrect", "", "", "", ""]]
+    media, blog = build.parse_media(rows)
+    assert [r["title"] for r in blog] == ["My post"]
+    by = {r["title"]: r for r in media}
+    assert set(by) == {"A podcast", "Study story", "Talked to me"}  # Dead / Incorrect rows aren't shown
+    assert by["A podcast"]["kinds"] == ["Podcast", "Video"] and by["Talked to me"]["kinds"] == ["Interview"]
+    assert by["Study story"]["not_named"] and by["Study story"]["kinds"] == []
+    assert by["Talked to me"]["url"] == "https://example.org/int" and by["Talked to me"]["also"][0]["url"] == "https://example.org/copy"
+    assert "Name misspelled" not in build.media_body(media, blog)  # Notes are never published
+    assert build.media_marked_bad(rows) == {"https://example.org/gone", "https://example.org/wrong"}
+    # Dead / Incorrect marks are remembered by link: after a wipe of the column the rows stay hidden.
+    cache = build.Cache(tmp_path / "m.json", now=1000)
+    build.remember_verified((media, blog), cache, build.media_marked_bad(rows))
+    wiped = [r[:5] + [""] + r[6:] for r in rows]
+    wiped[0] = head
+    m2, b2 = build.parse_media(wiped)
+    build.remember_verified((m2, b2), cache)
+    assert {r["title"] for r in m2 if r.get("bad")} == {"Gone page", "Wrong page"}
+    assert {r["title"] for r in m2 if r.get("verified")} == {"A podcast", "Talked to me"}
