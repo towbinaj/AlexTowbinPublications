@@ -1223,6 +1223,16 @@ def paper_id(v: str) -> str:
     return f"{m.group(1).lower()}-{int(m.group(2))}" if m else ""
 
 
+def paper_ids(v: str) -> list[str]:
+    """'PR-38, PR-88' / 'PR-38; npr 7' → ['pr-38', 'pr-88']: a story can be about more than one paper."""
+    out = []
+    for part in re.split(r"[,;/&]|\band\b", v or ""):
+        pid = paper_id(part)
+        if pid and pid not in out:
+            out.append(pid)
+    return out
+
+
 def outlet_group(outlet: str) -> str:
     """'YouTube (SIIM)' → 'YouTube', 'DOTmed (Spanish edition)' → 'DOTmed': one name per outlet."""
     return re.sub(r"\s*\([^()]*\)\s*$", "", outlet or "").strip() or outlet or "Other"
@@ -1267,7 +1277,7 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
                      "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
                      "yt": yt, "featured": yes(r.get("featured")), "nofeature": no(r.get("featured")),
-                     "paper": paper_id(r.get("paper", "")),
+                     "papers": paper_ids(r.get("paper", "")),
                      "nopaper": (r.get("paper") or "").strip().lower() in {"none", "no", "n", "-"}, "verified": yes(r.get("verified")), "unverified": no(r.get("verified")),
                      "not_named": bool(re.search(r"\bnot named\b", title, flags=re.I)),
                      "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
@@ -1418,12 +1428,13 @@ def remember_papers(groups: tuple, cache: "Cache") -> int:
     for rows in groups:
         for r in rows:
             key = "pp:" + r["url"]
-            if r.get("paper"):
-                cache.put(key, r["paper"])
+            if r.get("papers"):
+                cache.put(key, r["papers"])
             elif r.get("nopaper"):
                 cache.data.pop(key, None)
             elif cache.stale(key):
-                r["paper"] = cache.stale(key)
+                old = cache.stale(key)
+                r["papers"] = [old] if isinstance(old, str) else list(old)
                 n += 1
     return n
 
@@ -1459,8 +1470,13 @@ def media_list(rows: list[dict], root: str = "../") -> str:
         kinds = f'<span class="mk">{esc(" · ".join(r["kinds"]))}</span>' if r["kinds"] else ""
         when = f' · <time datetime="{esc(r["sort"].replace("-00", ""))}">{esc(r["date"])}</time>' if r["date"] else ""
         extra = []
-        if r.get("paper"):
-            extra.append(f'<a href="{root}p/{esc(r["paper"])}/">Read the paper</a>')
+        papers = r.get("papers") or []
+        if len(papers) == 1:
+            extra.append(f'<a href="{root}p/{esc(papers[0])}/">Read the paper</a>')
+        elif papers:
+            names = r.get("paper_labels") or {}
+            extra.append("Read the papers: " + ", ".join(
+                f'<a href="{root}p/{esc(p)}/">{esc(names.get(p) or p.upper())}</a>' for p in papers))
         if r["also"]:
             extra.append("Also at " + ", ".join(
                 f'<a href="{esc(a["url"])}" rel="noopener">{esc(a["outlet"])}</a>' for a in r["also"]))
@@ -1696,7 +1712,7 @@ def demo_media() -> list[list[str]]:
                      "YouTube (Demo Channel)", f"Oct {10 + i}, {2026 - i // 6}", ""])
     rows[3] += ["Y", "Removing friction from clinical workflows is the next big step for AI in imaging.",
                 "https://example.org/featured.jpg", "PR-1"]
-    rows[5] += ["", "", "", "PR-1"]
+    rows[5] += ["", "", "", "PR-1, PR-2"]
     rows.append(["Imaging informatics story number 1 (AuntMinnie repost)", "https://example.net/repost/1", "Repost Site", "", "2026"])
     rows.append(["Title not recorded in FY16 review (Demo 1)", "https://example.org/x", "Demo", "", "2016"])
     return rows
@@ -1852,16 +1868,23 @@ def sort_items(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda it: (-(it.get("year") or 0), it["kind"] != "peer", -it["n"]))
 
 
-def link_media_papers(media: list[dict], blog: list[dict], ids: set[str]) -> dict[str, list[dict]]:
-    """Media rows whose Paper column names a paper on the site → {paper id: rows}. Those media
-    rows get the *Research* type (a chip on the Media page). Unknown papers are dropped with a warning."""
+def link_media_papers(media: list[dict], blog: list[dict], ids, labels: dict | None = None) -> dict[str, list[dict]]:
+    """Media rows whose Paper column names papers on the site → {paper id: rows}; a story about
+    two papers counts for both. Those media rows get the *Research* type (a chip on the Media
+    page). Unknown papers are dropped with a warning. `labels` ({id: "Journal 2021"}) names the
+    papers when a story links to more than one."""
     news: dict[str, list[dict]] = {}
     for r in media + blog:
-        if r.get("paper") and r["paper"] not in ids:
-            warn(f"Media sheet: Paper {r['paper'].upper()} isn't on the site; link dropped ({r['title'][:60]})")
-            r["paper"] = ""
-        elif r.get("paper"):
-            news.setdefault(r["paper"], []).append(r)
+        keep = []
+        for pid in r.get("papers") or []:
+            if pid not in ids:
+                warn(f"Media sheet: Paper {pid.upper()} isn't on the site; link dropped ({r['title'][:60]})")
+            else:
+                keep.append(pid)
+                news.setdefault(pid, []).append(r)
+        r["papers"] = keep
+        if keep:
+            r["paper_labels"] = {p: (labels or {}).get(p, "") for p in keep}
             if not r.get("blog") and "Research" not in r["kinds"]:
                 r["kinds"].append("Research")
     return news
@@ -1879,7 +1902,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         NAV_HIDE.add("media")
     items = sort_items(items)
     st = stats(items, cfg.get("_countries"))
-    cfg["_news"] = link_media_papers(media, blog, {it["id"] for it in items})
+    cfg["_news"] = link_media_papers(media, blog, {it["id"] for it in items}, {
+        it["id"]: " ".join(str(x) for x in (it.get("journal"), it.get("year")) if x) for it in items})
     pub = [public_item(it) | ({"news": len(cfg["_news"][it["id"]])} if it["id"] in cfg["_news"] else {})
            for it in items]
     topics = sorted({t for it in pub for t in it.get("topics", [])})
@@ -2249,7 +2273,7 @@ def suggest_media_papers(rows: list[dict], papers: list[dict], cache: "Cache", f
     ids = {p["id"] for p in papers}
     todo, found = [], {}
     for r in rows:
-        if r.get("paper") or r.get("blog"):
+        if r.get("papers") or r.get("blog"):
             continue
         got = cache.get("mp:" + r["url"], 3650 * 86400)
         if got == [] and cache.get("mp:" + r["url"], 30 * 86400) is None:
@@ -2272,7 +2296,7 @@ def suggest_media_papers(rows: list[dict], papers: list[dict], cache: "Cache", f
     out = []
     for r in rows:
         got = [tuple(x) for x in found.get(r["url"]) or [] if x[0] in ids]
-        if got and not r.get("paper") and not r.get("blog"):
+        if got and not r.get("papers") and not r.get("blog"):
             out.append({"title": r["title"], "outlet": r["outlet"], "url": r["url"], "papers": got})
     return out
 

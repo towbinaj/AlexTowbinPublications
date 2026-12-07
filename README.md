@@ -190,7 +190,8 @@ fill in by hand: **Title**, **URL**, **Publication or Website**, **Published Dat
 - **Paper suggestions**: for stories with no Paper yet, each build looks on the story's
   page for a DOI or PubMed link to one of your papers, or the paper's full title, and
   lists likely matches in the run summary (*Media stories that look like they're about a
-  paper*). Nothing is linked until you put the CV number (e.g. `PR-123`) in column G.
+  paper*). Nothing is linked until you put the CV number (e.g. `PR-123`) in column G. A story
+  that matches two papers can take both (`PR-38, PR-88`): each paper gets the badge.
   A page is looked at once; one with no match is looked at again after 30 days. Like
   Verified, a Paper value is remembered by link even if the column is later cleared;
   write `none` to unlink a story.
@@ -215,7 +216,8 @@ fill in by hand: **Title**, **URL**, **Publication or Website**, **Published Dat
 - **Videos for search engines**: each dated video is described in the page's
   structured data (schema.org VideoObject), so Google can list it with its thumbnail.
 - Optional columns: **Verified** (Y: you checked the page by hand; remembered by link even if later cleared; N undoes it), **Featured** (Y: only those rows are picked from, at random;
-  N: never featured), **Paper** (column G; the paper's CV number, e.g. `PR-123`: the row gets
+  N: never featured), **Paper** (column G; the paper's CV number, e.g. `PR-123`, or several for a story about
+  more than one paper, e.g. `PR-38, PR-88`, and each of them counts: the row gets
   a *Read the paper* link and the *Research* type, the paper gets an *In the news* badge
   and its page lists the story; remembered by link, `none` unlinks), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture

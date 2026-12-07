@@ -795,7 +795,9 @@ def test_media_paper_links_outlets_dead_links_and_featured_n(tmp_path):
             ["Talk", "https://www.youtube.com/watch?v=s1VGV2UWJXw", "YouTube (SIIM)", "2026-02-01", ""],
             ["Gone story", "https://example.org/gone", "AuntMinnie", "2025-05-01", ""]]
     media, blog = build.parse_media(rows)
-    assert media[0]["paper"] == "pr-1" and media[0]["nofeature"]
+    assert media[0]["papers"] == ["pr-1"] and media[0]["nofeature"]
+    assert build.paper_ids("PR-38, PR-88") == ["pr-38", "pr-88"] and build.paper_ids("pr-1; NPR 7 and PR-1") == ["pr-1", "npr-7"]
+    assert build.paper_ids("none") == [] and build.paper_ids("") == []
     assert all(r["title"] != "Story about a paper" for r in build.featured_pool(media))  # Featured = N
     dead = build.check_media_links(media, build.Cache(path=tmp_path / "c.json"),
                                    check=lambda u: "broken" if "gone" in u else "ok")
@@ -922,7 +924,7 @@ def test_paper_refs_finds_links_and_titles():
 def test_suggest_media_papers_cached_and_skips_linked_rows(tmp_path):
     import time
     papers = [{"id": "pr-1", "doi": "10.1234/abc", "title": "t"}]
-    rows = [{"title": t, "url": f"https://example.org/{t}", "outlet": "X", "paper": p, "blog": b}
+    rows = [{"title": t, "url": f"https://example.org/{t}", "outlet": "X", "papers": [p] if p else [], "blog": b}
             for t, p, b in (("hit", "", False), ("miss", "", False), ("linked", "pr-1", False),
                             ("blog", "", True), ("blocked", "", False))]
     seen = []
@@ -945,7 +947,7 @@ def test_suggest_media_papers_cached_and_skips_linked_rows(tmp_path):
         cache.data[k]["t"] = time.time() - 40 * 86400
     build.suggest_media_papers(rows, papers, cache, fetch=fetch)
     assert seen == ["https://example.org/miss"]  # only misses are looked at again, after 30 days
-    rows[0]["paper"] = "pr-1"
+    rows[0]["papers"] = ["pr-1"]
     assert [s["title"] for s in build.suggest_media_papers(rows, papers, cache, fetch=fetch)] == ["blocked"]
 
 
@@ -975,7 +977,21 @@ def test_media_paper_column_is_remembered_by_link(tmp_path):
     cache = build.Cache(tmp_path / "m.json", now=1000)
     build.remember_papers(build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", "PR-4"]]), cache)
     wiped = build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", ""]])
-    assert build.remember_papers(wiped, cache) == 1 and wiped[0][0]["paper"] == "pr-4"
+    assert build.remember_papers(wiped, cache) == 1 and wiped[0][0]["papers"] == ["pr-4"]
     build.remember_papers(build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", "none"]]), cache)
     again = build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", ""]])
-    assert build.remember_papers(again, cache) == 0 and again[0][0]["paper"] == ""
+    assert build.remember_papers(again, cache) == 0 and again[0][0]["papers"] == []
+
+
+def test_media_story_about_two_papers_counts_for_both():
+    rows = [MEDIA_HEAD + ["Paper"],
+            ["Two-paper story", "https://example.org/a", "RSNA News", "2017-03-09", "", "PR-38, PR-88"],
+            ["Half-known story", "https://example.org/b", "DOTmed", "2017-01-01", "", "PR-38; PR-999"]]
+    media, blog = build.parse_media(rows)
+    news = build.link_media_papers(media, blog, {"pr-38", "pr-88"}, {"pr-38": "AJR 2017", "pr-88": "Radiology 2016"})
+    assert [r["title"] for r in news["pr-38"]] == ["Two-paper story", "Half-known story"]
+    assert [r["title"] for r in news["pr-88"]] == ["Two-paper story"]
+    assert media[1]["papers"] == ["pr-38"]  # the unknown paper is dropped, the known one kept
+    html = build.media_list(media)
+    assert ('Read the papers: <a href="../p/pr-38/">AJR 2017</a>, <a href="../p/pr-88/">Radiology 2016</a>' in html)
+    assert 'href="../p/pr-38/">Read the paper</a>' in html  # one paper left: the usual link
