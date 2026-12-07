@@ -14,9 +14,12 @@ Also on the site:
 - **Selected publications**: papers marked `Featured` = Y in the sheet (a random six
   show in the strip, new on each visit; "All selected →" lists every one (same as the *Selected* chip)),
   or the six most cited if none are marked.
-- **Quick filters** (Selected, Lead author = first or senior, Last 5 years, Top 10%, Top 1%, 100+ citations, Full text; sorting by citations is in *Sort*; a *Clear all ×* chip leads the row whenever anything is filtered), a
+- **Quick filters** (Selected, Lead author = first or senior, Last 5 years, Top 10%, Top 1%, In the news, 100+ citations, Full text; sorting by citations is in *Sort*; a *Clear all ×* chip leads the row whenever anything is filtered), a
   *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
+- **In the news** badges on papers that news stories are about (from the media
+  sheet's **Paper** column; the stories are listed on the paper's page), and an
+  *In the news* quick filter (`?news=1`).
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
@@ -92,8 +95,9 @@ A GitHub Action rebuilds the site every hour (best effort), on every push to
   (see [Media page](#media-page)).
 - **After a build:** the run's summary page (Actions → the run) lists anything
   to look at: broken paper and media links, media pages that don't seem to name
-  you (hidden until you put Y in *Verified*), and papers with incomplete author
-  lists.
+  you (hidden until you put Y in *Verified*), media stories that look like
+  they're about one of your papers (put its CV number in *Paper*), and papers
+  with incomplete author lists.
 - **Bio:** edit the sheet's *About* tab.
 - **Publish now:** open the repo's **Actions** tab, choose **Build & deploy
   site**, then **Run workflow**.
@@ -153,7 +157,8 @@ on the run's summary page.
 `/media/` lists news coverage, interviews, podcasts and talks (*In the media*) and
 your own posts (*Blog posts*), from a second, private sheet (secret
 `PUBS_MEDIA_SHEET_ID`, shared with the service account as Viewer). It reads the
-first tab (*Tracker*), columns A–E, plus **Verified** in column F: **Title**, **URL**, **Publication or Website**, **Published Date**
+first tab (*Tracker*), columns A–E, plus **Verified** (F) and **Paper** (G), which you
+fill in by hand: **Title**, **URL**, **Publication or Website**, **Published Date**
 (`Nov 11, 2026` or `2026-11-11`) and **Publication Year** (used when there's no date).
 - A title ending in **(author)** is a blog post; everything else is media.
 - A note in brackets at the end made only of words like *podcast, video,
@@ -180,6 +185,15 @@ first tab (*Tracker*), columns A–E, plus **Verified** in column F: **Title**, 
   YouTube). Your own channels, platforms and reposts are left out: `config.json`
   `press_skip` (names starting with any of them; default your department blog,
   Cincinnati Children's, YouTube, SIIM, PR Newswire, GlobeNewswire, Virtus, Vega).
+- **Research**: stories linked to one of your papers (the **Paper** column) get the
+  *Research* type, so the *Research* chip shows just those, each with *Read the paper*.
+- **Paper suggestions**: for stories with no Paper yet, each build looks on the story's
+  page for a DOI or PubMed link to one of your papers, or the paper's full title, and
+  lists likely matches in the run summary (*Media stories that look like they're about a
+  paper*). Nothing is linked until you put the CV number (e.g. `PR-123`) in column G.
+  A page is looked at once; one with no match is looked at again after 30 days. Like
+  Verified, a Paper value is remembered by link even if the column is later cleared;
+  write `none` to unlink a story.
 - **Filters** above the list: search, type chips, an outlet menu and a year menu
   (their counts follow the other filters, so every choice shows something), and
   *Clear all ×* when anything is set.
@@ -194,15 +208,16 @@ first tab (*Tracker*), columns A–E, plus **Verified** in column F: **Title**, 
   in the run summary (rechecked every 30 days) until you check them yourself and put
   **Y** in the row's **Verified** column (F). The build remembers a Y by link, for
   good, so it survives the column being wiped or the rows being re-sorted; put **N**
-  to take it back. The sheet's filter covers A:F, so sorting moves F with its row.
+  to take it back. The sheet's filter covers A:G, so sorting moves F and G with their rows.
   A page that loads but doesn't name you is **left off the Media page** (it's likely the
   wrong link), unless its title says "not named" (research coverage you know doesn't
   mention you) or it's marked Verified. Pages that block the check stay on the page.
 - **Videos for search engines**: each dated video is described in the page's
   structured data (schema.org VideoObject), so Google can list it with its thumbnail.
 - Optional columns: **Verified** (Y: you checked the page by hand; remembered by link even if later cleared; N undoes it), **Featured** (Y: only those rows are picked from, at random;
-  N: never featured), **Paper** (the paper's CV number, e.g. `PR-123`: the row gets
-  a *Read the paper* link and the paper's page lists the story under *In the news*), **Quote** (shown on the featured card in quotes;
+  N: never featured), **Paper** (column G; the paper's CV number, e.g. `PR-123`: the row gets
+  a *Read the paper* link and the *Research* type, the paper gets an *In the news* badge
+  and its page lists the story; remembered by link, `none` unlinks), **Quote** (shown on the featured card in quotes;
   otherwise the article's own one-line summary) and **Image** (an https picture
   for the featured card; otherwise the video's thumbnail or the article's own
   preview image).

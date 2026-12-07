@@ -901,3 +901,81 @@ def test_media_verified_is_remembered_by_link(tmp_path):
                                  ["A story (repost)", "https://example.org/copy", "Y", "2026-01-02", "", ""]])
     assert build.remember_verified(grouped, cache) == 1
 
+
+
+def test_paper_refs_finds_links_and_titles():
+    papers = [{"id": "pr-1", "doi": "10.1148/radiol.2021", "pmid": "", "pmcid": "", "title": "Short title"},
+              {"id": "pr-2", "doi": "", "pmid": "34567890", "pmcid": "", "title": "x"},
+              {"id": "pr-3", "doi": "", "pmid": "", "pmcid": "PMC1234567", "title": "x"},
+              {"id": "pr-4", "doi": "", "pmid": "", "pmcid": "",
+               "title": "Children Are Almost Invisible in Public Imaging Datasets: A Review"},
+              {"id": "pr-5", "doi": "10.1/none", "pmid": "1", "pmcid": "", "title": "Not on the page at all here"}]
+    page = ('<a href="https://doi.org/10.1148/RADIOL.2021).">paper</a> '
+            '<a href="https://pubmed.ncbi.nlm.nih.gov/34567890/">PubMed</a> PMC1234567 '
+            '<p>The study, <em>children are almost invisible in public imaging datasets</em> &mdash; a review, found…</p>')
+    got = build.paper_refs(page, papers)
+    assert got == [("pr-1", "DOI link"), ("pr-2", "PubMed link"), ("pr-3", "PubMed Central link"), ("pr-4", "paper title")]
+    assert build.paper_refs("", papers) == []
+    assert build.paper_refs("Short title", papers) == []  # titles under 6 words don't count
+
+
+def test_suggest_media_papers_cached_and_skips_linked_rows(tmp_path):
+    import time
+    papers = [{"id": "pr-1", "doi": "10.1234/abc", "title": "t"}]
+    rows = [{"title": t, "url": f"https://example.org/{t}", "outlet": "X", "paper": p, "blog": b}
+            for t, p, b in (("hit", "", False), ("miss", "", False), ("linked", "pr-1", False),
+                            ("blog", "", True), ("blocked", "", False))]
+    seen = []
+
+    def fetch(url):
+        seen.append(url)
+        if url.startswith("https://web.archive.org/"):
+            return "doi.org/10.1234/abc"
+        if url.endswith("/blocked"):
+            return None
+        return "doi.org/10.1234/abc" if url.endswith("/hit") else "nothing"
+    cache = build.Cache(path=tmp_path / "c.json")
+    got = build.suggest_media_papers(rows, papers, cache, fetch=fetch)
+    assert [(s["title"], s["papers"]) for s in got] == [("hit", [("pr-1", "DOI link")]), ("blocked", [("pr-1", "DOI link")])]
+    assert not any(u.endswith(("/linked", "/blog")) for u in seen)  # rows with a Paper, and blog posts, aren't fetched
+    assert "https://web.archive.org/web/2id_/https://example.org/blocked" in seen  # blocked: the archive copy
+    seen.clear()
+    assert len(build.suggest_media_papers(rows, papers, cache, fetch=fetch)) == 2 and not seen  # cached
+    for k in cache.data:
+        cache.data[k]["t"] = time.time() - 40 * 86400
+    build.suggest_media_papers(rows, papers, cache, fetch=fetch)
+    assert seen == ["https://example.org/miss"]  # only misses are looked at again, after 30 days
+    rows[0]["paper"] = "pr-1"
+    assert [s["title"] for s in build.suggest_media_papers(rows, papers, cache, fetch=fetch)] == ["blocked"]
+
+
+def test_media_paper_column_gives_news_badge_and_research_type(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "OUT", tmp_path / "out")
+    rows = [MEDIA_HEAD + ["Paper"],
+            ["Story about a paper", "https://example.org/a", "AuntMinnie", "2026-03-01", "", "PR-1"],
+            ["Another story", "https://example.org/b", "DOTmed", "2026-02-01", "", "pr-1"],
+            ["Unknown paper", "https://example.org/c", "DOTmed", "2026-01-01", "", "PR-999"],
+            ["Plain story", "https://example.org/d", "DOTmed", "2025-01-01", ""]]
+    media, blog = build.parse_media(rows)
+    news = build.link_media_papers(media, blog, {"pr-1", "pr-2"})
+    assert list(news) == ["pr-1"] and len(news["pr-1"]) == 2
+    assert [r["kinds"] for r in media] == [["Research"], ["Research"], [], []]
+    html = build.media_body(media, blog)
+    assert 'data-kinds="Research"' in html and 'data-k="research"' in html
+    cfg = dict(build.load_config(), _media=(media, blog))
+    items = build.demo_items(3, cfg["author_names"])
+    build.write_site(items, cfg, "https://example.org/", demo=True)
+    pubs = json.loads((tmp_path / "out" / "pubs.json").read_text())["items"]
+    by = {p["id"]: p for p in pubs}
+    assert by["pr-1"]["news"] == 2 and "news" not in by["pr-2"]
+
+
+def test_media_paper_column_is_remembered_by_link(tmp_path):
+    head = MEDIA_HEAD + ["Paper"]
+    cache = build.Cache(tmp_path / "m.json", now=1000)
+    build.remember_papers(build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", "PR-4"]]), cache)
+    wiped = build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", ""]])
+    assert build.remember_papers(wiped, cache) == 1 and wiped[0][0]["paper"] == "pr-4"
+    build.remember_papers(build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", "none"]]), cache)
+    again = build.parse_media([head, ["A story", "https://example.org/a", "X", "2026-01-01", "", ""]])
+    assert build.remember_papers(again, cache) == 0 and again[0][0]["paper"] == ""

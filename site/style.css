@@ -346,6 +346,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .tag.new { background: var(--accent-2); border-color: var(--accent-2); color: var(--bg); }
 .tag.top { color: var(--t3f); background: var(--t3b); border-color: color-mix(in srgb, var(--t3f) 40%, transparent); }
 .tag.trainee { color: var(--t5f); background: var(--t5b); border-color: transparent; }
+.tag.news { color: var(--t1f); background: var(--t1b); border-color: transparent; }
 /* export menu */
 .export { position: relative; }
 .btn.small { height: 32px; font-size: 13px; }

@@ -122,7 +122,9 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
 - **Quick chips**: *Clear all ×* (first, only while something is filtered;
   2026-12-06), Selected, Lead author (first or senior), Last 5 years, Top 10%,
   Top 1%, 100+ citations, Full text. Most cited / New / With trainees chips were
-  removed (2026-12-05); New badges and the Sort menu stay.
+  removed (2026-12-05); New badges and the Sort menu stay. *In the news* chip
+  (`?news=1`) and badge (2026-12-07): papers with stories in the media sheet's
+  Paper column (`news` count in pubs.json, from `link_media_papers`).
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
   role* (between First and Senior author, same order on the Impact report).
 - New badges (first-seen dates in the cache as `_seen`, `NEW_DAYS` = 60) and
@@ -154,8 +156,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
 - `media/` (`site/media.html`, `media_page()`; 2026-12-06: a page on this site,
   not a subdomain). Source: the private media sheet's first tab, *Tracker*
   (`read_media`, `parse_media`): Title, URL, Publication or Website, Published
-  Date, Publication Year, plus optional Verified (column F), Featured, Paper,
-  Quote, Image.
+  Date, Publication Year, plus Verified (F) and Paper (G), which the owner fills
+  in by hand, and optional Featured, Quote, Image.
 - Two parts, *In the media* and *Blog posts* (title ends in "(author)"),
   switched by `#news` / `#blog`. Same-title rows merge into one entry with
   *Also at* links. "Title not recorded…" rows and rows without an http(s) link
@@ -185,8 +187,19 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
     **one column on the main tab** (owner rejected a separate tab as "too
     complex"). Whatever refreshes the sheet rewrites A:E and has wiped F, so a Y
     is remembered by link in the cache for good (`remember_verified`, `vf:`
-    keys); N forgets it. The sheet's basic filter covers A:F so sorting keeps F
-    with its row.
+    keys); N forgets it. The sheet's basic filter covers A:G so sorting keeps F and G
+    with their rows.
+- **Media and papers** (owner asked, 2026-12-07; nothing about media on the Impact
+  page, decided 2026-12-06): the Paper column links a story to `p/<id>/`
+  (*Read the paper*, *Research* type and chip, *In the news* on the paper's page
+  and badge in the list). The build only **suggests** links
+  (`suggest_media_papers`, `paper_refs`: a DOI / PubMed / PMC link to the paper on
+  the story's page, or its full title of 6+ words; `mp:` cache, a find kept for
+  good, a miss retried after 30 days) in the run summary; the owner fills in the
+  column. Paper values are remembered by link like Verified (`remember_papers`,
+  `pp:` keys; `none` unlinks).
+- Pages are fetched with the site's own User-Agent (`fetch_page`); blocked sites
+  are read from the Internet Archive copy, never by posing as a browser.
 - Pictures (`media_assets()`): downloaded once, center-cropped 16:9,
   re-encoded with one blue soft-light tint, served from `media/` (no
   hotlinking). VideoObject JSON-LD (`media_jsonld`). A `Paper` column (`PR-` /

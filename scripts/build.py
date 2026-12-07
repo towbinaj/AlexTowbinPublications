@@ -1267,7 +1267,8 @@ def parse_media(values: list[list[str]]) -> tuple[list[dict], list[dict]]:
         rows.append({"title": shown, "url": url, "outlet": outlet, "date": label, "sort": sort, "year": year,
                      "kinds": kinds, "blog": "author" in words, "repost": "repost" in words, "n": n,
                      "yt": yt, "featured": yes(r.get("featured")), "nofeature": no(r.get("featured")),
-                     "paper": paper_id(r.get("paper", "")), "verified": yes(r.get("verified")), "unverified": no(r.get("verified")),
+                     "paper": paper_id(r.get("paper", "")),
+                     "nopaper": (r.get("paper") or "").strip().lower() in {"none", "no", "n", "-"}, "verified": yes(r.get("verified")), "unverified": no(r.get("verified")),
                      "not_named": bool(re.search(r"\bnot named\b", title, flags=re.I)),
                      "quote": re.sub(r"\s+", " ", r.get("quote", ""))[:400], "image": safe_url(r.get("image", ""))})
     # Newest first, sheet order on ties; reposts last so the original keeps the main link.
@@ -1407,6 +1408,24 @@ def read_media(gs: requests.Session, sheet_id: str, tab: str = "") -> list[list[
              "Is it shared with the service account's email (Viewer)?")
         return None
     return r.json().get("values", [])
+
+
+def remember_papers(groups: tuple, cache: "Cache") -> int:
+    """The Paper column is remembered by link, like Verified: a story linked to a paper stays
+    linked if the column is later wiped. `none` in Paper unlinks it. Returns how many stories
+    got their paper from memory."""
+    n = 0
+    for rows in groups:
+        for r in rows:
+            key = "pp:" + r["url"]
+            if r.get("paper"):
+                cache.put(key, r["paper"])
+            elif r.get("nopaper"):
+                cache.data.pop(key, None)
+            elif cache.stale(key):
+                r["paper"] = cache.stale(key)
+                n += 1
+    return n
 
 
 def remember_verified(groups: tuple, cache: "Cache") -> int:
@@ -1607,6 +1626,8 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None,
              '<p class="count" id="mcount" aria-live="polite"></p></div>')
     for i, (sid, label, rows) in enumerate(secs):
         kinds = [k for k, _ in MEDIA_KINDS if any(k in r["kinds"] for r in rows)]
+        if any("Research" in r["kinds"] for r in rows):
+            kinds.append("Research")  # stories about one of the papers (Paper column)
         top = ""
         if sid == "news":
             pool = featured_with_pictures(rows, assets)
@@ -1724,7 +1745,7 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "fwci", "top", "topics", "role", "is_oa", "trainee", "featured", "new", "page")
+                 "pdf", "cites", "fwci", "top", "topics", "role", "is_oa", "trainee", "featured", "new", "page", "news")
 
 
 def public_item(it: dict) -> dict:
@@ -1831,6 +1852,21 @@ def sort_items(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda it: (-(it.get("year") or 0), it["kind"] != "peer", -it["n"]))
 
 
+def link_media_papers(media: list[dict], blog: list[dict], ids: set[str]) -> dict[str, list[dict]]:
+    """Media rows whose Paper column names a paper on the site → {paper id: rows}. Those media
+    rows get the *Research* type (a chip on the Media page). Unknown papers are dropped with a warning."""
+    news: dict[str, list[dict]] = {}
+    for r in media + blog:
+        if r.get("paper") and r["paper"] not in ids:
+            warn(f"Media sheet: Paper {r['paper'].upper()} isn't on the site; link dropped ({r['title'][:60]})")
+            r["paper"] = ""
+        elif r.get("paper"):
+            news.setdefault(r["paper"], []).append(r)
+            if not r.get("blog") and "Research" not in r["kinds"]:
+                r["kinds"].append("Research")
+    return news
+
+
 def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -1843,7 +1879,9 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         NAV_HIDE.add("media")
     items = sort_items(items)
     st = stats(items, cfg.get("_countries"))
-    pub = [public_item(it) for it in items]
+    cfg["_news"] = link_media_papers(media, blog, {it["id"] for it in items})
+    pub = [public_item(it) | ({"news": len(cfg["_news"][it["id"]])} if it["id"] in cfg["_news"] else {})
+           for it in items]
     topics = sorted({t for it in pub for t in it.get("topics", [])})
     colors = topic_colors(cfg.get("tags", []))
     payload = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "demo": demo,
@@ -1881,15 +1919,6 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
             t = t.replace(k, v)
         (OUT / name).write_text(t)
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {site_url}sitemap.xml\n")
-    ids = {it["id"] for it in pub}
-    news: dict[str, list[dict]] = {}
-    for r in media + blog:
-        if r.get("paper") and r["paper"] not in ids:
-            warn(f"Media sheet: Paper {r['paper'].upper()} isn't on the site; link dropped ({r['title'][:60]})")
-            r["paper"] = ""
-        elif r.get("paper"):
-            news.setdefault(r["paper"], []).append(r)
-    cfg["_news"] = news
     # One page per paper (share links, Google Scholar), plus the sitemap and feed.
     pcfg = dict(cfg, _topic_colors=colors, _years=years, _profiles=profiles_html(cfg, all_icons))
     template = (SITE / "paper.html").read_text()
@@ -2047,20 +2076,16 @@ def report_media_links(dead: list[dict], env=os.environ) -> None:
             f.write("\n".join(rows) + "\n")
 
 
-BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
-              "Version/17.0 Safari/605.1.15")
-
-
-def page_mentions(url: str, words: list[str]) -> str:
-    """'yes' if the page's HTML contains one of `words` (case-insensitive), 'no' if it loads
-    without them, 'blocked' if it can't be read (403, timeout, not HTML…). Only the page is
-    fetched; nothing about the owner is sent."""
+def fetch_page(url: str) -> str | None:
+    """The page's text (HTML, or a PDF's raw text), or None if it can't be read (403, timeout,
+    not a page…). Sent with the site's own User-Agent: sites that turn away automated visits
+    are read from the Internet Archive instead, never by posing as a browser."""
     try:
         r = requests.get(url, timeout=20, allow_redirects=True, stream=True,
-                         headers={"User-Agent": BROWSER_UA, "Accept": "text/html,*/*;q=0.8", "Accept-Language": "en"})
+                         headers={"User-Agent": UA, "Accept": "text/html,*/*;q=0.8", "Accept-Language": "en"})
         if r.status_code != 200:
             r.close()
-            return "blocked"
+            return None
         ctype = r.headers.get("content-type", "")
         data = b""
         for chunk in r.iter_content(65536):
@@ -2069,12 +2094,19 @@ def page_mentions(url: str, words: list[str]) -> str:
                 break
         r.close()
     except requests.RequestException:
-        return "blocked"
+        return None
     if "pdf" in ctype:
-        text = data.decode("latin-1", "ignore")
-    elif "html" in ctype or "xml" in ctype or not ctype:
-        text = data.decode(r.encoding or "utf-8", "ignore")
-    else:
+        return data.decode("latin-1", "ignore")
+    if "html" in ctype or "xml" in ctype or not ctype:
+        return data.decode(r.encoding or "utf-8", "ignore")
+    return None
+
+
+def page_mentions(url: str, words: list[str], fetch=None) -> str:
+    """'yes' if the page contains one of `words` (case-insensitive), 'no' if it loads without
+    them, 'blocked' if it can't be read. Only the page is fetched; nothing about the owner is sent."""
+    text = (fetch or fetch_page)(url)
+    if text is None:
         return "blocked"
     low = text.lower()
     return "yes" if any(w in low for w in words) else "no"
@@ -2161,6 +2193,109 @@ def report_media_mentions(res: dict[str, list[dict]], env=os.environ) -> None:
                  f"{cell(r['outlet'])} | {cell(r['url'])} |"
                  for st, label in (("no", "No mention (shown: not named)"), ("blocked", "Couldn't read (shown)"))
                  for r in res[st]]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
+
+
+DOI_RX = re.compile(r"10\.\d{4,9}/[^\s\"'<>&]+")
+PMID_RX = re.compile(r"(?:pubmed\.ncbi\.nlm\.nih\.gov/|ncbi\.nlm\.nih\.gov/pubmed/)(\d{5,9})", re.I)
+PMC_RX = re.compile(r"\bPMC\d{5,9}\b", re.I)
+
+
+def norm_words(t: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).split())
+
+
+def paper_refs(text: str, papers: list[dict]) -> list[tuple[str, str]]:
+    """Which of the owner's papers does a news page point to? A DOI, PubMed or PMC link to the
+    paper, or the paper's full title (6+ words) in the page. Returns [(paper id, how)], no repeats."""
+    from urllib.parse import unquote
+    raw = unquote(text or "")
+    dois = {d.lower().rstrip(".,;:)]}'\"") for d in DOI_RX.findall(raw)}
+    pmids = set(PMID_RX.findall(raw))
+    pmcs = {m.upper() for m in PMC_RX.findall(raw)}
+    words = None
+    out, seen = [], set()
+    for p in papers:
+        how = ""
+        if p.get("doi") and p["doi"].lower() in dois:
+            how = "DOI link"
+        elif p.get("pmid") and str(p["pmid"]) in pmids:
+            how = "PubMed link"
+        elif p.get("pmcid") and p["pmcid"].upper() in pmcs:
+            how = "PubMed Central link"
+        else:
+            t = norm_words(p.get("title", ""))
+            if len(t.split()) >= 6:
+                if words is None:
+                    import html as _html
+                    words = " " + norm_words(_html.unescape(re.sub(r"<[^>]+>", " ", raw))) + " "
+                if f" {t} " in words:
+                    how = "paper title"
+        if how and p["id"] not in seen:
+            seen.add(p["id"])
+            out.append((p["id"], how))
+    return out
+
+
+def suggest_media_papers(rows: list[dict], papers: list[dict], cache: "Cache", fetch=fetch_page,
+                         workers: int = 12, archive=None) -> list[dict]:
+    """For media rows with no Paper yet, look for links to (or titles of) the owner's papers on
+    the story's page, so the owner can fill in the Paper column. Suggestions only; nothing is
+    linked automatically. A find is kept for good, a miss is retried after 30 days.
+    Returns [{title, outlet, url, papers: [(id, how)]}]."""
+    from concurrent.futures import ThreadPoolExecutor
+    archive = archive or (lambda u: fetch("https://web.archive.org/web/2id_/" + u))
+    ids = {p["id"] for p in papers}
+    todo, found = [], {}
+    for r in rows:
+        if r.get("paper") or r.get("blog"):
+            continue
+        got = cache.get("mp:" + r["url"], 3650 * 86400)
+        if got == [] and cache.get("mp:" + r["url"], 30 * 86400) is None:
+            got = None
+        if got is None:
+            todo.append(r)
+        else:
+            found[r["url"]] = got
+
+    def look(r):
+        text = fetch(r["url"])
+        if text is None:
+            text = archive(r["url"])
+        return [list(x) for x in paper_refs(text or "", papers)]
+    if todo:
+        with ThreadPoolExecutor(workers) as ex:
+            for r, got in zip(todo, ex.map(look, todo)):
+                cache.put("mp:" + r["url"], got)
+                found[r["url"]] = got
+    out = []
+    for r in rows:
+        got = [tuple(x) for x in found.get(r["url"]) or [] if x[0] in ids]
+        if got and not r.get("paper") and not r.get("blog"):
+            out.append({"title": r["title"], "outlet": r["outlet"], "url": r["url"], "papers": got})
+    return out
+
+
+def report_media_papers(sugg: list[dict], papers: list[dict], env=os.environ) -> None:
+    titles = {p["id"]: p.get("title", "") for p in papers}
+    log(f"Paper suggestions: {len(sugg)} media stories look like they're about one of your papers "
+        "(put the CV number in the media sheet's Paper column to link them)")
+    for s in sugg:
+        ids = ", ".join(f"{i.upper()} ({how})" for i, how in s["papers"])
+        log(f"  Suggest: {ids} for: {s['title'][:80]} | {s['url']}")
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path and sugg:
+        def cell(x):
+            return str(x).replace("|", "\\|").replace("\n", " ")
+        rows = ["## Media stories that look like they're about a paper", "",
+                "Found from a DOI or PubMed link on the story's page, or the paper's full title. To link one, "
+                "put the CV number in the media sheet's **Paper** column (G): the story gets a *Read the paper* "
+                "link and the paper gets an *In the news* badge. Check it first; nothing is linked automatically.", "",
+                "| Story | Outlet | Paper | Found by |", "|---|---|---|---|"]
+        rows += [f"| [{cell(s['title'][:80])}](<{s['url']}>) | {cell(s['outlet'])} | "
+                 f"{cell(i.upper())}: {cell(titles.get(i, '')[:70])} | {how} |"
+                 for s in sugg for i, how in s["papers"]]
         with open(path, "a") as f:
             f.write("\n".join(rows) + "\n")
 
@@ -2530,9 +2665,11 @@ def main(argv=None) -> int:
     if cfg.get("_media"):
         log(f"Verified: {remember_verified(cfg['_media'], cache)} entries remembered from earlier runs "
             "(Verified = Y is kept by link even if the column is wiped; N forgets it)")
+        log(f"Paper links: {remember_papers(cfg['_media'], cache)} remembered from earlier runs "
+            "(kept by link even if the column is wiped; none unlinks)")
     log(f"New papers (first seen in the last {NEW_DAYS} days): {n_new}")
     broken = None
-    dead_media = mentions = None
+    dead_media = mentions = paper_sugg = None
     if not args.offline:
         try:
             broken = check_links(items, cache)
@@ -2551,6 +2688,10 @@ def main(argv=None) -> int:
                 mentions["hidden"] = [r for _, h in split for r in h]
             except Exception as e:
                 warn(f"Media mention check skipped: {type(e).__name__}")
+            try:
+                paper_sugg = suggest_media_papers(cfg["_media"][0], items, cache)
+            except Exception as e:
+                warn(f"Paper suggestions skipped: {type(e).__name__}")
             try:
                 cfg["_media_assets"] = media_assets(cfg["_media"][0], cache)
                 a = cfg["_media_assets"]
@@ -2586,6 +2727,8 @@ def main(argv=None) -> int:
         report_media_links(dead_media)
     if mentions is not None:
         report_media_mentions(mentions)
+    if paper_sugg is not None:
+        report_media_papers(paper_sugg, items)
     report_top_cited(items)
     report_partial_authors(items)
     write_site(items, cfg, site_url)
