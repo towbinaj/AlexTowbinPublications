@@ -83,6 +83,28 @@ def test_awards_tab_links_papers():
     assert build.paper_awards_html([]) == "" and build.parse_awards_tab([]) == []
 
 
+def test_pdfs_follow_the_title_in_the_file_name():
+    items = [{"id": "npr-36", "n": 36, "title": "Heterogeneity of pediatric HCC", "first_author": "D'Souza AM"},
+             {"id": "npr-37", "n": 37, "title": "Giant axonal neuropathy", "first_author": "Smith A"},
+             {"id": "npr-136", "n": 136, "title": "Lack of children in public medical imaging data points to growing age bias", "first_author": "Hua SBZ"},
+             {"id": "npr-155", "n": 155, "title": "Lack of children in public medical imaging data points to growing age bias", "first_author": "Erdman L"},
+             {"id": "npr-50", "n": 50, "title": "Scimitar Syndrome", "first_author": "Lee B"},
+             {"id": "pr-36", "n": 36, "title": "Giant axonal neuropathy", "first_author": "Smith A"}]
+    f = lambda name, m="2026-01": {"fid": name, "md5": "m", "size": 1, "modified": m, "name": name}
+    drive = {"npr-36": f("NPR-36 Smith A - Giant axonal neuropathy.pdf"),              # old number: moves to 37
+             "npr-134": f("NPR-134 Hua SBZ - Lack of children in public medical imaging data points to growing a.pdf"),
+             "npr-153": f("NPR-153 Erdman L - Lack of children in public medical imaging data points to growing a.pdf"),
+             "npr-50": f("NPR-50 Lee B - Scimitar Syndrome.pdf"),                       # right already
+             "npr-99": f("NPR-099.pdf"),                                                 # no title: number wins
+             "pr-36": f("PR-36 Smith A - Something else entirely.pdf")}                 # no match: number wins
+    out, moved = build.match_pdfs_by_title(drive, items)
+    assert out["npr-37"]["fid"].startswith("NPR-36 ") and "npr-36" not in out
+    assert out["npr-136"]["fid"].startswith("NPR-134 Hua") and out["npr-155"]["fid"].startswith("NPR-153 Erdman")
+    assert out["npr-50"]["fid"].startswith("NPR-50") and "npr-99" in out and out["pr-36"]["fid"].startswith("PR-36")
+    assert sorted(moved) == [("npr-134", "npr-136"), ("npr-153", "npr-155"), ("npr-36", "npr-37")]
+    assert build.pdf_name_parts("NPR-258 Le BI - Biliary Rhabdomyosarcoma.pdf") == ("Le BI", "Biliary Rhabdomyosarcoma")
+
+
 @pytest.mark.parametrize("pos,role", [("First", "first"), ("Second", "co"), ("Middle", "co"), ("Last", "senior"),
                                       ("Senior", "senior"), ("", "co")])
 def test_role_of(pos, role):

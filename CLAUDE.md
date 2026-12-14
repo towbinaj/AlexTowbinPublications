@@ -74,6 +74,11 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   Per-journal exception: `config.json` `share_pdf_journals` (J Pediatr Case Rep,
   Appl Radiol). PDFs are added by dropping `PR-###` / `NPR-###` files into the
   Drive folder.
+  File names `NPR-### Author - Title.pdf`: a title that clearly matches a different
+  paper (same kind) wins over the number (`match_pdfs_by_title`, ≥ 0.9; ties: first
+  author, then nearest number). Added 2026-12-14 when the Non-peer-reviewed tab was
+  renumbered to match the CV (2 abstracts inserted at NPR-36 and NPR-121); the Drive
+  files keep their old numbers and the connector can't rename them.
 - **Links:** no PDF → the sheet's *Article link* (the sheet is the source of
   truth), then DOI, then PubMed. Never drop a sheet link. `none` in Article link
   = no journal link (for dead pages, 2026-12-04). Broken article links are

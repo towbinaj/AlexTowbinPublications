@@ -86,7 +86,10 @@ A GitHub Action rebuilds the site every hour (best effort), on every push to
    dropdown list). Untagged papers have no topic.
 4. It looks in the Google Drive PDF folder for files named `PR-076 …pdf` or
    `NPR-250 …pdf` and publishes a PDF only when the paper may be shared (see
-   below). Each PDF is copied to Cloudflare R2
+   below). If the name also has the title (`NPR-250 Smith A - Title.pdf`) and that
+   title belongs to a different paper than the number, the title wins, so PDFs stay
+   with their papers when CV numbers shift (the Non-peer-reviewed tab was renumbered
+   to match the CV on 2026-12-14). Renaming the files to the new numbers is optional. Each PDF is copied to Cloudflare R2
    (`img.alextowbin.com/pubs/`) under a neutral name.
 5. It builds a static site in `_site/` and deploys it to GitHub Pages.
 

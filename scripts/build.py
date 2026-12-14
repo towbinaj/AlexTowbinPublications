@@ -338,10 +338,63 @@ def list_drive_pdfs(gs: requests.Session, folder: str) -> dict[str, dict]:
             if prev and prev["modified"] >= f.get("modifiedTime", ""):
                 continue  # two files for one paper: newest wins
             out[pid] = {"fid": f["id"], "md5": f.get("md5Checksum") or hashlib.md5(f["id"].encode()).hexdigest(),
-                        "size": int(f.get("size") or 0), "modified": f.get("modifiedTime", "")}
+                        "size": int(f.get("size") or 0), "modified": f.get("modifiedTime", ""), "name": f.get("name", "")}
         token = data.get("nextPageToken")
         if not token:
             return out
+
+
+def pdf_name_parts(name: str) -> tuple[str, str]:
+    """'NPR-258 Le BI - Biliary Rhabdomyosarcoma.pdf' -> ('Le BI', 'Biliary Rhabdomyosarcoma'); ('', '') if
+    the name has no ' - ' title."""
+    m = re.match(r"^\s*N?PR[-_ ]?\d+\s+(.*?)\s+-\s+(.+?)(?:\.pdf)?\s*$", name or "", re.I)
+    return (m.group(1), m.group(2)) if m else ("", "")
+
+
+def pdf_title_score(file_key: str, paper_key: str) -> float:
+    from difflib import SequenceMatcher
+    if not file_key or not paper_key:
+        return 0.0
+    if file_key == paper_key:
+        return 1.0
+    if len(file_key) >= 12 and paper_key.startswith(file_key):  # file names cut long titles short
+        return 0.97
+    return SequenceMatcher(None, file_key, paper_key).ratio()
+
+
+def match_pdfs_by_title(drive: dict[str, dict], items: list[dict]) -> tuple[dict[str, dict], list[tuple]]:
+    """A PDF goes to the paper its file-name title matches, when that is a different paper
+    than its number says: the sheet was renumbered to match the CV (owner, 2026-12-14) and
+    the Drive files keep their old numbers. Same kind only (PR / NPR); ties go to the same
+    first author, then the nearest number. Names without a title, or no clear match: the number wins."""
+    by_kind: dict[str, list[tuple[dict, str]]] = {}
+    for it in items:
+        by_kind.setdefault(it["id"].split("-")[0], []).append((it, title_key(it.get("title", ""))))
+    ids = {it["id"]: it for it in items}
+    out: dict[str, dict] = {}
+    moved = []
+    for pid, f in drive.items():
+        author, title = pdf_name_parts(f.get("name", ""))
+        target = pid
+        fk = title_key(title)
+        if fk:
+            kind, num = pid.split("-")[0], int(pid.split("-")[1])
+            scored = [(pdf_title_score(fk, k), it) for it, k in by_kind.get(kind, [])]
+            best = max((sc for sc, _ in scored), default=0.0)
+            own = pdf_title_score(fk, title_key(ids[pid]["title"])) if pid in ids else 0.0
+            if best >= 0.9 and own < best:
+                sur = (author.split() or [""])[0].lower()
+                cands = [it for sc, it in scored if sc >= best - 1e-9]
+                cands.sort(key=lambda it: (not (sur and str(it.get("first_author", "")).lower().startswith(sur)),
+                                           abs(it["n"] - num)))
+                target = cands[0]["id"]
+        if target != pid:
+            moved.append((pid, target))
+        prev = out.get(target)
+        if prev and prev["modified"] >= f["modified"]:
+            continue
+        out[target] = f
+    return out, moved
 
 
 def download_drive_file(gs: requests.Session, fid: str) -> bytes | None:
@@ -2900,8 +2953,9 @@ def main(argv=None) -> int:
         if data:
             cfg["_portrait"] = make_portrait(data, cfg["name"])
             cfg["_portrait_from"] = "the Drive folder"
-        drive = list_drive_pdfs(gs, folder)
-        log(f"Drive: {len(drive)} PDFs named PR-/NPR-")
+        drive, moved = match_pdfs_by_title(list_drive_pdfs(gs, folder), items)
+        log(f"Drive: {len(drive)} PDFs named PR-/NPR-; {len(moved)} matched to a paper by title, not number"
+            + (f" (e.g. {', '.join(f'{a.upper()} → {b.upper()}' for a, b in moved[:5])})" if moved else ""))
         n = sync_pdfs(items, drive, cfg, gs, client, bucket)
         log(f"PDFs published: {n}")
     elif not args.rows:
