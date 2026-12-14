@@ -1856,7 +1856,7 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
 # rows with no Paper get suggestions once a matching paper is in the sheet (see link_awards).
 AWARD_COLUMNS = {"year": "year", "award": "award", "organization": "org", "organisation": "org",
                  "work": "work", "title": "work", "recipient": "recipient", "details": "details",
-                 "paper": "paper", "papers": "paper"}
+                 "paper": "paper", "papers": "paper", "link": "link", "url": "link", "source": "link"}
 AWARD_SUGGEST = 0.6    # a Work title this close to a paper's title is suggested in the run summary
 
 
@@ -1877,6 +1877,7 @@ def parse_awards_tab(values: list[list[str]]) -> list[dict]:
         out.append({"row": i, "year": int(y.group(1)) if y else None, "award": r["award"][:160],
                     "org": r.get("org", "")[:120], "work": r.get("work", "")[:300],
                     "recipient": r.get("recipient", "")[:80], "details": r.get("details", "")[:160],
+                    "link": safe_url(r.get("link", "")),
                     "papers": paper_ids(paper), "unlinked": paper.strip().lower() in ("none", "no", "n")})
     return out
 
@@ -1914,7 +1915,8 @@ def link_awards(awards: list[dict], items: list[dict]) -> tuple[dict[str, list[d
 
 def public_award(a: dict) -> dict:
     return {k: v for k, v in (("y", a["year"]), ("t", a["award"]), ("o", a["org"]),
-                              ("r", a["recipient"]), ("d", a["details"])) if v}
+                              ("r", a["recipient"]), ("d", a["details"]),
+                              ("u", a.get("link", ""))) if v}
 
 
 def report_awards(awards: list[dict], sugg: list[tuple], linked: dict, env=os.environ) -> None:
@@ -2002,7 +2004,7 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40, 45, 50, 55, 58),
-            "awards": [{"y": 2015, "t": "Certificate of Merit", "o": "RSNA"}] if i in (5, 17, 30) else [],
+            "awards": [{"y": 2015, "t": "Certificate of Merit", "o": "RSNA", **({"u": "https://example.org/"} if i == 5 else {})}] if i in (5, 17, 30) else [],
             "new": year >= 2025 and rnd.random() < 0.5,
             "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
             "fwci": round(rnd.lognormvariate(0.3, 0.8), 2) if cites is not None else None,
@@ -2643,7 +2645,10 @@ def paper_awards_html(awards: list[dict]) -> str:
     """'Awards' on a paper's page, from the sheet's Awards tab."""
     if not awards:
         return ""
-    lis = "".join(f'<li>{esc(a["t"])}<span class="pnm">{esc(award_meta(a))}</span></li>' for a in awards)
+    def name(a):
+        u = safe_url(a.get("u", ""))
+        return f'<a href="{esc(u)}" rel="noopener">{esc(a["t"])}</a>' if u else esc(a["t"])
+    lis = "".join(f'<li>{name(a)}<span class="pnm">{esc(award_meta(a))}</span></li>' for a in awards)
     return f'<section class="pnews pawards" aria-labelledby="h-awards"><h2 id="h-awards">Awards</h2><ul>{lis}</ul></section>'
 
 

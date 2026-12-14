@@ -81,6 +81,12 @@ def test_awards_tab_links_papers():
     html = build.paper_awards_html([pub, {"t": "<i>x</i>"}])
     assert ">Awards</h2>" in html and "SPR · 2011 · Awarded to E. Smith" in html and "&lt;i&gt;" in html and "<i>" not in html
     assert build.paper_awards_html([]) == "" and build.parse_awards_tab([]) == []
+    # Optional Link column: http(s) only; the award name links to it.
+    lk = build.parse_awards_tab([["Award", "Paper", "Link"], ["Prize", "PR-1", "https://example.org/list?a=1&b=2"],
+                                 ["Prize", "PR-1", "javascript:alert(1)"]])
+    assert build.public_award(lk[0])["u"] == "https://example.org/list?a=1&b=2" and "u" not in build.public_award(lk[1])
+    h = build.paper_awards_html([build.public_award(lk[0])])
+    assert '<a href="https://example.org/list?a=1&amp;b=2" rel="noopener">Prize</a>' in h
 
 
 def test_pdfs_follow_the_title_in_the_file_name():

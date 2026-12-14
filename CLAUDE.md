@@ -134,11 +134,11 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
 - *Award-winning* chip (`?awards=1`), badge and *Awards* list (2026-12-14, owner asked):
   the publications sheet's **Awards** tab, the owner's whole award list from the CV, one row
   per award (`read_awards`, `parse_awards_tab`: Year, Award, Organization, Work, Recipient,
-  Details, Paper). Paper takes CV numbers like the media sheet (`paper_ids`, several allowed,
+  Details, Paper, Link). Link (optional, http(s) only, `safe_url`) is a page showing the award; the award name links to it (`u`). Paper takes CV numbers like the media sheet (`paper_ids`, several allowed,
   `none` = never link); a paper can have many awards. **Only the Paper column links** (owner,
   2026-12-14: the numbers are stable once correct). Blank Paper: `link_awards` compares Work
   with paper titles and suggests ≥ 0.6 (`AWARD_SUGGEST`) in the run summary (`report_awards`,
-  which also lists Paper numbers not in the sheet). `awards` list of {y, t, o, r, d} in pubs.json; listed above
+  which also lists Paper numbers not in the sheet). `awards` list of {y, t, o, r, d, u} in pubs.json; listed above
   *In the news* in the details and on the paper page (`paper_awards_html`); searchable. Work is
   not published. Awards with no paper (Fellow, Best Doctor…) aren't shown yet (maybe About later).
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My

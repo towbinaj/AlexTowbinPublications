@@ -298,6 +298,7 @@ The publications sheet's **Awards** tab lists every award from the CV, one row p
 | `Recipient` | `E. Smith` | For awards a trainee received: shown as *Awarded to E. Smith*. |
 | `Details` | `With Distinction` | Shown after the year. |
 | `Paper` | `PR-85` or `PR-85, PR-90` | Links the award to those papers (*Award-winning* badge, *Awards* list). `none` = never link. |
+| `Link` | `https://pubs.rsna.org/doi/10.1148/radiol.219030` | Optional page that shows the award (a winners list, a news story). The award's name links to it. http(s) only. |
 
 A paper can have any number of awards. Only the **Paper** column links an award to a
 paper (CV numbers, like the media sheet). For an award with an empty **Paper**, each build

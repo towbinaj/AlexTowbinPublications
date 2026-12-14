@@ -579,8 +579,12 @@
       aws.appendChild(el("h4", null, "Awards"));
       var aul = el("ul");
       it.awards.forEach(function (a) {
-        var li = el("li", null, a.t),
+        var li = el("li"), href = /^https?:\/\//.test(a.u || "") ? a.u : "",
           meta = [a.o, a.y, a.r ? "Awarded to " + a.r : "", a.d].filter(Boolean).join(" · ");
+        if (href) {
+          var al = el("a", null, a.t); al.href = href; al.rel = "noopener"; al.target = "_blank";
+          li.appendChild(al);
+        } else li.appendChild(document.createTextNode(a.t));
         if (meta) li.appendChild(el("span", "pnm", meta));
         aul.appendChild(li);
       });
