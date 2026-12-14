@@ -95,7 +95,7 @@ COLUMNS = {
     "free full text downloaded": "free_text", "article link doi or journal site": "link",
     "article link": "link", "topics": "topics", "pdf ok": "pdf_ok", "hide": "hide",
     "show on site": "show", "trainee mentorship": "trainee", "trainee": "trainee", "featured": "featured", "tags": "tags",
-    "authors": "authors_sheet", "awards": "awards", "award": "awards",
+    "authors": "authors_sheet",
 }
 
 
@@ -156,20 +156,6 @@ def safe_url(v: str) -> str:
     return v if re.match(r"^https?://[^\s\"'<>]+$", v) else ""
 
 
-def parse_awards(v: str) -> list[dict]:
-    """The sheet's Awards cell -> [{"y": year or None, "t": text}]. A leading year is
-    split off ("2015 Certificate of Merit (RSNA)", "2015: …", "2015 – …")."""
-    out = []
-    for part in re.split(r"[;\n]+", str(v or "")):
-        part = re.sub(r"\s+", " ", part).strip()
-        if not part or part.lower() in ("none", "n", "no"):
-            continue
-        m = re.match(r"^((?:19|20)\d\d)\b\s*[:,.\u2013\u2014-]?\s*(.+)$", part)
-        y, t = (int(m.group(1)), m.group(2)) if m else (None, part)
-        out.append({"y": y, "t": t[:200]})
-    return out[:20]
-
-
 def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
     """One sheet tab (header row first) -> publication records."""
     if not values:
@@ -217,9 +203,6 @@ def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
             # Optional Authors column ("Smith A, Towbin AJ"): used when PubMed and
             # Crossref have no record (owner filled it from the CV, 2026-12-05).
             "authors_sheet": [a.strip()[:80] for a in re.split(r"[;,]", row.get("authors_sheet", "")) if a.strip()][:300],
-            # Optional Awards column (owner asked, 2026-12-14): "2015 RadioGraphics Publication Award (RSNA)",
-            # several split by ";" or new lines.
-            "awards": parse_awards(row.get("awards", "")),
         }
         out.append(rec)
     return out
@@ -266,6 +249,16 @@ def read_bio(gs: requests.Session, sheet_id: str, tab: str) -> list[str] | None:
         warn(f"Couldn't read the sheet's {tab} tab (HTTP {r.status_code}); using config.json bio.")
         return None
     return clean_bio(r.json().get("values", []))
+
+
+def read_awards(gs: requests.Session, sheet_id: str, tab: str) -> list[list[str]] | None:
+    """The sheet's Awards tab (header row first). None if it can't be read (no tab: no awards)."""
+    r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}/values/'{tab}'!A1:L1000",
+               params={"majorDimension": "ROWS"}, timeout=HTTP_TIMEOUT)
+    if r.status_code != 200:
+        warn(f"Couldn't read the sheet's {tab} tab (HTTP {r.status_code}); no awards shown.")
+        return None
+    return r.json().get("values", [])
 
 
 def col_letter(i: int) -> str:
@@ -1803,6 +1796,105 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
     return {str(y): tot.get(y, 0) for y in range(last - span + 1, last + 1)}
 
 
+# ---------------------------------------------------------------- awards
+
+# The publications sheet's Awards tab (owner asked, 2026-12-14): one row per award, the
+# owner's whole list from the CV. Paper (CV numbers, several allowed) links it to papers;
+# rows with no Paper wait for the paper to come out (see link_awards).
+AWARD_COLUMNS = {"year": "year", "award": "award", "organization": "org", "organisation": "org",
+                 "work": "work", "title": "work", "recipient": "recipient", "details": "details",
+                 "paper": "paper", "papers": "paper"}
+AWARD_AUTO = 0.93      # a Work title this close to a paper's title links by itself
+AWARD_SUGGEST = 0.6    # this close: only suggested in the run summary
+
+
+def parse_awards_tab(values: list[list[str]]) -> list[dict]:
+    if not values:
+        return []
+    head = [AWARD_COLUMNS.get(_norm_header(h), "") for h in values[0]]
+    out = []
+    for i, raw in enumerate(values[1:], start=2):
+        r = {}
+        for k, f in enumerate(head):
+            if f and k < len(raw) and f not in r:
+                r[f] = re.sub(r"\s+", " ", str(raw[k])).strip()
+        if not r.get("award"):
+            continue
+        y = re.search(r"\b(19[5-9]\d|20\d\d)\b", r.get("year", ""))
+        paper = r.get("paper", "")
+        out.append({"row": i, "year": int(y.group(1)) if y else None, "award": r["award"][:160],
+                    "org": r.get("org", "")[:120], "work": r.get("work", "")[:300],
+                    "recipient": r.get("recipient", "")[:80], "details": r.get("details", "")[:160],
+                    "papers": paper_ids(paper), "unlinked": paper.strip().lower() in ("none", "no", "n")})
+    return out
+
+
+def title_key(t: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", (t or "").lower().replace("&", " and "))).strip()
+
+
+def link_awards(awards: list[dict], items: list[dict]) -> tuple[dict[str, list[dict]], list[tuple], list[tuple]]:
+    """Which papers each award belongs to: its Paper column, else a paper whose title is
+    (nearly) the award's Work title. Returns ({paper id: [awards]}, auto links, suggestions);
+    suggestions are close titles the owner checks and puts in the Paper column."""
+    from difflib import SequenceMatcher
+    ids = {it["id"]: it for it in items}
+    keys = [(it, title_key(it.get("title", ""))) for it in items]
+    linked: dict[str, list[dict]] = {}
+    auto, sugg = [], []
+    for a in awards:
+        targets = [p for p in a["papers"] if p in ids]
+        wk = title_key(a["work"])
+        if not targets and not a["papers"] and not a["unlinked"] and len(wk.split()) >= 3:
+            best, score = None, 0.0
+            for it, k in keys:
+                if not k:
+                    continue
+                sc = 1.0 if k == wk else SequenceMatcher(None, wk, k).ratio()
+                if sc > score:
+                    best, score = it, sc
+            if best and score >= AWARD_AUTO:
+                targets = [best["id"]]
+                auto.append((a, best))
+            elif best and score >= AWARD_SUGGEST:
+                sugg.append((a, best, score))
+        for pid in targets:
+            linked.setdefault(pid, []).append(a)
+    for pid in linked:
+        linked[pid].sort(key=lambda a: (-(a["year"] or 0), a["row"]))
+    return linked, auto, sugg
+
+
+def public_award(a: dict) -> dict:
+    return {k: v for k, v in (("y", a["year"]), ("t", a["award"]), ("o", a["org"]),
+                              ("r", a["recipient"]), ("d", a["details"])) if v}
+
+
+def report_awards(awards: list[dict], auto: list[tuple], sugg: list[tuple], linked: dict, env=os.environ) -> None:
+    log(f"Awards: {len(awards)} in the Awards tab, {sum(len(v) for v in linked.values())} links to "
+        f"{len(linked)} papers ({len(auto)} by matching title), {len(sugg)} suggestions")
+    for a, it, sc in sugg:
+        log(f"  award suggestion row {a['row']} → {KINDS[it['kind']]}-{it['n']} ({sc:.0%}): {a['award'][:60]}")
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path and (auto or sugg):
+        rows = ["## Awards", ""]
+        if auto:
+            rows += ["Linked by themselves because the paper's title matches the award's *Work*. To undo one, "
+                     "put `none` in the Awards tab's *Paper* column.", "",
+                     "| Row | Award | Paper |", "|---|---|---|"]
+            rows += [f"| {a['row']} | {a['year'] or ''} {a['award'][:60].replace('|', '/')} | "
+                     f"{KINDS[it['kind']]}-{it['n']} {str(it['title'][:80]).replace('|', '/')} |" for a, it in auto]
+            rows.append("")
+        if sugg:
+            rows += ["Possible matches (not linked). If one is right, put its CV number in the Awards tab's *Paper* "
+                     "column; `none` stops the suggestion.", "",
+                     "| Row | Award | Work | Maybe | Match |", "|---|---|---|---|---|"]
+            rows += [f"| {a['row']} | {a['year'] or ''} {a['award'][:50].replace('|', '/')} | {a['work'][:70].replace('|', '/')} | "
+                     f"{KINDS[it['kind']]}-{it['n']} {str(it['title'][:70]).replace('|', '/')} | {sc:.0%} |" for a, it, sc in sugg]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
+
+
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
@@ -1864,7 +1956,7 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40, 45, 50, 55, 58),
-            "awards": [{"y": 2015, "t": "Certificate of Merit (RSNA)"}] if i in (5, 17, 30) else [],
+            "awards": [{"y": 2015, "t": "Certificate of Merit", "o": "RSNA"}] if i in (5, 17, 30) else [],
             "new": year >= 2025 and rnd.random() < 0.5,
             "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
             "fwci": round(rnd.lognormvariate(0.3, 0.8), 2) if cites is not None else None,
@@ -2500,12 +2592,15 @@ def paper_news_html(rows: list[dict]) -> str:
 
 
 def paper_awards_html(awards: list[dict]) -> str:
-    """'Awards' on a paper's page, from the sheet's Awards column."""
+    """'Awards' on a paper's page, from the sheet's Awards tab."""
     if not awards:
         return ""
-    lis = "".join("<li>" + esc(a["t"]) + (f' <span class="pnm">{a["y"]}</span>' if a.get("y") else "") + "</li>"
-                  for a in awards)
+    lis = "".join(f'<li>{esc(a["t"])}<span class="pnm">{esc(award_meta(a))}</span></li>' for a in awards)
     return f'<section class="pnews pawards" aria-labelledby="h-awards"><h2 id="h-awards">Awards</h2><ul>{lis}</ul></section>'
+
+
+def award_meta(a: dict) -> str:
+    return " · ".join(str(x) for x in (a.get("o"), a.get("y"), a.get("r") and f"Awarded to {a['r']}", a.get("d")) if x)
 
 
 def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) -> str:
@@ -2711,6 +2806,7 @@ def main(argv=None) -> int:
     if args.rows:
         tabs = json.loads(args.rows.read_text())
         cfg["_bio"] = clean_bio(tabs.get(cfg.get("bio_tab", "About")))
+        cfg["_awards"] = parse_awards_tab(tabs.get(cfg.get("awards_tab", "Awards")) or [])
         if tabs.get(cfg.get("media_tab") or "Media"):
             cfg["_media"] = parse_media(tabs[cfg.get("media_tab") or "Media"])
     else:
@@ -2727,6 +2823,7 @@ def main(argv=None) -> int:
         bio = read_bio(gs, sheet_id, cfg.get("bio_tab", "About"))
         if bio:
             cfg["_bio"] = bio
+        cfg["_awards"] = parse_awards_tab(read_awards(gs, sheet_id, cfg.get("awards_tab", "Awards")) or [])
         media_id = google_id(os.environ.get("PUBS_MEDIA_SHEET_ID"))
         if media_id:
             got = read_media(gs, media_id, cfg.get("media_tab", ""))
@@ -2748,6 +2845,9 @@ def main(argv=None) -> int:
     cache = Cache()
     items = enrich(recs, cfg, cache, args.offline)
     n_new = mark_new(items, cache)
+    linked, auto, sugg = link_awards(cfg.get("_awards", []), items)
+    for it in items:
+        it["awards"] = [public_award(a) for a in linked.get(it["id"], [])]
     if cfg.get("_media"):
         log(f"Verified: {remember_verified(cfg['_media'], cache, cfg.pop('_media_bad', set()))} entries remembered "
             "from earlier runs (Y, Dead and Incorrect are kept by link even if the column is wiped; N forgets)")
@@ -2821,6 +2921,7 @@ def main(argv=None) -> int:
         report_media_papers(paper_sugg, items)
     report_top_cited(items)
     report_partial_authors(items)
+    report_awards(cfg.get("_awards", []), auto, sugg, linked)
     write_site(items, cfg, site_url)
     return 0
 

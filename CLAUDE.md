@@ -127,11 +127,14 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   Paper column (`news` list of {t, o, d, u} in pubs.json, from `link_media_papers`),
   listed under *In the news* in the expanded details (below the abstract).
 - *Award-winning* chip (`?awards=1`), badge and *Awards* list (2026-12-14, owner asked):
-  the sheet's optional **Awards** column (`parse_awards`: entries split by `;` or new
-  lines, a leading year split off; `awards` list of {y, t} in pubs.json). Listed above
-  *In the news* in the details and on the paper page (`paper_awards_html`); searchable.
-  Filled from the CV's *Awards and Honors* (awards for the exhibit or talk a paper came
-  from count).
+  the publications sheet's **Awards** tab, the owner's whole award list from the CV, one row
+  per award (`read_awards`, `parse_awards_tab`: Year, Award, Organization, Work, Recipient,
+  Details, Paper). Paper takes CV numbers like the media sheet (`paper_ids`, several allowed,
+  `none` = never link); a paper can have many awards. Blank Paper: `link_awards` compares Work
+  with paper titles, links at ≥ 0.93 similarity (`AWARD_AUTO`) and only suggests ≥ 0.6 in the
+  run summary (`report_awards`). `awards` list of {y, t, o, r, d} in pubs.json; listed above
+  *In the news* in the details and on the paper page (`paper_awards_html`); searchable. Work is
+  not published. Awards with no paper (Fellow, Best Doctor…) aren't shown yet (maybe About later).
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
   role* (between First and Senior author, same order on the Impact report).
 - New badges (first-seen dates in the cache as `_seen`, `NEW_DAYS` = 60) and

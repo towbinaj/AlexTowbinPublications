@@ -21,9 +21,9 @@ Also on the site:
   sheet's **Paper** column; the stories are listed under *In the news* when you open a
   paper, and on the paper's page), and an
   *In the news* quick filter (`?news=1`).
-- **Award-winning** badges on papers with something in the sheet's **Awards** column;
-  the awards are listed under *Awards* when you open a paper and on its own page, and
-  the *Award-winning* quick filter (`?awards=1`) shows only those papers.
+- **Award-winning** badges on papers that won awards (from the sheet's **Awards** tab;
+  the awards are listed under *Awards* when you open a paper and on its own page), and an
+  *Award-winning* quick filter (`?awards=1`).
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
@@ -119,7 +119,6 @@ order doesn't matter.
 | `Featured` | `Y` | Shows the paper under *Selected publications* (the strip shows a random six on each visit; all are listed via *All selected →*). |
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
 | `Authors` | `Smith A, Towbin AJ` | Optional. The full author list, used only when PubMed and Crossref have no record (filled from the CV for the Applied Radiology case reports). |
-| `Awards` | `2015 RadioGraphics Publication Award (RSNA); 2015 Certificate of Merit (RSNA)` | Optional. Awards for the paper (or for the exhibit or talk it came from), one per line or separated by `;`. A year at the start is shown after the award. Gives the paper an *Award-winning* badge. |
 | `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |
 
 The **Notes** column is never read or published.
@@ -282,6 +281,26 @@ Kept for reference, in case the site ever has to be set up again.
    to `towbinaj.github.io`, set to **DNS only** (grey cloud). When GitHub
    shows the certificate, turn on **Enforce HTTPS**.
 5. Push to `main`. The first build runs automatically.
+
+## Awards tab
+The publications sheet's **Awards** tab lists every award from the CV, one row per award
+(an award won in several years gets a row per year):
+
+| Column | Example | What it does |
+|---|---|---|
+| `Year` | `2015` | Shown after the award. |
+| `Award` | `RadioGraphics Publication Award` | Required; rows without it are skipped. |
+| `Organization` | `RSNA` | Shown with the year. |
+| `Work` | `Hereditary Pediatric Renal Cystic Disorders…` | The exhibit, abstract or talk the award was for, as in the CV. Not shown; used to find the paper. |
+| `Recipient` | `E. Smith` | For awards a trainee received: shown as *Awarded to E. Smith*. |
+| `Details` | `With Distinction` | Shown after the year. |
+| `Paper` | `PR-85` or `PR-85, PR-90` | Links the award to those papers (*Award-winning* badge, *Awards* list). `none` = never link. |
+
+A paper can have any number of awards. Awards with an empty **Paper** wait for their paper:
+each build compares their **Work** with your papers' titles. A (nearly) identical title
+links by itself; a close one is only suggested in the run summary under *Awards*, and you
+put its CV number in **Paper**. Awards not tied to a paper (Fellow, Best Doctor, reviewer
+awards) stay in the tab with **Paper** empty; the site doesn't show them yet.
 
 ## Linking the other alextowbin.com sites (later)
 The fixed top bar has a hidden slot for links to your other sites. Fill in

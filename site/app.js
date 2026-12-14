@@ -472,7 +472,7 @@
     if ((it.topics || []).length) b.appendChild(el("span", "ttext", it.topics.slice(0, 2).join(" · ")));
     if (it.top) { var tp1 = el("span", "tag top", "Top " + it.top + "%"); tp1.title = "Among the most cited " + it.top + "% of papers in its field and year (OpenAlex)"; b.appendChild(tp1); }
     if (it.new) b.appendChild(el("span", "tag new", "New"));
-    if (it.awards) { var aw = el("span", "tag award", "Award-winning"); aw.title = it.awards.map(function (a) { return a.t + (a.y ? " (" + a.y + ")" : ""); }).join("\n"); b.appendChild(aw); }
+    if (it.awards) { var aw = el("span", "tag award", "Award-winning"); aw.title = it.awards.map(function (a) { return a.t + (a.o ? ", " + a.o : "") + (a.y ? " (" + a.y + ")" : ""); }).join("\n"); b.appendChild(aw); }
     if (it.news) { var nw = el("span", "tag news", "In the news"); nw.title = "Covered in " + it.news.length + " news stor" + (it.news.length === 1 ? "y" : "ies") + " (listed in the details)"; b.appendChild(nw); }
     if (it.trainee) { var tr = el("span", "tag trainee", "Mentor"); tr.title = "Written with a trainee I mentored"; b.appendChild(tr); }
     if (it.kind === "other") b.appendChild(el("span", "tag other", "Other"));
@@ -579,8 +579,9 @@
       aws.appendChild(el("h4", null, "Awards"));
       var aul = el("ul");
       it.awards.forEach(function (a) {
-        var li = el("li", null, a.t);
-        if (a.y) li.appendChild(el("span", "pnm", String(a.y)));
+        var li = el("li", null, a.t),
+          meta = [a.o, a.y, a.r ? "Awarded to " + a.r : "", a.d].filter(Boolean).join(" · ");
+        if (meta) li.appendChild(el("span", "pnm", meta));
         aul.appendChild(li);
       });
       aws.appendChild(aul);
@@ -952,7 +953,7 @@
       BY_ID[it.id] = it;
       it._t = fold(it.title);
       it._hay = fold([it.title, (it.authors || []).join(" "), it.journal, it.journal_full, it.year, it.doi, it.pmid,
-        (it.topics || []).join(" "), (it.awards || []).map(function (a) { return a.t; }).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
+        (it.topics || []).join(" "), (it.awards || []).map(function (a) { return a.t + " " + (a.o || ""); }).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
       if (it.year) ys[it.year] = 1;
       if (it.journal) { if (!(it.journal in JFULL)) JOURNALS.push(it.journal); if (it.journal_full) JFULL[it.journal] = it.journal_full; else if (!JFULL[it.journal]) JFULL[it.journal] = ""; }
     });

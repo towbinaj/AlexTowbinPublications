@@ -54,18 +54,33 @@ def test_parse_rows_column_order_and_optional_columns():
     assert recs[0]["pdf_ok"] == "no"
 
 
-def test_awards_column():
-    hdr = ["Short title", "CV item #", "In CV", "Awards"]
-    cell = "2015 RadioGraphics Publication Award (RSNA);\n2015: Certificate of Merit (RSNA)\nEditor's pick <b>"
-    rec = build.parse_rows([hdr, ["A", "1", "Y", cell], ["B", "2", "Y", ""]], "peer")
-    assert rec[0]["awards"] == [{"y": 2015, "t": "RadioGraphics Publication Award (RSNA)"},
-                                {"y": 2015, "t": "Certificate of Merit (RSNA)"}, {"y": None, "t": "Editor's pick <b>"}]
-    assert rec[1]["awards"] == []
-    pub = build.public_item(rec[0] | {"no_link": False})
-    assert pub["awards"][0]["t"].startswith("RadioGraphics") and "awards" not in build.public_item(rec[1])
-    html = build.paper_awards_html(rec[0]["awards"])
-    assert ">Awards</h2>" in html and "&lt;b&gt;" in html and "<b>" not in html and ">2015</span>" in html
-    assert build.paper_awards_html([]) == ""
+def test_awards_tab_links_papers():
+    tab = [["Year", "Award", "Organization", "Work", "Recipient", "Details", "Paper"],
+           ["2015", "RadioGraphics Publication Award", "RSNA", "Renal cysts in children", "", "", "PR-1"],
+           ["2015", "Certificate of Merit", "RSNA", "Renal cysts in children", "", "", "PR-1, NPR-2"],
+           ["2011", "Young Investigator Award", "SPR", "New Liver Lesions in Children After Cancer", "E. Smith", "", ""],
+           ["2009", "Publication Award", "RSNA", "CT Enterography in Children and Adults", "", "", ""],
+           ["2016", "Best Doctor", "Cincy Magazine", "", "", "", ""],
+           ["2026", "Certificate of Merit", "RSNA", "Rare Malignant Pediatric Liver Masses <b>", "", "", ""],
+           ["2020", "Some award", "X", "New liver lesions in children after cancer", "", "", "none"],
+           ["", "", "RSNA", "no award name: skipped", "", "", "PR-1"]]
+    aw = build.parse_awards_tab(tab)
+    assert len(aw) == 7 and aw[1]["papers"] == ["pr-1", "npr-2"] and aw[0]["year"] == 2015 and aw[6]["unlinked"]
+    items = [{"id": "pr-1", "kind": "peer", "n": 1, "title": "Renal cysts in children"},
+             {"id": "npr-2", "kind": "other", "n": 2, "title": "A case"},
+             {"id": "pr-3", "kind": "peer", "n": 3, "title": "New liver lesions in children after cancer."},
+             {"id": "pr-4", "kind": "peer", "n": 4, "title": "CT and MR Enterography in Children and Adolescents with IBD"}]
+    linked, auto, sugg = build.link_awards(aw, items)
+    assert [a["award"] for a in linked["pr-1"]] == ["RadioGraphics Publication Award", "Certificate of Merit"]
+    assert len(linked["npr-2"]) == 1
+    assert [a["award"] for a in linked["pr-3"]] == ["Young Investigator Award"]  # same title: linked; "none" row isn't
+    assert [(a["award"], it["id"]) for a, it in auto] == [("Young Investigator Award", "pr-3")]
+    assert [(a["year"], it["id"]) for a, it, _ in sugg] == [(2009, "pr-4")] and "pr-4" not in linked  # close: suggested only
+    pub = build.public_award(linked["pr-3"][0])
+    assert pub == {"y": 2011, "t": "Young Investigator Award", "o": "SPR", "r": "E. Smith"}
+    html = build.paper_awards_html([pub, {"t": "<i>x</i>"}])
+    assert ">Awards</h2>" in html and "SPR · 2011 · Awarded to E. Smith" in html and "&lt;i&gt;" in html and "<i>" not in html
+    assert build.paper_awards_html([]) == "" and build.parse_awards_tab([]) == []
 
 
 @pytest.mark.parametrize("pos,role", [("First", "first"), ("Second", "co"), ("Middle", "co"), ("Last", "senior"),
