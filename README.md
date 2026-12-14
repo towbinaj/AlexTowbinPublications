@@ -14,13 +14,16 @@ Also on the site:
 - **Selected publications**: papers marked `Featured` = Y in the sheet (a random six
   show in the strip, new on each visit; "All selected →" lists every one (same as the *Selected* chip)),
   or the six most cited if none are marked.
-- **Quick filters** (Selected, Lead author = first or senior, Last 5 years, Top 10%, Top 1%, In the news, 100+ citations, Full text; sorting by citations is in *Sort*; a *Clear all ×* chip leads the row whenever anything is filtered), a
+- **Quick filters** (Selected, Lead author = first or senior, Last 5 years, Top 10%, Top 1%, In the news, Award-winning, 100+ citations, Full text; sorting by citations is in *Sort*; a *Clear all ×* chip leads the row whenever anything is filtered), a
   *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
 - **In the news** badges on papers that news stories are about (from the media
   sheet's **Paper** column; the stories are listed under *In the news* when you open a
   paper, and on the paper's page), and an
   *In the news* quick filter (`?news=1`).
+- **Award-winning** badges on papers with something in the sheet's **Awards** column;
+  the awards are listed under *Awards* when you open a paper and on its own page, and
+  the *Award-winning* quick filter (`?awards=1`) shows only those papers.
 - **New** badges for papers first seen in the last 60 days (and from this year
   or last), and an Atom feed of new papers at `/feed.xml` (no icon on the page; feed
   readers find it from the page header).
@@ -116,6 +119,7 @@ order doesn't matter.
 | `Featured` | `Y` | Shows the paper under *Selected publications* (the strip shows a random six on each visit; all are listed via *All selected →*). |
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
 | `Authors` | `Smith A, Towbin AJ` | Optional. The full author list, used only when PubMed and Crossref have no record (filled from the CV for the Applied Radiology case reports). |
+| `Awards` | `2015 RadioGraphics Publication Award (RSNA); 2015 Certificate of Merit (RSNA)` | Optional. Awards for the paper (or for the exhibit or talk it came from), one per line or separated by `;`. A year at the start is shown after the award. Gives the paper an *Award-winning* badge. |
 | `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |
 
 The **Notes** column is never read or published.

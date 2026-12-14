@@ -13,7 +13,7 @@
 
   var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [], JOURNALS = [], JFULL = {};
   var FACETS = ["kind", "role", "topic", "journal", "pdf", "trainee"];
-  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, top: 0, c100: false, sel: false, news: false, from: 0, to: 0, sort: "new" };
+  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, top: 0, c100: false, sel: false, news: false, award: false, from: 0, to: 0, sort: "new" };
   var CFG = {};
   try { CFG = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
   var shown = BATCH, lastList = [];
@@ -129,6 +129,7 @@
     state.c100 = p.get("cites") === "100";
     state.sel = p.get("selected") === "1";
     state.news = p.get("news") === "1";
+    state.award = p.get("awards") === "1";
     state.from = parseInt(p.get("from"), 10) || 0;
     state.to = parseInt(p.get("to"), 10) || 0;
     state.sort = p.get("sort") || "new";
@@ -142,6 +143,7 @@
     if (state.c100) p.set("cites", "100");
     if (state.sel) p.set("selected", "1");
     if (state.news) p.set("news", "1");
+    if (state.award) p.set("awards", "1");
     if (state.from && state.from !== YEARS[0]) p.set("from", state.from);
     if (state.to && state.to !== YEARS[YEARS.length - 1]) p.set("to", state.to);
     if (state.sort !== "new") p.set("sort", state.sort);
@@ -161,6 +163,7 @@
     if (state.c100 && !((it.cites || 0) >= 100)) return false;
     if (state.sel && !it.featured) return false;
     if (state.news && !it.news) return false;
+    if (state.award && !it.awards) return false;
     if (skip !== "topic" && state.topic.length) {
       var t = it.topics || [], any = false;
       for (var i = 0; i < state.topic.length; i++) if (t.indexOf(state.topic[i]) >= 0) { any = true; break; }
@@ -299,6 +302,9 @@
     // Papers with news coverage (media sheet's Paper column; owner asked, 2026-12-07).
     if (ITEMS.some(function (it) { return it.news; }))
       chips.push(["In the news", state.news, function () { state.news = !state.news; }]);
+    // Papers with awards (sheet's Awards column; owner asked, 2026-12-14).
+    if (ITEMS.some(function (it) { return it.awards; }))
+      chips.push(["Award-winning", state.award, function () { state.award = !state.award; }]);
     if (ITEMS.some(function (it) { return (it.cites || 0) >= 100; }))
       chips.push(["100+ citations", state.c100, function () { state.c100 = !state.c100; }]);
     if (ITEMS.some(function (it) { return it.pdf; })) chips.push(["Full text", state.pdf.length === 1 && state.pdf[0] === "pdf",
@@ -466,6 +472,7 @@
     if ((it.topics || []).length) b.appendChild(el("span", "ttext", it.topics.slice(0, 2).join(" · ")));
     if (it.top) { var tp1 = el("span", "tag top", "Top " + it.top + "%"); tp1.title = "Among the most cited " + it.top + "% of papers in its field and year (OpenAlex)"; b.appendChild(tp1); }
     if (it.new) b.appendChild(el("span", "tag new", "New"));
+    if (it.awards) { var aw = el("span", "tag award", "Award-winning"); aw.title = it.awards.map(function (a) { return a.t + (a.y ? " (" + a.y + ")" : ""); }).join("\n"); b.appendChild(aw); }
     if (it.news) { var nw = el("span", "tag news", "In the news"); nw.title = "Covered in " + it.news.length + " news stor" + (it.news.length === 1 ? "y" : "ies") + " (listed in the details)"; b.appendChild(nw); }
     if (it.trainee) { var tr = el("span", "tag trainee", "Mentor"); tr.title = "Written with a trainee I mentored"; b.appendChild(tr); }
     if (it.kind === "other") b.appendChild(el("span", "tag other", "Other"));
@@ -564,6 +571,20 @@
       d.appendChild(ab);
     } else {
       d.appendChild(el("p", "noabs", "No abstract available."));
+    }
+
+    // Awards, from the sheet's Awards column (owner asked, 2026-12-14).
+    if ((it.awards || []).length) {
+      var aws = el("section", "dnews dawards");
+      aws.appendChild(el("h4", null, "Awards"));
+      var aul = el("ul");
+      it.awards.forEach(function (a) {
+        var li = el("li", null, a.t);
+        if (a.y) li.appendChild(el("span", "pnm", String(a.y)));
+        aul.appendChild(li);
+      });
+      aws.appendChild(aul);
+      d.appendChild(aws);
     }
 
     // Stories about this paper, from the media sheet's Paper column (owner asked, 2026-12-07).
@@ -710,7 +731,7 @@
   // ------------------------------------------------------------ update loop
   function activeCount() {
     var n = 0; FACETS.forEach(function (k) { n += state[k].length; });
-    return n + (state.fresh ? 1 : 0) + (state.top ? 1 : 0) + (state.c100 ? 1 : 0) + (state.sel ? 1 : 0) + (state.news ? 1 : 0) +
+    return n + (state.fresh ? 1 : 0) + (state.top ? 1 : 0) + (state.c100 ? 1 : 0) + (state.sel ? 1 : 0) + (state.news ? 1 : 0) + (state.award ? 1 : 0) +
       ((state.from && state.from !== YEARS[0]) || (state.to && state.to !== YEARS[YEARS.length - 1]) ? 1 : 0);
   }
 
@@ -742,7 +763,7 @@
     document.querySelectorAll("#bar, .masthead, #results, .foot").forEach(function (e) { e.inert = on; });
   }
 
-  function clearFacets() { FACETS.forEach(function (k) { state[k] = []; }); state.fresh = false; state.top = 0; state.c100 = false; state.sel = false; state.news = false; }
+  function clearFacets() { FACETS.forEach(function (k) { state[k] = []; }); state.fresh = false; state.top = 0; state.c100 = false; state.sel = false; state.news = false; state.award = false; }
 
   function resetAll() {
     state.q = ""; $("q").value = ""; $("q2").value = "";
@@ -931,7 +952,7 @@
       BY_ID[it.id] = it;
       it._t = fold(it.title);
       it._hay = fold([it.title, (it.authors || []).join(" "), it.journal, it.journal_full, it.year, it.doi, it.pmid,
-        (it.topics || []).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
+        (it.topics || []).join(" "), (it.awards || []).map(function (a) { return a.t; }).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
       if (it.year) ys[it.year] = 1;
       if (it.journal) { if (!(it.journal in JFULL)) JOURNALS.push(it.journal); if (it.journal_full) JFULL[it.journal] = it.journal_full; else if (!JFULL[it.journal]) JFULL[it.journal] = ""; }
     });

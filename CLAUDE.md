@@ -126,6 +126,12 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   (`?news=1`) and badge (2026-12-07): papers with stories in the media sheet's
   Paper column (`news` list of {t, o, d, u} in pubs.json, from `link_media_papers`),
   listed under *In the news* in the expanded details (below the abstract).
+- *Award-winning* chip (`?awards=1`), badge and *Awards* list (2026-12-14, owner asked):
+  the sheet's optional **Awards** column (`parse_awards`: entries split by `;` or new
+  lines, a leading year split off; `awards` list of {y, t} in pubs.json). Listed above
+  *In the news* in the details and on the paper page (`paper_awards_html`); searchable.
+  Filled from the CV's *Awards and Honors* (awards for the exhibit or talk a paper came
+  from count).
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
   role* (between First and Senior author, same order on the Impact report).
 - New badges (first-seen dates in the cache as `_seen`, `NEW_DAYS` = 60) and

@@ -54,6 +54,20 @@ def test_parse_rows_column_order_and_optional_columns():
     assert recs[0]["pdf_ok"] == "no"
 
 
+def test_awards_column():
+    hdr = ["Short title", "CV item #", "In CV", "Awards"]
+    cell = "2015 RadioGraphics Publication Award (RSNA);\n2015: Certificate of Merit (RSNA)\nEditor's pick <b>"
+    rec = build.parse_rows([hdr, ["A", "1", "Y", cell], ["B", "2", "Y", ""]], "peer")
+    assert rec[0]["awards"] == [{"y": 2015, "t": "RadioGraphics Publication Award (RSNA)"},
+                                {"y": 2015, "t": "Certificate of Merit (RSNA)"}, {"y": None, "t": "Editor's pick <b>"}]
+    assert rec[1]["awards"] == []
+    pub = build.public_item(rec[0] | {"no_link": False})
+    assert pub["awards"][0]["t"].startswith("RadioGraphics") and "awards" not in build.public_item(rec[1])
+    html = build.paper_awards_html(rec[0]["awards"])
+    assert ">Awards</h2>" in html and "&lt;b&gt;" in html and "<b>" not in html and ">2015</span>" in html
+    assert build.paper_awards_html([]) == ""
+
+
 @pytest.mark.parametrize("pos,role", [("First", "first"), ("Second", "co"), ("Middle", "co"), ("Last", "senior"),
                                       ("Senior", "senior"), ("", "co")])
 def test_role_of(pos, role):

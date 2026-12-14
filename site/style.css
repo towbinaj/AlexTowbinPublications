@@ -347,6 +347,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .tag.top { color: var(--t3f); background: var(--t3b); border-color: color-mix(in srgb, var(--t3f) 40%, transparent); }
 .tag.trainee { color: var(--t5f); background: var(--t5b); border-color: transparent; }
 .tag.news { color: var(--t1f); background: var(--t1b); border-color: transparent; }
+.tag.award { color: var(--t10f); background: var(--t10b); border-color: color-mix(in srgb, var(--t10f) 40%, transparent); }
 /* export menu */
 .export { position: relative; }
 .btn.small { height: 32px; font-size: 13px; }
@@ -603,6 +604,7 @@ details.countries p { color: var(--ink-2); font-size: 14.5px; line-height: 1.7; 
 .dnews li { padding: 5px 0; }
 .dnews a { color: var(--ink); font-weight: 500; }
 @media (hover: hover) { .dnews a:hover { color: var(--accent); } }
+.dawards li, .pawards li { color: var(--ink); font-weight: 500; }
 /* Listen: podcast cards, no pictures */
 .mprow { grid-auto-columns: 240px; }
 .mpcard { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 158px; box-sizing: border-box; padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color .15s; }

@@ -95,7 +95,7 @@ COLUMNS = {
     "free full text downloaded": "free_text", "article link doi or journal site": "link",
     "article link": "link", "topics": "topics", "pdf ok": "pdf_ok", "hide": "hide",
     "show on site": "show", "trainee mentorship": "trainee", "trainee": "trainee", "featured": "featured", "tags": "tags",
-    "authors": "authors_sheet",
+    "authors": "authors_sheet", "awards": "awards", "award": "awards",
 }
 
 
@@ -156,6 +156,20 @@ def safe_url(v: str) -> str:
     return v if re.match(r"^https?://[^\s\"'<>]+$", v) else ""
 
 
+def parse_awards(v: str) -> list[dict]:
+    """The sheet's Awards cell -> [{"y": year or None, "t": text}]. A leading year is
+    split off ("2015 Certificate of Merit (RSNA)", "2015: …", "2015 – …")."""
+    out = []
+    for part in re.split(r"[;\n]+", str(v or "")):
+        part = re.sub(r"\s+", " ", part).strip()
+        if not part or part.lower() in ("none", "n", "no"):
+            continue
+        m = re.match(r"^((?:19|20)\d\d)\b\s*[:,.\u2013\u2014-]?\s*(.+)$", part)
+        y, t = (int(m.group(1)), m.group(2)) if m else (None, part)
+        out.append({"y": y, "t": t[:200]})
+    return out[:20]
+
+
 def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
     """One sheet tab (header row first) -> publication records."""
     if not values:
@@ -203,6 +217,9 @@ def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
             # Optional Authors column ("Smith A, Towbin AJ"): used when PubMed and
             # Crossref have no record (owner filled it from the CV, 2026-12-05).
             "authors_sheet": [a.strip()[:80] for a in re.split(r"[;,]", row.get("authors_sheet", "")) if a.strip()][:300],
+            # Optional Awards column (owner asked, 2026-12-14): "2015 RadioGraphics Publication Award (RSNA)",
+            # several split by ";" or new lines.
+            "awards": parse_awards(row.get("awards", "")),
         }
         out.append(rec)
     return out
@@ -1789,7 +1806,7 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "fwci", "top", "topics", "role", "is_oa", "trainee", "featured", "new", "page", "news")
+                 "pdf", "cites", "fwci", "top", "topics", "role", "is_oa", "trainee", "featured", "new", "page", "news", "awards")
 
 
 def public_item(it: dict) -> dict:
@@ -1847,6 +1864,7 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40, 45, 50, 55, 58),
+            "awards": [{"y": 2015, "t": "Certificate of Merit (RSNA)"}] if i in (5, 17, 30) else [],
             "new": year >= 2025 and rnd.random() < 0.5,
             "cites_by_year": {str(y): rnd.randint(0, 6) for y in range(max(year, 2014), 2027)} if cites else {},
             "fwci": round(rnd.lognormvariate(0.3, 0.8), 2) if cites is not None else None,
@@ -2481,6 +2499,15 @@ def paper_news_html(rows: list[dict]) -> str:
     return f'<section class="pnews" aria-labelledby="h-news"><h2 id="h-news">In the news</h2><ul>{lis}</ul></section>'
 
 
+def paper_awards_html(awards: list[dict]) -> str:
+    """'Awards' on a paper's page, from the sheet's Awards column."""
+    if not awards:
+        return ""
+    lis = "".join("<li>" + esc(a["t"]) + (f' <span class="pnm">{a["y"]}</span>' if a.get("y") else "") + "</li>"
+                  for a in awards)
+    return f'<section class="pnews pawards" aria-labelledby="h-awards"><h2 id="h-awards">Awards</h2><ul>{lis}</ul></section>'
+
+
 def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) -> str:
     authors = [a for a in it.get("authors", []) if a and a != "…"]
     page_url = f"{site_url}p/{it['id']}/"
@@ -2568,7 +2595,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         "{{EYEBROW}}": esc(" · ".join(x for x in [kind, str(it.get("year") or "")] if x)),
         "{{TITLE}}": esc(it["title"]), "{{AUTHORS}}": au_html, "{{VENUE}}": venue, "{{BADGES}}": "".join(badges),
         "{{ACTIONS}}": "".join(acts), "{{ABSTRACT}}": abstract or '<p class="noabs">No abstract available.</p>',
-        "{{NEWS}}": paper_news_html(cfg.get("_news", {}).get(it["id"], [])),
+        "{{NEWS}}": paper_awards_html(it.get("awards", [])) + paper_news_html(cfg.get("_news", {}).get(it["id"], [])),
         "{{TOPICS}}": topics, "{{IDS}}": "".join(ids), "{{ID}}": esc(it["id"]), "{{PIXEL}}": pixel,
         "{{VERSION}}": version, "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{NAV}}": page_nav("", "../../"),
