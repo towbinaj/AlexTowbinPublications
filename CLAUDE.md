@@ -216,7 +216,7 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   `paper_ids`); each paper counts the story (owner asked, 2026-12-07) and the row
   reads *Read the papers: <journal year>, …*. The build only **suggests** links
   (`suggest_media_papers`, `paper_refs`: a DOI / PubMed / PMC link to the paper on
-  the story's page, or its full title of 6+ words; `mp:` cache, a find kept for
+  the story's page, or its full title of 6+ words; `mp2:` cache (was `mp:`, reset when NPR numbers shifted), a find kept for
   good, a miss retried after 30 days) in the run summary; the owner fills in the
   column. Paper values are remembered by link like Verified (`remember_papers`,
   `pp:` keys; `none` unlinks).

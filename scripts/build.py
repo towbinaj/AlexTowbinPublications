@@ -2467,12 +2467,14 @@ def suggest_media_papers(rows: list[dict], papers: list[dict], cache: "Cache", f
     from concurrent.futures import ThreadPoolExecutor
     archive = archive or (lambda u: fetch("https://web.archive.org/web/2id_/" + u))
     ids = {p["id"] for p in papers}
+    # "mp2:" (was "mp:"): finds are stored as CV ids, and the Non-peer-reviewed numbers
+    # shifted on 2026-12-14, so every page is looked at once more.
     todo, found = [], {}
     for r in rows:
         if r.get("papers") or r.get("blog"):
             continue
-        got = cache.get("mp:" + r["url"], 3650 * 86400)
-        if got == [] and cache.get("mp:" + r["url"], 30 * 86400) is None:
+        got = cache.get("mp2:" + r["url"], 3650 * 86400)
+        if got == [] and cache.get("mp2:" + r["url"], 30 * 86400) is None:
             got = None
         if got is None:
             todo.append(r)
@@ -2487,7 +2489,7 @@ def suggest_media_papers(rows: list[dict], papers: list[dict], cache: "Cache", f
     if todo:
         with ThreadPoolExecutor(workers) as ex:
             for r, got in zip(todo, ex.map(look, todo)):
-                cache.put("mp:" + r["url"], got)
+                cache.put("mp2:" + r["url"], got)
                 found[r["url"]] = got
     out = []
     for r in rows:
