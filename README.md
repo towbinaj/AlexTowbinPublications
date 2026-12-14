@@ -299,10 +299,11 @@ The publications sheet's **Awards** tab lists every award from the CV, one row p
 | `Details` | `With Distinction` | Shown after the year. |
 | `Paper` | `PR-85` or `PR-85, PR-90` | Links the award to those papers (*Award-winning* badge, *Awards* list). `none` = never link. |
 
-A paper can have any number of awards. Awards with an empty **Paper** wait for their paper:
-each build compares their **Work** with your papers' titles. A (nearly) identical title
-links by itself; a close one is only suggested in the run summary under *Awards*, and you
-put its CV number in **Paper**. Awards not tied to a paper (Fellow, Best Doctor, reviewer
+A paper can have any number of awards. Only the **Paper** column links an award to a
+paper (CV numbers, like the media sheet). For an award with an empty **Paper**, each build
+compares its **Work** with your papers' titles and lists close matches in the run summary
+under *Awards*; put the CV number in **Paper** to link it. The run summary also lists Paper
+numbers that aren't in the sheet. Awards not tied to a paper (Fellow, Best Doctor, reviewer
 awards) stay in the tab with **Paper** empty; the site doesn't show them yet.
 
 ## Linking the other alextowbin.com sites (later)

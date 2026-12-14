@@ -1853,12 +1853,11 @@ def cites_by_year(items: list[dict], span: int = 12) -> dict:
 
 # The publications sheet's Awards tab (owner asked, 2026-12-14): one row per award, the
 # owner's whole list from the CV. Paper (CV numbers, several allowed) links it to papers;
-# rows with no Paper wait for the paper to come out (see link_awards).
+# rows with no Paper get suggestions once a matching paper is in the sheet (see link_awards).
 AWARD_COLUMNS = {"year": "year", "award": "award", "organization": "org", "organisation": "org",
                  "work": "work", "title": "work", "recipient": "recipient", "details": "details",
                  "paper": "paper", "papers": "paper"}
-AWARD_AUTO = 0.93      # a Work title this close to a paper's title links by itself
-AWARD_SUGGEST = 0.6    # this close: only suggested in the run summary
+AWARD_SUGGEST = 0.6    # a Work title this close to a paper's title is suggested in the run summary
 
 
 def parse_awards_tab(values: list[list[str]]) -> list[dict]:
@@ -1886,36 +1885,31 @@ def title_key(t: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", (t or "").lower().replace("&", " and "))).strip()
 
 
-def link_awards(awards: list[dict], items: list[dict]) -> tuple[dict[str, list[dict]], list[tuple], list[tuple]]:
-    """Which papers each award belongs to: its Paper column, else a paper whose title is
-    (nearly) the award's Work title. Returns ({paper id: [awards]}, auto links, suggestions);
-    suggestions are close titles the owner checks and puts in the Paper column."""
+def link_awards(awards: list[dict], items: list[dict]) -> tuple[dict[str, list[dict]], list[tuple]]:
+    """Which papers each award belongs to: only its Paper column (CV numbers; owner's rule,
+    2026-12-14). For awards with no Paper, a paper whose title is close to the award's Work is
+    suggested in the run summary; nothing is linked by title. Returns ({paper id: [awards]}, suggestions)."""
     from difflib import SequenceMatcher
     ids = {it["id"]: it for it in items}
     keys = [(it, title_key(it.get("title", ""))) for it in items]
     linked: dict[str, list[dict]] = {}
-    auto, sugg = [], []
+    sugg = []
     for a in awards:
-        targets = [p for p in a["papers"] if p in ids]
+        for pid in a["papers"]:
+            if pid in ids:
+                linked.setdefault(pid, []).append(a)
         wk = title_key(a["work"])
-        if not targets and not a["papers"] and not a["unlinked"] and len(wk.split()) >= 3:
+        if not a["papers"] and not a["unlinked"] and len(wk.split()) >= 3:
             best, score = None, 0.0
             for it, k in keys:
-                if not k:
-                    continue
-                sc = 1.0 if k == wk else SequenceMatcher(None, wk, k).ratio()
+                sc = (1.0 if k == wk else SequenceMatcher(None, wk, k).ratio()) if k else 0.0
                 if sc > score:
                     best, score = it, sc
-            if best and score >= AWARD_AUTO:
-                targets = [best["id"]]
-                auto.append((a, best))
-            elif best and score >= AWARD_SUGGEST:
+            if best and score >= AWARD_SUGGEST:
                 sugg.append((a, best, score))
-        for pid in targets:
-            linked.setdefault(pid, []).append(a)
     for pid in linked:
         linked[pid].sort(key=lambda a: (-(a["year"] or 0), a["row"]))
-    return linked, auto, sugg
+    return linked, sugg
 
 
 def public_award(a: dict) -> dict:
@@ -1923,21 +1917,20 @@ def public_award(a: dict) -> dict:
                               ("r", a["recipient"]), ("d", a["details"])) if v}
 
 
-def report_awards(awards: list[dict], auto: list[tuple], sugg: list[tuple], linked: dict, env=os.environ) -> None:
+def report_awards(awards: list[dict], sugg: list[tuple], linked: dict, env=os.environ) -> None:
+    ids = {p for a in awards for p in a["papers"]}
+    unknown = sorted(p for p in ids if not any(a in linked.get(p, []) for a in awards if p in a["papers"]))
     log(f"Awards: {len(awards)} in the Awards tab, {sum(len(v) for v in linked.values())} links to "
-        f"{len(linked)} papers ({len(auto)} by matching title), {len(sugg)} suggestions")
+        f"{len(linked)} papers, {len(sugg)} suggestions"
+        + (f"; Paper numbers not in the sheet: {', '.join(p.upper() for p in unknown)}" if unknown else ""))
     for a, it, sc in sugg:
         log(f"  award suggestion row {a['row']} → {KINDS[it['kind']]}-{it['n']} ({sc:.0%}): {a['award'][:60]}")
     path = env.get("GITHUB_STEP_SUMMARY")
-    if path and (auto or sugg):
+    if path and (sugg or unknown):
         rows = ["## Awards", ""]
-        if auto:
-            rows += ["Linked by themselves because the paper's title matches the award's *Work*. To undo one, "
-                     "put `none` in the Awards tab's *Paper* column.", "",
-                     "| Row | Award | Paper |", "|---|---|---|"]
-            rows += [f"| {a['row']} | {a['year'] or ''} {a['award'][:60].replace('|', '/')} | "
-                     f"{KINDS[it['kind']]}-{it['n']} {str(it['title'][:80]).replace('|', '/')} |" for a, it in auto]
-            rows.append("")
+        if unknown:
+            rows += [f"The Awards tab's *Paper* column names CV numbers that aren't in the sheet: "
+                     f"{', '.join(p.upper() for p in unknown)}.", ""]
         if sugg:
             rows += ["Possible matches (not linked). If one is right, put its CV number in the Awards tab's *Paper* "
                      "column; `none` stops the suggestion.", "",
@@ -2900,7 +2893,7 @@ def main(argv=None) -> int:
     cache = Cache()
     items = enrich(recs, cfg, cache, args.offline)
     n_new = mark_new(items, cache)
-    linked, auto, sugg = link_awards(cfg.get("_awards", []), items)
+    linked, sugg = link_awards(cfg.get("_awards", []), items)
     for it in items:
         it["awards"] = [public_award(a) for a in linked.get(it["id"], [])]
     if cfg.get("_media"):
@@ -2977,7 +2970,7 @@ def main(argv=None) -> int:
         report_media_papers(paper_sugg, items)
     report_top_cited(items)
     report_partial_authors(items)
-    report_awards(cfg.get("_awards", []), auto, sugg, linked)
+    report_awards(cfg.get("_awards", []), sugg, linked)
     write_site(items, cfg, site_url)
     return 0
 

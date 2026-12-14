@@ -70,13 +70,13 @@ def test_awards_tab_links_papers():
              {"id": "npr-2", "kind": "other", "n": 2, "title": "A case"},
              {"id": "pr-3", "kind": "peer", "n": 3, "title": "New liver lesions in children after cancer."},
              {"id": "pr-4", "kind": "peer", "n": 4, "title": "CT and MR Enterography in Children and Adolescents with IBD"}]
-    linked, auto, sugg = build.link_awards(aw, items)
+    linked, sugg = build.link_awards(aw, items)
     assert [a["award"] for a in linked["pr-1"]] == ["RadioGraphics Publication Award", "Certificate of Merit"]
     assert len(linked["npr-2"]) == 1
-    assert [a["award"] for a in linked["pr-3"]] == ["Young Investigator Award"]  # same title: linked; "none" row isn't
-    assert [(a["award"], it["id"]) for a, it in auto] == [("Young Investigator Award", "pr-3")]
-    assert [(a["year"], it["id"]) for a, it, _ in sugg] == [(2009, "pr-4")] and "pr-4" not in linked  # close: suggested only
-    pub = build.public_award(linked["pr-3"][0])
+    # Only the Paper column links (owner's rule); a same or close title is only suggested, "none" never is.
+    assert "pr-3" not in linked and "pr-4" not in linked
+    assert [(a["year"], it["id"]) for a, it, _ in sugg] == [(2011, "pr-3"), (2009, "pr-4")]
+    pub = build.public_award(aw[2])
     assert pub == {"y": 2011, "t": "Young Investigator Award", "o": "SPR", "r": "E. Smith"}
     html = build.paper_awards_html([pub, {"t": "<i>x</i>"}])
     assert ">Awards</h2>" in html and "SPR · 2011 · Awarded to E. Smith" in html and "&lt;i&gt;" in html and "<i>" not in html
