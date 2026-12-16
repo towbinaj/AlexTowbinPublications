@@ -145,6 +145,13 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   which also lists Paper numbers not in the sheet). `awards` list of {y, t, o, r, d, u} in pubs.json; listed above
   *In the news* in the details and on the paper page (`paper_awards_html`); searchable. Work is
   not published. Awards with no paper (Fellow, Best Doctor…) aren't shown yet (maybe About later).
+- **Article type column is definitive** (owner, 2026-12-16): both tabs have an *Article type*
+  dropdown right after Tags, filled for every row; Whitepaper (and the unused Review and
+  Guideline/consensus) left the Tags dropdown. The allowed types are that dropdown's choices
+  (`read_type_options`, like `read_tag_options`; `ARTICLE_TYPES` is the fallback), and
+  pubs.json `atypes` gives the filter order, so adding a choice adds a type to the site. Blank
+  cells fall back to the automatic type below and are listed in the run summary
+  (`report_article_types`). A value not in the dropdown is ignored with a warning.
 - **Article types** (owner asked, 2026-12-16): `article_type` gives each paper one of
   `ARTICLE_TYPES` (Original research, Review, Guideline / consensus, White paper, Case report,
   Editorial / commentary, Abstract, Preprint, Book chapter, Other): sheet `Article type`

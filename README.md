@@ -123,10 +123,11 @@ order doesn't matter.
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
 | `Authors` | `Smith A, Towbin AJ` | Optional. The full author list, used only when PubMed and Crossref have no record (filled from the CV for the Applied Radiology case reports). |
 | `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |
-| `Article type` | `Review` | Optional. Sets the paper's article type when the automatic one is wrong. One of: Original research, Review, Guideline / consensus, White paper, Case report, Editorial / commentary, Abstract, Preprint, Book chapter, Other. |
+| `Article type` | `Review` | The paper's type (dropdown, one choice), next to Tags. **This is the final word**: filled in for every paper on 2026-12-16 (Whitepaper moved here from Tags). The list of types is read from this column's dropdown on every build, so to add a type, add it to the dropdown and pick it; it appears in the site's *Type* filter in dropdown order. A blank cell gets an automatic type (below), and the run summary lists those under *Article types to confirm*. |
 
 **Article types** (the *Type* filter, the *Original research* quick filter, the details and
-the paper page) are worked out in this order: the `Article type` column; a `Whitepaper` tag
+the paper page) come from the `Article type` column. Only when it's blank are they worked out
+in this order: a `Whitepaper` tag
 (which is a type, so it no longer shows as a topic); the title ("white paper", or
 "guidelines", "recommendations", "consensus", "diagnostic criteria", unless the title reads
 like a study, e.g. "Implementation of … guidelines"); PubMed's publication types (Review,

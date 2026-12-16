@@ -1149,3 +1149,32 @@ def test_full_name_in_search_metadata():
     assert p["givenName"] == "Alexander" and p["familyName"] == "Towbin" and p["honorificSuffix"] == "MD"
     assert p["affiliation"][0]["name"] == "Cincinnati Children's"
     assert '"alternateName"' in build.json_ld(cfg, "https://x.org/")
+
+
+def test_article_types_follow_sheet_dropdown(tmp_path):
+    cfg = {"article_types": ["Original research", "Review", "Guideline / consensus", "White paper",
+                             "Case report", "Technical note"]}
+    at = build.article_type
+    it = {"kind": "peer", "types": ["Journal Article"]}
+    assert at(dict(it), "Technical note", [], cfg) == "Technical note"  # a type added to the dropdown
+    assert at(dict(it), "technical  NOTE", [], cfg) == "Technical note"
+    assert at(dict(it), "Technical note", [], {}) == "Original research"  # not in the built-in list
+    assert at(dict(it), "Guideline", [], cfg) == "Guideline / consensus"
+    assert at(dict(it), "Whitepaper", [], cfg) == "White paper"
+    row = dict(it)
+    at(row, "Review", [], cfg)
+    assert row.get("atype_set") is True
+    row = dict(it)
+    at(row, "", [], cfg)
+    assert not row.get("atype_set")
+    pub = [{"atype": "Review"}, {"atype": "Preprint"}, {"atype": "Technical note"}]
+    assert build.type_order(cfg, pub) == cfg["article_types"] + ["Preprint"]
+    assert build.type_order({}, [])[:2] == ["Original research", "Review"]
+    meta = {"sheets": [{"data": [{"rowData": [{"values": [{"dataValidation": {"condition": {
+        "type": "ONE_OF_LIST", "values": [{"userEnteredValue": "Review"}, {"userEnteredValue": "Technical note"}]}}}]}]}]}]}
+    assert build.tag_options_from(meta) == ["Review", "Technical note"]
+    items = [{"kind": "peer", "n": 2, "title": "B", "atype": "Review"},
+             {"kind": "peer", "n": 1, "title": "A", "atype": "Review", "atype_set": True}]
+    summary = tmp_path / "s.md"
+    got = build.report_article_types(items, cfg, env={"GITHUB_STEP_SUMMARY": str(summary)})
+    assert [x["n"] for x in got] == [2] and "PR-2 | Review" in summary.read_text()

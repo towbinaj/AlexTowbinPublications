@@ -7,6 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var BATCH = 60;
   var KIND = { peer: "Peer-reviewed", other: "Other publications" };
+  // Fallback order; pubs.json "atypes" follows the sheet's Article type dropdown.
   var ATYPES = ["Original research", "Review", "Guideline / consensus", "White paper", "Case report",
     "Editorial / commentary", "Abstract", "Preprint", "Book chapter", "Other"];
   var ROLE = { first: "First author", senior: "Senior author", co: "Co-author" };
@@ -755,7 +756,7 @@
     $("count").textContent = (n === total ? num(n) : num(n) + " of " + num(total)) + " publication" + (total === 1 ? "" : "s");
     facet("f-kind", "kind", KIND, ["peer", "other"]);
     // Article type (owner asked, 2026-12-16), in the build's order, only types in use.
-    facet("f-atype", "atype", null, ATYPES.filter(function (t) { return ITEMS.some(function (it) { return it.atype === t; }); }));
+    facet("f-atype", "atype", null, ((DATA && DATA.atypes) || ATYPES).filter(function (t) { return ITEMS.some(function (it) { return it.atype === t; }); }));
     facet("f-role", "role", ROLE, ["first"]);  // then Formal mentor, then senior/co (owner asked, 2026-12-05)
     facet("f-role2", "role", ROLE, ["senior", "co"]);
     facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);

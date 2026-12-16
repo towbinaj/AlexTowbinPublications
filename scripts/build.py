@@ -287,22 +287,35 @@ def tag_options_from(meta: dict) -> list[str]:
     return out
 
 
-def read_tag_options(gs: requests.Session, sheet_id: str, tabs: dict[str, list[list[str]]]) -> list[str]:
-    """The owner's tag list = the choices in each tab's Tags dropdown (row 2)."""
+def read_dropdown_options(gs: requests.Session, sheet_id: str, tabs: dict[str, list[list[str]]],
+                          names: tuple[str, ...], label: str) -> list[str]:
+    """The choices in each tab's dropdown (row 2) of the column called one of `names`."""
     ranges = []
     for tab, rows in tabs.items():
         header = [_norm_header(h) for h in (rows[0] if rows else [])]
-        if "tags" in header:
-            ranges.append(("ranges", f"'{tab}'!{col_letter(header.index('tags'))}2"))
+        col = next((header.index(n) for n in names if n in header), None)
+        if col is not None:
+            ranges.append(("ranges", f"'{tab}'!{col_letter(col)}2"))
     if not ranges:
         return []
     r = gs.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id}",
                params=ranges + [("includeGridData", "true"), ("fields", "sheets.data.rowData.values.dataValidation")],
                timeout=HTTP_TIMEOUT)
     if r.status_code != 200:
-        warn(f"Couldn't read the Tags dropdown (HTTP {r.status_code}); using config.json tags.")
+        warn(f"Couldn't read the {label} dropdown (HTTP {r.status_code}); using the built-in list.")
         return []
     return tag_options_from(r.json())
+
+
+def read_tag_options(gs: requests.Session, sheet_id: str, tabs: dict[str, list[list[str]]]) -> list[str]:
+    """The owner's tag list = the choices in each tab's Tags dropdown (row 2)."""
+    return read_dropdown_options(gs, sheet_id, tabs, ("tags",), "Tags")
+
+
+def read_type_options(gs: requests.Session, sheet_id: str, tabs: dict[str, list[list[str]]]) -> list[str]:
+    """The owner's article types = the choices in each tab's Article type dropdown (row 2);
+    adding a choice there adds it to the site (owner asked, 2026-12-16)."""
+    return read_dropdown_options(gs, sheet_id, tabs, ("article type", "publication type"), "Article type")
 
 
 PDF_NAME = re.compile(r"^\s*(N?PR)[\s_-]*0*(\d{1,5})(?!\d)", re.I)
@@ -2005,7 +2018,7 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
             "doi": f"10.0000/demo.{n}", "pmid": str(10000000 + n), "pmcid": "",
             "url": f"https://doi.org/10.0000/demo.{n}", "pdf": "pdf/demo.pdf" if has_pdf else "",
             "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role,
-            "atype": (["Original research"] * 5 + ARTICLE_TYPES[1:6])[i % 10] if kind == "peer" else ["Case report", "Case report", "Abstract", "Preprint", "Other"][i % 5], "is_oa": has_pdf,
+            "atype": (["Original research"] * 5 + ARTICLE_TYPES[1:6])[i % 10] if kind == "peer" else ["Case report", "Case report", "Abstract", "Preprint", "Other"][i % 5], "atype_set": True, "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40, 45, 50, 55, 58),
             "awards": [{"y": 2015, "t": "Certificate of Merit", "o": "RSNA", **({"u": "https://example.org/"} if i == 5 else {})}] if i in (5, 17, 30) else [],
@@ -2124,7 +2137,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     colors = topic_colors(cfg.get("tags", []))
     payload = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "demo": demo,
                "stats": st, "topics": topics, "topic_colors": {t: colors[t] for t in topics if t in colors},
-               "items": pub}
+               "atypes": type_order(cfg, pub), "items": pub}
     # The page's code version, also in pubs.json (always fetched fresh): a page a browser kept
     # from before an update sees the mismatch and loads the new page once.
     code = hashlib.sha1(b"".join((SITE / f).read_bytes() for f in ("index.html", "app.js", "cite.js", "style.css"))).hexdigest()[:8]
@@ -2876,6 +2889,59 @@ TITLE_STUDY = re.compile(r"\b(implementation|adherence|compliance|impact|effects
 NOT_BY_TITLE = {"preprint", "editorial", "comment", "letter", "news", "interview", "published erratum"}
 
 
+def type_choices(cfg: dict | None) -> list[str]:
+    """The allowed article types: the sheet's dropdown (read_type_options), else ARTICLE_TYPES."""
+    got = [str(t).strip() for t in (cfg or {}).get("article_types") or [] if str(t).strip()]
+    return got or list(ARTICLE_TYPES)
+
+
+def match_type(value: str, allowed: list[str]) -> str:
+    """A sheet value -> one of the allowed types: same words ignoring case and punctuation,
+    or the first word ("Guideline" -> "Guideline / consensus"), or a Whitepaper spelling."""
+    k = _tkey(value)
+    if not k:
+        return ""
+    hit = next((t for t in allowed if _tkey(t) == k), None) or \
+        next((t for t in allowed if _tkey(t).split(" ")[0] == k), None)
+    if not hit and k in TYPE_TAGS:
+        hit = next((t for t in allowed if _tkey(t) == _tkey(TYPE_TAGS[k])), None)
+    return hit or ""
+
+
+def type_order(cfg: dict, pub: list[dict]) -> list[str]:
+    """The Type filter's order: the dropdown's order, then any other type in use."""
+    out = type_choices(cfg)
+    seen = {_tkey(t) for t in out}
+    for it in pub:
+        t = it.get("atype")
+        if t and _tkey(t) not in seen:
+            out.append(t)
+            seen.add(_tkey(t))
+    return out
+
+
+def report_article_types(items: list[dict], cfg: dict | None = None, env=os.environ) -> list[dict]:
+    """Papers with an empty Article type cell: the build guessed the type (PubMed, title,
+    journal…). Listed in the run summary so the owner can confirm it in the sheet."""
+    auto = sorted((it for it in items if not it.get("atype_set")), key=lambda it: (it["kind"], it["n"]))
+    if not auto:
+        log("Article types: every paper has one in the sheet")
+        return auto
+    log(f"Article types: {len(auto)} paper(s) have no Article type in the sheet; the automatic type is used")
+    for it in auto:
+        log(f"  automatic type {KINDS[it['kind']]}-{it['n']}: {it.get('atype')} ({it['title'][:80]})")
+    path = env.get("GITHUB_STEP_SUMMARY")
+    if path:
+        rows = ["## Article types to confirm", "", f"{len(auto)} paper(s) have an empty *Article type* cell, so the site "
+                "guessed the type. Pick one in the sheet's dropdown to make it final.", "",
+                "| CV # | Guessed type | Journal | Title |", "|---|---|---|---|"]
+        rows += [f"| {KINDS[it['kind']]}-{it['n']} | {it.get('atype', '')} | {str(it.get('journal', ''))[:40].replace('|', '/')} | "
+                 f"{str(it['title'][:100]).replace('|', '/')} |" for it in auto]
+        with open(path, "a") as f:
+            f.write("\n".join(rows) + "\n")
+    return auto
+
+
 def title_type(title: str) -> str:
     t = title or ""
     if TITLE_REPLY.search(t):
@@ -2897,12 +2963,14 @@ def article_type(it: dict, sheet: str, tags: list[str], cfg: dict | None = None,
     unless PubMed calls it a preprint or a letter), then PubMed's publication types, preprint servers and abstracts,
     OpenAlex / Crossref types, journal rules (case series, RadioGraphics), and finally
     Original research (peer-reviewed) or Other."""
+    allowed = type_choices(cfg)
     if sheet:
-        k = _tkey(sheet)
-        hit = next((t for t in ARTICLE_TYPES if _tkey(t) == k or _tkey(t).split(" ")[0] == k), None) or TYPE_TAGS.get(k)
+        hit = match_type(sheet, allowed)
         if hit:
+            it["atype_set"] = True
             return hit
-        warn(f"{where}: article type '{sheet[:40]}' isn't one of {', '.join(ARTICLE_TYPES)}; ignored")
+        warn(f"{where}: article type '{sheet[:40]}' isn't in the Article type dropdown ({', '.join(allowed)}); "
+             "using the automatic type")
     if any(_tkey(t) in TYPE_TAGS for t in tags):
         return "White paper"
     pm = {t.strip().lower() for t in it.get("types") or [] if t}
@@ -3023,6 +3091,10 @@ def main(argv=None) -> int:
         if opts:  # the sheet's dropdown is the tag list; config.json "tags" is the fallback
             cfg["tags"] = opts
             log(f"Tags (from the sheet's dropdown): {', '.join(opts)}")
+        types = read_type_options(gs, sheet_id, tabs)
+        if types:  # the sheet's Article type dropdown is the type list; ARTICLE_TYPES is the fallback
+            cfg["article_types"] = types
+            log(f"Article types (from the sheet's dropdown): {', '.join(types)}")
         bio = read_bio(gs, sheet_id, cfg.get("bio_tab", "About"))
         if bio:
             cfg["_bio"] = bio
@@ -3125,6 +3197,7 @@ def main(argv=None) -> int:
         report_media_papers(paper_sugg, items)
     report_top_cited(items)
     report_partial_authors(items)
+    report_article_types(items, cfg)
     report_awards(cfg.get("_awards", []), sugg, linked)
     write_site(items, cfg, site_url)
     return 0
