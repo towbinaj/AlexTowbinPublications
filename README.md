@@ -123,6 +123,16 @@ order doesn't matter.
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
 | `Authors` | `Smith A, Towbin AJ` | Optional. The full author list, used only when PubMed and Crossref have no record (filled from the CV for the Applied Radiology case reports). |
 | `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |
+| `Article type` | `Review` | Optional. Sets the paper's article type when the automatic one is wrong. One of: Original research, Review, Guideline / consensus, White paper, Case report, Editorial / commentary, Abstract, Preprint, Book chapter, Other. |
+
+**Article types** (the *Type* filter, the *Original research* quick filter, the details and
+the paper page) are worked out in this order: the `Article type` column; a `Whitepaper` tag
+(which is a type, so it no longer shows as a topic); PubMed's publication types (Review,
+Systematic Review, Meta-Analysis, Case Reports, Practice Guideline, Consensus Development
+Conference, Editorial, Comment, Letter, Preprint); preprint servers (medRxiv, Research
+Square…); meeting abstracts (a "suppl" DOI); OpenAlex / Crossref types (review, editorial,
+letter, book chapter); Applied Radiology and J Pediatr Case Rep cases; RadioGraphics as
+Review; otherwise *Original research* (peer-reviewed) or *Other*.
 
 The **Notes** column is never read or published.
 

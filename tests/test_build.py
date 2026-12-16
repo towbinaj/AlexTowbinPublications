@@ -1104,3 +1104,36 @@ def test_preprint_and_paper_counted_once():
     assert pub["cites"] == 43 and pub["top"] == 1
     assert pre["cites"] is None and pre["top"] == 0 and pre["fwci"] is None and pre["oa_id"] == ""
     assert alone["cites"] == 5 and build.dedupe_openalex([alone]) == []
+
+
+def test_article_types():
+    at = build.article_type
+    assert at({"kind": "peer", "types": ["Journal Article"]}, "", []) == "Original research"
+    assert at({"kind": "peer", "types": ["Journal Article", "Review"]}, "", []) == "Review"
+    assert at({"kind": "peer", "types": ["Case Reports", "Review"]}, "", []) == "Case report"
+    assert at({"kind": "peer", "types": ["Practice Guideline", "Review"]}, "", []) == "Guideline / consensus"
+    assert at({"kind": "peer", "types": ["Journal Article"]}, "", ["Whitepaper", "Informatics"]) == "White paper"
+    assert at({"kind": "peer", "types": ["Review"]}, "Original research", []) == "Original research"  # sheet wins
+    assert at({"kind": "peer"}, "case", []) == "Case report"
+    assert at({"kind": "peer"}, "nonsense", []) == "Original research"
+    assert at({"kind": "other", "types": ["Letter"]}, "", []) == "Editorial / commentary"
+    assert at({"kind": "other", "journal": "medRxiv"}, "", []) == "Preprint"
+    assert at({"kind": "other", "journal": "Res Sq"}, "", []) == "Preprint"
+    assert at({"kind": "other", "journal": "J Clin Oncol", "doi": "10.1200/JCO.2018.36.15_suppl.e22505"}, "", []) == "Abstract"
+    assert at({"kind": "other", "journal": "Appl Radiol"}, "", []) == "Case report"
+    assert at({"kind": "other", "journal": "J Pediatr Case Rep", "types": ["journal-article"]}, "", []) == "Case report"
+    assert at({"kind": "peer", "journal": "Radiographics", "types": ["Journal Article"]}, "", []) == "Review"
+    assert at({"kind": "other", "types": ["book-chapter"]}, "", []) == "Book chapter"
+    assert at({"kind": "peer", "oa_type": "editorial"}, "", []) == "Editorial / commentary"
+    assert at({"kind": "other"}, "", []) == "Other"
+
+
+def test_full_name_in_search_metadata():
+    cfg = {"name": "Alex Towbin", "full_name": "Alexander J. Towbin", "honorific_suffix": "MD",
+           "alternate_names": ["Alex Towbin", "Towbin AJ"], "job_title": "Professor of Radiology",
+           "affiliations": ["Cincinnati Children's"]}
+    p = build.person_ld(cfg, "https://x.org/")
+    assert p["name"] == "Alexander J. Towbin" and p["alternateName"] == ["Alex Towbin", "Towbin AJ"]
+    assert p["givenName"] == "Alexander" and p["familyName"] == "Towbin" and p["honorificSuffix"] == "MD"
+    assert p["affiliation"][0]["name"] == "Cincinnati Children's"
+    assert '"alternateName"' in build.json_ld(cfg, "https://x.org/")

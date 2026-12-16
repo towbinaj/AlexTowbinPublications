@@ -145,6 +145,19 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   which also lists Paper numbers not in the sheet). `awards` list of {y, t, o, r, d, u} in pubs.json; listed above
   *In the news* in the details and on the paper page (`paper_awards_html`); searchable. Work is
   not published. Awards with no paper (Fellow, Best Doctor…) aren't shown yet (maybe About later).
+- **Article types** (owner asked, 2026-12-16): `article_type` gives each paper one of
+  `ARTICLE_TYPES` (Original research, Review, Guideline / consensus, White paper, Case report,
+  Editorial / commentary, Abstract, Preprint, Book chapter, Other): sheet `Article type`
+  column → `Whitepaper` tag (`TYPE_TAGS`; dropped from topics) → PubMed types (`PM_TYPES`) →
+  preprint servers → "suppl" abstracts → OpenAlex/Crossref type → `CASE_JOURNALS` /
+  `REVIEW_JOURNALS` → Original research (peer) / Other. `atype` in pubs.json; second list
+  under *Type* in the filters, *Original research* quick chip (after Lead author), shown in
+  the details and the paper page's eyebrow.
+- **Full name for search** (owner asked, 2026-12-16): `config.json` `full_name`, `seo_name`,
+  `alternate_names`, `honorific_suffix`, `job_title`, `affiliations` → home `<title>`, meta
+  descriptions, schema.org Person (`person_ld`, with alternateName) on the home page and as
+  the owner's author entry on paper pages; Scholar `citation_author` for the owner is
+  "Towbin, Alexander J.". The visible name stays "Alex Towbin".
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
   role* (between First and Senior author, same order on the Impact report).
 - New badges (first-seen dates in the cache as `_seen`, `NEW_DAYS` = 60) and

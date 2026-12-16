@@ -7,13 +7,15 @@
   var $ = function (id) { return document.getElementById(id); };
   var BATCH = 60;
   var KIND = { peer: "Peer-reviewed", other: "Other publications" };
+  var ATYPES = ["Original research", "Review", "Guideline / consensus", "White paper", "Case report",
+    "Editorial / commentary", "Abstract", "Preprint", "Book chapter", "Other"];
   var ROLE = { first: "First author", senior: "Senior author", co: "Co-author" };
   var PDF = { pdf: "PDF available", journal: "Journal link only" };
   var TRAINEE = { trainee: "Formal mentor" };
 
   var DATA = null, ITEMS = [], BY_ID = {}, YEARS = [], JOURNALS = [], JFULL = {};
-  var FACETS = ["kind", "role", "topic", "journal", "pdf", "trainee"];
-  var state = { q: "", kind: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, top: 0, c100: false, sel: false, news: false, award: false, from: 0, to: 0, sort: "new" };
+  var FACETS = ["kind", "atype", "role", "topic", "journal", "pdf", "trainee"];
+  var state = { q: "", kind: [], atype: [], role: [], topic: [], pdf: [], trainee: [], journal: [], fresh: false, top: 0, c100: false, sel: false, news: false, award: false, from: 0, to: 0, sort: "new" };
   var CFG = {};
   try { CFG = JSON.parse($("site-config").textContent || "{}"); } catch (e) {}
   var shown = BATCH, lastList = [];
@@ -154,6 +156,7 @@
   // ------------------------------------------------------------ filtering
   function matches(it, skip) {
     if (skip !== "kind" && state.kind.length && state.kind.indexOf(it.kind) < 0) return false;
+    if (skip !== "atype" && state.atype.length && state.atype.indexOf(it.atype) < 0) return false;
     if (skip !== "role" && state.role.length && state.role.indexOf(it.role) < 0) return false;
     if (skip !== "pdf" && state.pdf.length && state.pdf.indexOf(it.pdf ? "pdf" : "journal") < 0) return false;
     if (skip !== "trainee" && state.trainee.length && !it.trainee) return false;
@@ -289,6 +292,10 @@
     var lead = state.role.length === 2 && state.role.indexOf("first") >= 0 && state.role.indexOf("senior") >= 0;
     if (ITEMS.some(function (it) { return it.role === "first" || it.role === "senior"; }))
       chips.push(["Lead author", lead, function () { state.role = lead ? [] : ["first", "senior"]; }]);
+    // Original research (article type; owner asked, 2026-12-16).
+    var orig = state.atype.length === 1 && state.atype[0] === "Original research";
+    if (ITEMS.some(function (it) { return it.atype === "Original research"; }))
+      chips.push(["Original research", orig, function () { state.atype = orig ? [] : ["Original research"]; }]);
     // Last 5 years: this year and the four before, counted from today's date.
     var y5 = YEARS.filter(function (y) { return y >= new Date().getFullYear() - 4; })[0];
     if (y5 && y5 !== YEARS[0]) {
@@ -629,6 +636,7 @@
     if (it.pmcid) ids.appendChild(linkBtn("id", it.pmcid, "https://pmc.ncbi.nlm.nih.gov/articles/" + it.pmcid + "/"));
     if (it.cites != null) ids.appendChild(el("span", "id plain", num(it.cites) + " citations"));
     if (it.fwci != null) { var fw = ids.appendChild(el("span", "id plain", it.fwci.toFixed(1) + "× field average")); fw.title = "Field-weighted citation impact: 1.0 = world average for similar papers (OpenAlex)"; }
+    if (it.atype) ids.appendChild(el("span", "id plain", it.atype));
     ids.appendChild(el("span", "id plain", (it.kind === "peer" ? "PR-" : "NPR-") + it.n));
     var pg = el("a", "id", "Paper page"); pg.href = "p/" + it.id + "/"; ids.appendChild(pg);
     d.appendChild(ids);
@@ -746,6 +754,8 @@
     var n = list.length, total = ITEMS.length;
     $("count").textContent = (n === total ? num(n) : num(n) + " of " + num(total)) + " publication" + (total === 1 ? "" : "s");
     facet("f-kind", "kind", KIND, ["peer", "other"]);
+    // Article type (owner asked, 2026-12-16), in the build's order, only types in use.
+    facet("f-atype", "atype", null, ATYPES.filter(function (t) { return ITEMS.some(function (it) { return it.atype === t; }); }));
     facet("f-role", "role", ROLE, ["first"]);  // then Formal mentor, then senior/co (owner asked, 2026-12-05)
     facet("f-role2", "role", ROLE, ["senior", "co"]);
     facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);
@@ -957,7 +967,7 @@
       BY_ID[it.id] = it;
       it._t = fold(it.title);
       it._hay = fold([it.title, (it.authors || []).join(" "), it.journal, it.journal_full, it.year, it.doi, it.pmid,
-        (it.topics || []).join(" "), (it.awards || []).map(function (a) { return a.t + " " + (a.o || ""); }).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
+        (it.topics || []).join(" "), it.atype || "", (it.awards || []).map(function (a) { return a.t + " " + (a.o || ""); }).join(" "), (it.abstract || []).map(function (s) { return s.text; }).join(" ")].join(" \u0001 "));
       if (it.year) ys[it.year] = 1;
       if (it.journal) { if (!(it.journal in JFULL)) JOURNALS.push(it.journal); if (it.journal_full) JFULL[it.journal] = it.journal_full; else if (!JFULL[it.journal]) JFULL[it.journal] = ""; }
     });

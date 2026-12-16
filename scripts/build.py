@@ -95,7 +95,7 @@ COLUMNS = {
     "free full text downloaded": "free_text", "article link doi or journal site": "link",
     "article link": "link", "topics": "topics", "pdf ok": "pdf_ok", "hide": "hide",
     "show on site": "show", "trainee mentorship": "trainee", "trainee": "trainee", "featured": "featured", "tags": "tags",
-    "authors": "authors_sheet",
+    "authors": "authors_sheet", "article type": "atype", "publication type": "atype",
 }
 
 
@@ -200,6 +200,7 @@ def parse_rows(values: list[list[str]], kind: str) -> list[dict]:
             "trainee": yes(row.get("trainee")),
             "featured": yes(row.get("featured")),
             "tags_raw": [t.strip() for t in re.split(r"[;,]", row.get("tags", "")) if t.strip()],
+            "atype_sheet": (row.get("atype") or "").strip(),
             # Optional Authors column ("Smith A, Towbin AJ"): used when PubMed and
             # Crossref have no record (owner filled it from the CV, 2026-12-05).
             "authors_sheet": [a.strip()[:80] for a in re.split(r"[;,]", row.get("authors_sheet", "")) if a.strip()][:300],
@@ -679,6 +680,7 @@ def parse_openalex(work: dict) -> dict:
     lic = next((x for x in lics if open_license(x)), next((x for x in lics if x), ""))
     return {
         "cites": int(work.get("cited_by_count") or 0),
+        "type": str(work.get("type") or ""),
         "is_oa": bool(oa.get("is_oa")),
         "oa_status": oa.get("oa_status") or "",
         "license": lic,
@@ -721,7 +723,7 @@ def fetch_openalex(items: list[dict], cache: Cache) -> dict[str, dict]:
             batch = vals[i:i + 50]
             r = http("GET", "https://api.openalex.org/works",
                      params={"filter": f"{field}:" + "|".join(batch), "per-page": 50,
-                             "select": "id,ids,doi,cited_by_count,counts_by_year,open_access,best_oa_location,primary_location,locations,"
+                             "select": "id,ids,doi,type,cited_by_count,counts_by_year,open_access,best_oa_location,primary_location,locations,"
                                        "fwci,citation_normalized_percentile"})
             if r is None or r.status_code != 200:
                 warn("OpenAlex lookup failed; citation counts may be out of date.")
@@ -894,6 +896,7 @@ def merge(rec: dict, pm: dict | None, cr: dict | None, oa: dict | None, names: l
     it["oa_id"] = (oa or {}).get("oa_id", "")
     it["fwci"] = (oa or {}).get("fwci")
     it["top"] = (oa or {}).get("top", 0)
+    it["oa_type"] = (oa or {}).get("type", "")
     return it
 
 
@@ -1148,7 +1151,7 @@ def impact_page(items: list[dict], st: dict, countries: dict[str, tuple[str, int
     vals = {
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}impact/"),
-        "{{DESCRIPTION}}": esc(f"Publication output, citations, field-weighted impact and reach for {cfg['name']}."),
+        "{{DESCRIPTION}}": esc(f"Publication output, citations, field-weighted impact and reach for {seo_name(cfg)}."),
         "{{UPDATED}}": esc(f"{date.today().day} {date.today():%B %Y}"), "{{BODY}}": impact_body(items, st, countries),
         "{{NAV}}": page_nav("impact", "../"),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
@@ -1773,7 +1776,7 @@ def media_page(media: list[dict], blog: list[dict], cfg: dict, site_url: str, te
         "{{JSONLD}}": media_jsonld(media, cfg.get("_media_assets") or {}, site_url),
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}media/"),
-        "{{DESCRIPTION}}": esc(f"Interviews, podcasts, news coverage and blog posts by {cfg['name']}."),
+        "{{DESCRIPTION}}": esc(f"Interviews, podcasts, news coverage and blog posts by {seo_name(cfg)}."),
         "{{NAV}}": page_nav("media", "../"), "{{BODY}}": media_body(media, blog, cfg.get("_media_assets"), cfg.get("press_skip")),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
@@ -1946,7 +1949,7 @@ def report_awards(awards: list[dict], sugg: list[tuple], linked: dict, env=os.en
 # Fields published in pubs.json (sheet notes, Drive data, etc. never are).
 PUBLIC_FIELDS = ("id", "kind", "n", "title", "authors", "me", "journal", "journal_full", "year", "volume",
                  "issue", "pages", "citation", "epub", "status", "abstract", "doi", "pmid", "pmcid", "url",
-                 "pdf", "cites", "fwci", "top", "topics", "role", "is_oa", "trainee", "featured", "new", "page", "news", "awards")
+                 "pdf", "cites", "fwci", "top", "topics", "atype", "role", "is_oa", "trainee", "featured", "new", "page", "news", "awards")
 
 
 def public_item(it: dict) -> dict:
@@ -2001,7 +2004,8 @@ def demo_items(count: int, names: list[str]) -> list[dict]:
                          {"label": "Results", "text": "Demo data only; the real site uses PubMed abstracts. " * 2}],
             "doi": f"10.0000/demo.{n}", "pmid": str(10000000 + n), "pmcid": "",
             "url": f"https://doi.org/10.0000/demo.{n}", "pdf": "pdf/demo.pdf" if has_pdf else "",
-            "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role, "is_oa": has_pdf,
+            "cites": cites, "topics": [t for t in DEMO_TAGS if rnd.random() < 0.15], "role": role,
+            "atype": (["Original research"] * 5 + ARTICLE_TYPES[1:6])[i % 10] if kind == "peer" else ["Case report", "Case report", "Abstract", "Preprint", "Other"][i % 5], "is_oa": has_pdf,
             "mesh": [], "keywords": w, "topics_override": [],
             "trainee": rnd.random() < 0.25, "featured": i in (3, 11, 24, 40, 45, 50, 55, 58),
             "awards": [{"y": 2015, "t": "Certificate of Merit", "o": "RSNA", **({"u": "https://example.org/"} if i == 5 else {})}] if i in (5, 17, 30) else [],
@@ -2040,10 +2044,33 @@ def static_list(items: list[dict]) -> str:
     return "\n".join(out)
 
 
+def person_ld(cfg: dict, site_url: str) -> dict:
+    """The owner as a schema.org Person, with the full name and its variants so search
+    engines connect "Alex Towbin", "Alexander J. Towbin" and "Towbin AJ" (owner asked, 2026-12-16)."""
+    full = cfg.get("full_name") or cfg["name"]
+    p = {"@type": "Person", "name": full, "url": site_url}
+    alt = [n for n in dict.fromkeys([cfg["name"]] + list(cfg.get("alternate_names") or [])) if n and n != full]
+    if alt:
+        p["alternateName"] = alt
+    parts = full.replace(".", "").split()
+    if len(parts) >= 2:
+        p["givenName"], p["familyName"] = parts[0], parts[-1]
+    for k, f in (("honorificSuffix", "honorific_suffix"), ("jobTitle", "job_title")):
+        if cfg.get(f):
+            p[k] = cfg[f]
+    if cfg.get("affiliations"):
+        p["affiliation"] = [{"@type": "Organization", "name": a} for a in cfg["affiliations"]]
+    return p
+
+
+def seo_name(cfg: dict) -> str:
+    return cfg.get("seo_name") or cfg.get("full_name") or cfg["name"]
+
+
 def json_ld(cfg: dict, site_url: str) -> str:
     data = {"@context": "https://schema.org", "@type": "ProfilePage", "url": site_url,
-            "name": f"{cfg['name']}: Publications",
-            "mainEntity": {"@type": "Person", "name": cfg["name"], "url": site_url}}
+            "name": f"{seo_name(cfg)}: Publications",
+            "mainEntity": person_ld(cfg, site_url)}
     same = [p["url"] for p in cfg.get("profiles", []) if isinstance(p, dict) and safe_url(p.get("url", ""))]
     if same:
         data["mainEntity"]["sameAs"] = same  # ORCID etc.: helps search engines link the profiles
@@ -2119,7 +2146,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
                 "profiles": profiles, "icons": icons, "goatcounter": counter, "goatcounter_prefix": cfg.get("goatcounter_prefix", ""), "code": code}
     desc = cfg.get("description", "")
     subs = {
-        "{{TITLE}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),
+        "{{TITLE}}": esc(f"{seo_name(cfg)} · Publications" if cfg.get("seo_name") else cfg["title"]),
+        "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),
         "{{DESCRIPTION}}": esc(desc), "{{SITE_URL}}": esc(site_url), "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),
@@ -2659,7 +2687,7 @@ def award_meta(a: dict) -> str:
 def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) -> str:
     authors = [a for a in it.get("authors", []) if a and a != "…"]
     page_url = f"{site_url}p/{it['id']}/"
-    kind = "Peer-reviewed" if it["kind"] == "peer" else "Publication"
+    kind = " · ".join(x for x in ("Peer-reviewed" if it["kind"] == "peer" else "", it.get("atype") or "") if x) or "Publication"
     venue_bits = [it.get("journal") or ""]
     if it.get("year"):
         venue_bits.append(str(it["year"]))
@@ -2669,7 +2697,12 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
     abstract_txt = " ".join(s["text"] for s in it.get("abstract", []))
     desc = (abstract_txt[:290].rsplit(" ", 1)[0] + "…") if len(abstract_txt) > 300 else abstract_txt
     desc = desc or f"{', '.join(authors[:4])}{' et al.' if len(authors) > 4 else ''}. {it.get('journal', '')} {it.get('year') or ''}."
-    meta = [("citation_title", it["title"])] + [("citation_author", scholar_name(a)) for a in authors]
+    mine = {a for i, a in enumerate(it.get("authors", [])) if i in set(it.get("me", []))}
+    full = cfg.get("full_name") or ""
+    fm = re.match(r"^(\S+)\s+(.*\S)\s+(\S+)$", full) or re.match(r"^(\S+)()\s+(\S+)$", full)
+    me_scholar = f"{fm.group(3)}, {fm.group(1)} {fm.group(2)}".strip() if fm else ""
+    meta = [("citation_title", it["title"])] + [("citation_author", me_scholar if (a in mine and me_scholar) else scholar_name(a))
+                                                for a in authors]
     if it.get("year"):
         meta.append(("citation_publication_date", str(it["year"])))
     for k, v in (("citation_journal_title", it.get("journal_full") or it.get("journal")),
@@ -2685,7 +2718,8 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         meta.append(("citation_lastpage", pg[1]))
     scholar = "\n".join(f'<meta name="{k}" content="{esc(v)}">' for k, v in meta)
     ld = {"@context": "https://schema.org", "@type": "ScholarlyArticle", "headline": it["title"][:250], "url": page_url,
-          "author": [{"@type": "Person", "name": a} for a in authors[:50]],
+          "author": [person_ld(cfg, site_url) if (a in mine and full) else {"@type": "Person", "name": a}
+                     for a in authors[:50]],
           "isPartOf": {"@type": "Periodical", "name": it.get("journal_full") or it.get("journal") or ""}}
     if it.get("year"):
         ld["datePublished"] = str(it["year"])
@@ -2726,7 +2760,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
                    f'{it["fwci"]:.1f}× field average</span>')
     counter = goatcounter_url(cfg)
     prefix = cfg.get("goatcounter_prefix", "")
-    title = f"{it['title']} · {cfg['name']}"
+    title = f"{it['title']} · {cfg.get('full_name') or cfg['name']}"
     # Same rules as app.js: skip Do Not Track, local previews and the owner's browser (#nocount).
     pixel = count_pixel(counter, prefix + "/p/" + it["id"] + "/")
     badges = []
@@ -2797,12 +2831,75 @@ def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dic
         # "Topics" column counts as more tags.
         it["topics"] = clean_tags(r.get("tags_raw", []) + r.get("topics_override", []), cfg.get("tags", []),
                                   f"{KINDS[r['kind']]}-{r['n']}")
+        # Article type (owner asked, 2026-12-16); "Whitepaper" is a type, not a topic.
+        it["atype"] = article_type(it, r.get("atype_sheet", ""), r.get("tags_raw", []), cfg,
+                                   f"{KINDS[r['kind']]}-{r['n']}")
+        it["topics"] = [t for t in it["topics"] if _tkey(t) not in TYPE_TAGS]
         apply_journal_rules(it, r["journal"], cfg)
         items.append(it)
     dedupe_openalex(items)
     if not offline:
         cfg["_countries"] = fetch_citing_countries([it.get("oa_id", "") for it in items], cache)
     return items
+
+
+# Article types, in the order the filter lists them (owner asked, 2026-12-16).
+ARTICLE_TYPES = ["Original research", "Review", "Guideline / consensus", "White paper", "Case report",
+                 "Editorial / commentary", "Abstract", "Preprint", "Book chapter", "Other"]
+TYPE_TAGS = {"whitepaper": "White paper", "white paper": "White paper", "white paper consensus": "White paper"}
+PREPRINT_SERVERS = {"medrxiv", "biorxiv", "res sq", "research square", "arxiv", "ssrn", "preprints"}
+CASE_JOURNALS = {"appl radiol", "j pediatr case rep"}   # educational case series
+REVIEW_JOURNALS = {"radiographics"}                      # educational reviews
+PM_TYPES = [  # PubMed publication types, most specific first
+    ("Preprint", {"preprint"}),
+    ("Guideline / consensus", {"practice guideline", "guideline", "consensus development conference",
+                               "consensus development conference, nih"}),
+    ("Case report", {"case reports"}),
+    ("Review", {"review", "systematic review", "meta-analysis", "scoping review"}),
+    ("Editorial / commentary", {"editorial", "comment", "letter", "news", "interview", "introductory journal article"}),
+]
+OA_TYPES = {"preprint": "Preprint", "review": "Review", "editorial": "Editorial / commentary",
+            "letter": "Editorial / commentary", "book-chapter": "Book chapter", "book": "Book chapter",
+            "dataset": "Other", "erratum": "Other"}
+
+
+def _tkey(t: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z]+", " ", (t or "").lower())).strip()
+
+
+def article_type(it: dict, sheet: str, tags: list[str], cfg: dict | None = None, where: str = "") -> str:
+    """One article type per paper. The sheet's optional Article type column wins, then a
+    Whitepaper tag, then PubMed's publication types, preprint servers and abstracts,
+    OpenAlex / Crossref types, journal rules (case series, RadioGraphics), and finally
+    Original research (peer-reviewed) or Other."""
+    if sheet:
+        k = _tkey(sheet)
+        hit = next((t for t in ARTICLE_TYPES if _tkey(t) == k or _tkey(t).split(" ")[0] == k), None) or TYPE_TAGS.get(k)
+        if hit:
+            return hit
+        warn(f"{where}: article type '{sheet[:40]}' isn't one of {', '.join(ARTICLE_TYPES)}; ignored")
+    if any(_tkey(t) in TYPE_TAGS for t in tags):
+        return "White paper"
+    pm = {t.strip().lower() for t in it.get("types") or [] if t}
+    for name, keys in PM_TYPES:
+        if pm & keys:
+            return name
+    j = (it.get("journal") or "").strip().lower().rstrip(".")
+    if j in PREPRINT_SERVERS or "posted-content" in pm:
+        return "Preprint"
+    where_txt = " ".join(str(it.get(k) or "") for k in ("doi", "volume", "issue")).lower()
+    if "suppl" in where_txt and it.get("kind") != "peer":
+        return "Abstract"
+    if "book-chapter" in pm:
+        return "Book chapter"
+    oa = OA_TYPES.get(it.get("oa_type") or "")
+    if oa:
+        return oa
+    if j in CASE_JOURNALS:
+        return "Case report"
+    if j in REVIEW_JOURNALS:
+        return "Review"
+    return "Original research" if it.get("kind") == "peer" else "Other"
 
 
 def dedupe_openalex(items: list[dict]) -> list[tuple[dict, dict]]:
