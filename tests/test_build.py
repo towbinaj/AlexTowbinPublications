@@ -1091,3 +1091,16 @@ def test_media_role_format_notes_columns_and_dead_marks(tmp_path):
     build.remember_verified((m2, b2), cache)
     assert {r["title"] for r in m2 if r.get("bad")} == {"Gone page", "Wrong page"}
     assert {r["title"] for r in m2 if r.get("verified")} == {"A podcast", "Talked to me"}
+
+
+def test_preprint_and_paper_counted_once():
+    pre = {"id": "npr-136", "kind": "other", "n": 136, "year": 2025, "oa_id": "W7", "cites": 43,
+           "cites_by_year": {"2026": 39}, "fwci": 31.4, "top": 1}
+    pub = {"id": "pr-232", "kind": "peer", "n": 232, "year": 2026, "oa_id": "W7", "cites": 43,
+           "cites_by_year": {"2026": 39}, "fwci": 31.4, "top": 1}
+    alone = {"id": "pr-1", "kind": "peer", "n": 1, "year": 2010, "oa_id": "W9", "cites": 5, "top": 10}
+    pairs = build.dedupe_openalex([pre, pub, alone])
+    assert [(a["id"], b["id"]) for a, b in pairs] == [("pr-232", "npr-136")]
+    assert pub["cites"] == 43 and pub["top"] == 1
+    assert pre["cites"] is None and pre["top"] == 0 and pre["fwci"] is None and pre["oa_id"] == ""
+    assert alone["cites"] == 5 and build.dedupe_openalex([alone]) == []

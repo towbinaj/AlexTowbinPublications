@@ -2799,9 +2799,34 @@ def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dic
                                   f"{KINDS[r['kind']]}-{r['n']}")
         apply_journal_rules(it, r["journal"], cfg)
         items.append(it)
+    dedupe_openalex(items)
     if not offline:
         cfg["_countries"] = fetch_citing_countries([it.get("oa_id", "") for it in items], cache)
     return items
+
+
+def dedupe_openalex(items: list[dict]) -> list[tuple[dict, dict]]:
+    """OpenAlex merges a preprint into its published version, so both rows get the same
+    work and the same citations (found 2026-12-16: a medRxiv preprint and its Nature Health
+    paper were both "top 1%" with the same 43 citations). Keep the citation numbers on one
+    row (peer-reviewed first, then the newest) and clear them on the others, so totals,
+    top 1%/10% and FWCI count the work once. Returns (kept, cleared) pairs."""
+    groups: dict[str, list[dict]] = {}
+    for it in items:
+        if re.fullmatch(r"W\d+", it.get("oa_id") or ""):
+            groups.setdefault(it["oa_id"], []).append(it)
+    pairs = []
+    for same in groups.values():
+        if len(same) < 2:
+            continue
+        same.sort(key=lambda it: (it.get("kind") != "peer", -(it.get("year") or 0), it.get("n") or 0))
+        for other in same[1:]:
+            other.update(cites=None, cites_by_year={}, fwci=None, top=0, oa_id="")
+            pairs.append((same[0], other))
+    for keep, other in pairs:
+        log(f"OpenAlex counts {other['id'].upper()} as the same work as {keep['id'].upper()}; "
+            f"its citations are counted once, on {keep['id'].upper()}.")
+    return pairs
 
 
 def _jkey(s: str) -> str:

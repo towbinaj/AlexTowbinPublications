@@ -83,6 +83,10 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   truth), then DOI, then PubMed. Never drop a sheet link. `none` in Article link
   = no journal link (for dead pages, 2026-12-04). Broken article links are
   reported in the run summary (`check_links`).
+- **One work, one count** (2026-12-16): OpenAlex merges a preprint into its published
+  version, so both rows get the same work. `dedupe_openalex` keeps citations, FWCI and
+  top 1%/10% on one row (peer-reviewed first, then newest) and clears them on the others
+  (e.g. NPR-136 medRxiv → PR-232 Nature Health); logged in the build output.
 - **Every author is listed** in list rows and paper pages, never shortened
   (2026-12-05). Fallback: the sheet's optional **Authors** column (filled from
   the CV for 35 NPR rows; PubMed/Crossref win). Papers with neither show first
