@@ -127,7 +127,9 @@ order doesn't matter.
 
 **Article types** (the *Type* filter, the *Original research* quick filter, the details and
 the paper page) are worked out in this order: the `Article type` column; a `Whitepaper` tag
-(which is a type, so it no longer shows as a topic); PubMed's publication types (Review,
+(which is a type, so it no longer shows as a topic); the title ("white paper", or
+"guidelines", "recommendations", "consensus", "diagnostic criteria", unless the title reads
+like a study, e.g. "Implementation of … guidelines"); PubMed's publication types (Review,
 Systematic Review, Meta-Analysis, Case Reports, Practice Guideline, Consensus Development
 Conference, Editorial, Comment, Letter, Preprint); preprint servers (medRxiv, Research
 Square…); meeting abstracts (a "suppl" DOI); OpenAlex / Crossref types (review, editorial,

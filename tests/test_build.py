@@ -1126,6 +1126,18 @@ def test_article_types():
     assert at({"kind": "other", "types": ["book-chapter"]}, "", []) == "Book chapter"
     assert at({"kind": "peer", "oa_type": "editorial"}, "", []) == "Editorial / commentary"
     assert at({"kind": "other"}, "", []) == "Other"
+    # titles (synthetic)
+    ja = {"kind": "peer", "types": ["Journal Article"]}
+    g = "Guideline / consensus"
+    assert at({**ja, "title": "Updated International Widget Syndrome Diagnostic Criteria and Management Recommendations"}, "", []) == g
+    assert at({**ja, "title": "Imaging of Liver Lesions: Guidelines from the Working Group", "journal": "Radiographics"}, "", []) == g
+    assert at({"kind": "peer", "types": ["Journal Article", "Review"], "title": "Modern Imaging Guidelines for 3-D Modeling"}, "", []) == g
+    assert at({**ja, "title": "Photography: a Community Whitepaper"}, "", []) == "White paper"
+    assert at({**ja, "title": "Implementation of Surgical Guidelines for Tumors: Analysis of a Trial"}, "", []) == "Original research"
+    assert at({**ja, "title": "Imaging Guidelines Can Reduce Radiation"}, "", []) == "Original research"
+    assert at({"kind": "other", "types": ["Letter"], "title": "Response to: Comment on: the White Papers"}, "", []) == "Editorial / commentary"
+    assert at({**ja, "title": "Consensus Imaging Recommendations"}, "", ["Whitepaper"]) == "White paper"  # tag wins
+    assert at({**ja, "title": "Consensus Imaging Recommendations"}, "Review", []) == "Review"  # sheet wins
 
 
 def test_full_name_in_search_metadata():

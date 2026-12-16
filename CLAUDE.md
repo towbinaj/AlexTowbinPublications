@@ -148,7 +148,9 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
 - **Article types** (owner asked, 2026-12-16): `article_type` gives each paper one of
   `ARTICLE_TYPES` (Original research, Review, Guideline / consensus, White paper, Case report,
   Editorial / commentary, Abstract, Preprint, Book chapter, Other): sheet `Article type`
-  column → `Whitepaper` tag (`TYPE_TAGS`; dropped from topics) → PubMed types (`PM_TYPES`) →
+  column → `Whitepaper` tag (`TYPE_TAGS`; dropped from topics) → title (`title_type`: white paper /
+  guidelines, recommendations, consensus, diagnostic criteria, unless `TITLE_STUDY` words or
+  PubMed calls it a letter/preprint; added for the TSC criteria paper) → PubMed types (`PM_TYPES`) →
   preprint servers → "suppl" abstracts → OpenAlex/Crossref type → `CASE_JOURNALS` /
   `REVIEW_JOURNALS` → Original research (peer) / Other. `atype` in pubs.json; second list
   under *Type* in the filters, *Original research* quick chip (after Lead author), shown in

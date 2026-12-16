@@ -2863,13 +2863,38 @@ OA_TYPES = {"preprint": "Preprint", "review": "Review", "editorial": "Editorial 
             "dataset": "Other", "erratum": "Other"}
 
 
+# Titles that say what a paper is (added 2026-12-16: PubMed lists the 2021 TSC diagnostic
+# criteria and recommendations only as "Journal Article"). Titles that merely mention
+# guidelines in a study ("Implementation of … Guidelines", "Guidelines Can Reduce …") don't count.
+TITLE_WHITEPAPER = re.compile(r"\bwhite ?papers?\b", re.I)
+TITLE_GUIDELINE = re.compile(r"\b(guidelines?|recommendations|consensus|diagnostic criteria|"
+                             r"appropriateness criteria|practice parameters?|position statement)\b", re.I)
+TITLE_REPLY = re.compile(r"^\s*(response|reply|comment|re:|erratum|correction)\b", re.I)
+TITLE_STUDY = re.compile(r"\b(implementation|adherence|compliance|impact|effects?|analysis|outcomes?|"
+                         r"agreement|can|reduces?|reduced|using|survey|evaluation|assessment|validation|"
+                         r"variation|utilization|accuracy|performance|cohort|trial)\b", re.I)
+NOT_BY_TITLE = {"preprint", "editorial", "comment", "letter", "news", "interview", "published erratum"}
+
+
+def title_type(title: str) -> str:
+    t = title or ""
+    if TITLE_REPLY.search(t):
+        return ""
+    if TITLE_WHITEPAPER.search(t):
+        return "White paper"
+    if TITLE_GUIDELINE.search(t) and not TITLE_STUDY.search(t):
+        return "Guideline / consensus"
+    return ""
+
+
 def _tkey(t: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z]+", " ", (t or "").lower())).strip()
 
 
 def article_type(it: dict, sheet: str, tags: list[str], cfg: dict | None = None, where: str = "") -> str:
     """One article type per paper. The sheet's optional Article type column wins, then a
-    Whitepaper tag, then PubMed's publication types, preprint servers and abstracts,
+    Whitepaper tag, then the title (white paper, guidelines / recommendations / consensus,
+    unless PubMed calls it a preprint or a letter), then PubMed's publication types, preprint servers and abstracts,
     OpenAlex / Crossref types, journal rules (case series, RadioGraphics), and finally
     Original research (peer-reviewed) or Other."""
     if sheet:
@@ -2881,6 +2906,9 @@ def article_type(it: dict, sheet: str, tags: list[str], cfg: dict | None = None,
     if any(_tkey(t) in TYPE_TAGS for t in tags):
         return "White paper"
     pm = {t.strip().lower() for t in it.get("types") or [] if t}
+    by_title = "" if pm & NOT_BY_TITLE else title_type(it.get("title") or "")
+    if by_title:
+        return by_title
     for name, keys in PM_TYPES:
         if pm & keys:
             return name
