@@ -31,7 +31,7 @@ Also on the site:
   like Work / Collections / About on the photo site. They appear on every page.
 - An **Impact report** page (`/impact/`). It's static, built each run, and holds
   everything numeric: output counts (publications, first and senior author, as
-  formal mentor, full text) with a publications-per-year chart; citations, h-index and i10-index with a citations-per-year chart;
+  formal mentor, full text) with a publications-per-year chart (peer-reviewed and other stacked; the year charts have gridlines with numbers); *Kinds of work*, one bar per article type split into peer-reviewed and other, in the Article type dropdown's order, each linking to the filtered list; citations, h-index and i10-index with a citations-per-year chart;
   field-weighted citation impact (mean FWCI; 1.0 = world average for papers
   of the same field, year and type) and top 10% / top 1% papers (OpenAlex);
   the countries citing the work, shown on a world map shaded by the number of citing papers from each country (1–9, 10–99, 100–999, 1,000–9,999, 10,000+; approximate, OpenAlex counts summed over batches of 50 papers), tap or click a country for its count, with a list fallback ( shapes from Natural Earth, public domain, via world-atlas, pre-projected in `scripts/world.json`)); the most cited papers; top journals and

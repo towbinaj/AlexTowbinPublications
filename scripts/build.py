@@ -31,6 +31,7 @@ import argparse
 import hashlib
 import html
 import json
+import math
 import os
 import random
 import re
@@ -1030,6 +1031,23 @@ def h_index(cites: list[int]) -> int:
     return sum(1 for i, x in enumerate(c, 1) if x >= i)
 
 
+def nice_top(v: float) -> int:
+    """The chart's top value: v rounded up to 1, 2, 2.5 or 5 × a power of ten."""
+    if v <= 0:
+        return 1
+    mag = 10 ** math.floor(math.log10(v))
+    for f in (1, 2, 2.5, 5, 10):
+        if v <= f * mag:
+            return max(1, int(round(f * mag)))
+    return int(v)
+
+
+def grid_steps(top: int) -> list[int]:
+    """0, the middle and the top of the y axis (whole numbers only)."""
+    mid = top / 2
+    return [0] + ([int(mid)] if mid == int(mid) and mid else []) + [top]
+
+
 def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) -> str:
     """Bar chart of values per year as inline SVG (no scripts). `data` maps
     year -> number, or year -> (a, b) for two stacked series named in `series`."""
@@ -1040,16 +1058,17 @@ def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) 
     zero = tuple(0 for _ in series) if series else 0
     val = lambda y: data.get(str(y), data.get(y, zero))
     tot = lambda v: sum(v) if isinstance(v, (tuple, list)) else v
-    mx = max([1] + [tot(val(y)) for y in ys])
-    # Fixed drawing width so short and long spans fill the chart alike.
-    w, h = 640, 150
-    slot = w / len(ys)
+    mx = nice_top(max([1] + [tot(val(y)) for y in ys]))
+    # Fixed drawing width so short and long spans fill the chart alike; `pad` holds the
+    # y-axis numbers (owner asked for axis labels, 2026-12-18).
+    w, h, pad = 640, 150, 40
+    slot = (w - pad) / len(ys)
     bw, gap = round(slot * .74, 1), round(slot * .26, 1)
     parts = []
     for i, y in enumerate(ys):
         v = val(y)
         segs = list(v) if isinstance(v, (tuple, list)) else [v]
-        x, top = round(i * slot, 1), h
+        x, top = round(pad + i * slot, 1), h
         tip = f"{y}: " + (", ".join(f"{n:,} {s}" for n, s in zip(segs, series)) if series else f"{tot(v):,} {unit}")
         g = []
         for k, n in enumerate(segs):
@@ -1061,10 +1080,13 @@ def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) 
             g.append(f'<rect class="s9" x="{x}" y="{h - 1}" width="{bw}" height="1"/>')
         parts.append(f'<g><title>{esc(tip)}</title>{"".join(g)}</g>')
     step = 5 if len(ys) > 14 else 2 if len(ys) > 6 else 1
-    ticks = "".join(f'<text x="{round(i * slot + bw / 2, 1)}" y="{h + 18}">{y}</text>'
+    ticks = "".join(f'<text x="{round(pad + i * slot + bw / 2, 1)}" y="{h + 18}">{y}</text>'
                     for i, y in enumerate(ys) if (ys[-1] - y) % step == 0)
+    grid = "".join(f'<line class="grid" x1="{pad - 4}" x2="{w}" y1="{gy}" y2="{gy}"/>'
+                   f'<text class="yl" x="{pad - 8}" y="{gy + 4}">{gv:,}</text>'
+                   for gv in grid_steps(mx) for gy in [round(h - gv / mx * (h - 4), 1)])
     summary = f"{label}, {ys[0]} to {ys[-1]}: " + ", ".join(f"{y} {tot(val(y))}" for y in ys)
-    return (f'<svg class="ychart" viewBox="0 0 {w} {h + 24}" role="img" aria-label="{esc(summary)}">{"".join(parts)}{ticks}</svg>')
+    return (f'<svg class="ychart" viewBox="0 0 {w} {h + 24}" role="img" aria-label="{esc(summary)}">{grid}{"".join(parts)}{ticks}</svg>')
 
 
 def hbars(rows: list[tuple[str, int, str]], unit: str) -> str:
@@ -1080,6 +1102,24 @@ def hbars(rows: list[tuple[str, int, str]], unit: str) -> str:
     return f'<ol class="hbars">{"".join(out)}</ol>'
 
 
+def hbars2(rows: list[tuple[str, int, int, str]], series: tuple[str, str], unit: str) -> str:
+    """Horizontal bars split in two: (label, a, b, link or '') with a + b as the bar."""
+    if not rows:
+        return ""
+    mx = max(a + b for _, a, b, _ in rows) or 1
+    out = []
+    for name, a, b, href in rows:
+        lab = f'<a href="{esc(href)}">{esc(name)}</a>' if href else esc(name)
+        tip = ", ".join(f"{n:,} {s.lower()}" for n, s in zip((a, b), series) if n)
+        segs = "".join(f'<i class="s{k}" style="width:{max(1, round(n / mx * 100, 1))}%"></i>'
+                       for k, n in enumerate((a, b)) if n)
+        out.append(f'<li><span class="hl">{lab}</span><span class="hb hb2" title="{esc(tip)}">{segs}</span>'
+                   f'<span class="hn" title="{esc(tip)}">{a + b:,}</span></li>')
+    key = (f'<p class="hkey"><span class="key s0"></span>{esc(series[0])}'
+           f'<span class="key s1"></span>{esc(series[1])}</p>')
+    return f'<ol class="hbars">{"".join(out)}</ol>{key}'
+
+
 def count_pixel(counter: str, path: str) -> str:
     """GoatCounter hit for a static page, with app.js's no-count rules
     (Do Not Track, local previews, the owner's browser via #nocount)."""
@@ -1092,7 +1132,8 @@ def count_pixel(counter: str, path: str) -> str:
             "var i=new Image();i.referrerPolicy='no-referrer-when-downgrade';i.src=" + json.dumps(counter) + "+'?'+q})();</script>")
 
 
-def impact_body(items: list[dict], st: dict, countries: dict[str, tuple[str, int]] | None, root: str = "../") -> str:
+def impact_body(items: list[dict], st: dict, countries: dict[str, tuple[str, int]] | None, root: str = "../",
+                types: list[str] | None = None) -> str:
     """The impact report (owner asked, 2026-12-05): counts and impact on their
     own page instead of a strip on the main page."""
     n = lambda v: "–" if v is None else f"{v:,}"
@@ -1121,19 +1162,30 @@ def impact_body(items: list[dict], st: dict, countries: dict[str, tuple[str, int
 
     out = []
     # Output
-    by_year: dict[str, int] = {}
+    by_year: dict[str, tuple[int, int]] = {}
     for it in items:
         if it.get("year"):
-            by_year[str(it["year"])] = by_year.get(str(it["year"]), 0) + 1
+            a, b = by_year.get(str(it["year"]), (0, 0))
+            by_year[str(it["year"])] = (a + 1, b) if it.get("kind") == "peer" else (a, b + 1)
     out.append(sec("output", "Output", tiles([
         ("Publications", n(st["total"]), ""),
         ("First author", n(st["first"]), ""),
         ("As formal mentor", n(st["trainee"]) if st.get("trainee") else None, ""),
         ("Senior author", n(st["senior"]), ""),
         ("Full text here", n(st["pdfs"]) if st.get("pdfs") else None, ""),
-    ]) + (f'<figure class="chart">{year_chart(by_year, "Publications per year", "publications")}'
-          '<figcaption>Publications per year</figcaption></figure>'
+    ]) + (f'<figure class="chart">{year_chart(by_year, "Publications per year", "publications", ("peer-reviewed", "other"))}'
+          '<figcaption>Publications per year: <span class="key s0"></span>Peer-reviewed'
+          '<span class="key s1"></span>Other</figcaption></figure>'
           if by_year else "")))
+    # Kinds of work (owner asked, 2026-12-18): one bar per article type, split by peer review.
+    kc: dict[str, list[int]] = {}
+    for it in items:
+        if it.get("atype"):
+            kc.setdefault(it["atype"], [0, 0])[0 if it.get("kind") == "peer" else 1] += 1
+    order = [t for t in (types or ARTICLE_TYPES) if t in kc] + sorted(t for t in kc if t not in (types or ARTICLE_TYPES))
+    krows = [(t, kc[t][0], kc[t][1], f"{root}?atype={requests.utils.quote(t)}") for t in order]
+    out.append(sec("kinds", "Kinds of work", hbars2(krows, ("Peer-reviewed", "Other"), "publications"),
+                   "Each publication has one article type. Tap a type to see them."))
     # Citations
     cy = cites_by_year(items, span=60)
     first = next((y for y, v in cy.items() if v), None)
@@ -1171,8 +1223,12 @@ def impact_body(items: list[dict], st: dict, countries: dict[str, tuple[str, int
             tc[t] = tc.get(t, 0) + 1
     jrows = [(j, c, f"{root}?journal={requests.utils.quote(j)}") for j, c in sorted(jc.items(), key=lambda x: (-x[1], x[0]))[:12]]
     trows = [(t, c, f"{root}?topic={requests.utils.quote(t)}") for t, c in sorted(tc.items(), key=lambda x: (-x[1], x[0]))]
-    out.append(sec("journals", "Where the work appears", hbars(jrows, "publications"), "Most frequent journals"))
-    out.append(sec("topics", "Topics", hbars(trows, "publications")))
+    jlead = (f"The {len(jrows)} most frequent of {len(jc):,} journals" if len(jc) > len(jrows) else "Journals")
+    out.append(sec("journals", "Where the work appears", hbars(jrows, "publications"), jlead))
+    tagged = sum(1 for it in items if it.get("topics"))
+    tlead = (f"A publication can have more than one topic, so these add up to more than the "
+             f"{tagged:,} publications with a topic." if tagged else "")
+    out.append(sec("topics", "Topics", hbars(trows, "publications"), tlead))
     return "".join(out)
 
 
@@ -1182,7 +1238,7 @@ def impact_page(items: list[dict], st: dict, countries: dict[str, tuple[str, int
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}impact/"),
         "{{DESCRIPTION}}": esc(f"Publication output, citations, field-weighted impact and reach for {seo_name(cfg)}."),
-        "{{UPDATED}}": esc(f"{date.today().day} {date.today():%B %Y}"), "{{BODY}}": impact_body(items, st, countries),
+        "{{UPDATED}}": esc(f"{date.today().day} {date.today():%B %Y}"), "{{BODY}}": impact_body(items, st, countries, types=type_choices(cfg)),
         "{{NAV}}": page_nav("impact", "../"),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),

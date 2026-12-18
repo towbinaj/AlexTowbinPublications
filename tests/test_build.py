@@ -1185,3 +1185,19 @@ def test_missing_headers_are_reported():
             "Non-peer-reviewed": [["CV item #", "Tags", "Article type"]]}
     assert build.check_headers(tabs) == ["Peer-reviewed: Article type"]
     assert build.check_headers({"X": [["Article type"]]}) == ["X: Tags"]
+
+
+def test_impact_kinds_and_chart_axes():
+    assert [build.nice_top(v) for v in (0, 1, 7, 13, 23, 46, 180)] == [1, 1, 10, 20, 25, 50, 200]
+    assert build.grid_steps(20) == [0, 10, 20] and build.grid_steps(25) == [0, 25]
+    svg = build.year_chart({"2020": (3, 1), "2021": (0, 2)}, "P", "p", ("peer-reviewed", "other"))
+    assert 'class="yl"' in svg and ">5<" in svg and "2020: 3 peer-reviewed, 1 other" in svg
+    items = [{"id": "pr-1", "kind": "peer", "year": 2020, "atype": "Perspective", "topics": ["A", "B"], "title": "x"},
+             {"id": "npr-1", "kind": "other", "year": 2021, "atype": "Perspective", "topics": [], "title": "y"},
+             {"id": "pr-2", "kind": "peer", "year": 2021, "atype": "Review", "topics": ["A"], "title": "z"}]
+    st = {"total": 3, "first": 0, "senior": 0}
+    body = build.impact_body(items, st, None, types=["Review", "Perspective"])
+    kinds = body[body.index('id="h-kinds"'):]
+    assert kinds.index(">Review<") < kinds.index(">Perspective<")  # dropdown order
+    assert "?atype=Perspective" in kinds and 'title="1 peer-reviewed, 1 other"' in kinds
+    assert "more than the 2 publications with a topic" in body

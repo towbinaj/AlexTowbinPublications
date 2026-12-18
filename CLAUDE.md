@@ -185,7 +185,10 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   rejected stats strips on the main page): counts, citations, FWCI, top 10%/1%,
   citing countries (world map in decade steps + legend, tap/click shows the
   count; `world_map()`, list fallback), most cited, journals and topics. Nothing
-  about media here.
+  about media here. 2026-12-18 (owner asked): *Kinds of work* after Output (`hbars2`, one
+  bar per article type split peer/other, dropdown order, links `?atype=`); year charts get
+  y gridlines with numbers (`nice_top`, `grid_steps`); publications per year stacked
+  peer/other; journals lead "N most frequent of M"; topics lead says topics overlap.
 
 ### About page
 - `about/` (`site/about.html`, `about_page()`; 2026-12-05): bio, research areas
