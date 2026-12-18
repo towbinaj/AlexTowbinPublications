@@ -1178,3 +1178,10 @@ def test_article_types_follow_sheet_dropdown(tmp_path):
     summary = tmp_path / "s.md"
     got = build.report_article_types(items, cfg, env={"GITHUB_STEP_SUMMARY": str(summary)})
     assert [x["n"] for x in got] == [2] and "PR-2 | Review" in summary.read_text()
+
+
+def test_missing_headers_are_reported():
+    tabs = {"Peer-reviewed": [["CV item #", "Tags", "", "Authors"], ["1", "Liver", "Review", ""]],
+            "Non-peer-reviewed": [["CV item #", "Tags", "Article type"]]}
+    assert build.check_headers(tabs) == ["Peer-reviewed: Article type"]
+    assert build.check_headers({"X": [["Article type"]]}) == ["X: Tags"]

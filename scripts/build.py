@@ -312,6 +312,23 @@ def read_tag_options(gs: requests.Session, sheet_id: str, tabs: dict[str, list[l
     return read_dropdown_options(gs, sheet_id, tabs, ("tags",), "Tags")
 
 
+REQUIRED_HEADERS = {"tags": ("tags",), "Article type": ("article type", "publication type")}
+
+
+def check_headers(tabs: dict[str, list[list[str]]]) -> list[str]:
+    """Missing column headers (an erased header cell makes the build silently skip the
+    column; happened 2026-12-18). Returns "Tab: Column" strings and warns for each."""
+    missing = []
+    for tab, rows in tabs.items():
+        header = {_norm_header(h) for h in (rows[0] if rows else [])}
+        for label, names in REQUIRED_HEADERS.items():
+            if not header & set(names):
+                missing.append(f"{tab}: {label.capitalize() if label == 'tags' else label}")
+    for m in missing:
+        warn(f"The {m} column header is missing (row 1 is blank or renamed); that column is ignored until it's back.")
+    return missing
+
+
 def read_type_options(gs: requests.Session, sheet_id: str, tabs: dict[str, list[list[str]]]) -> list[str]:
     """The owner's article types = the choices in each tab's Article type dropdown (row 2);
     adding a choice there adds it to the site (owner asked, 2026-12-16)."""
@@ -3091,6 +3108,7 @@ def main(argv=None) -> int:
         if opts:  # the sheet's dropdown is the tag list; config.json "tags" is the fallback
             cfg["tags"] = opts
             log(f"Tags (from the sheet's dropdown): {', '.join(opts)}")
+        check_headers(tabs)
         types = read_type_options(gs, sheet_id, tabs)
         if types:  # the sheet's Article type dropdown is the type list; ARTICLE_TYPES is the fallback
             cfg["article_types"] = types
