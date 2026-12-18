@@ -2874,7 +2874,7 @@ def enrich(recs: list[dict], cfg: dict, cache: Cache, offline: bool) -> list[dic
 
 
 # Article types, in the order the filter lists them (owner asked, 2026-12-16).
-ARTICLE_TYPES = ["Original research", "Review", "Perspective", "Guideline / consensus", "White paper", "Case report",
+ARTICLE_TYPES = ["Original research", "Review", "Perspective", "Quality improvement report", "Applied informatics report", "Guideline / consensus", "White paper", "Case report",
                  "Editorial / commentary", "Abstract", "Preprint", "Book chapter", "Other"]
 TYPE_TAGS = {"whitepaper": "White paper", "white paper": "White paper", "white paper consensus": "White paper"}
 PREPRINT_SERVERS = {"medrxiv", "biorxiv", "res sq", "research square", "arxiv", "ssrn", "preprints"}

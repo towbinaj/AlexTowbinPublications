@@ -8,7 +8,7 @@
   var BATCH = 60;
   var KIND = { peer: "Peer-reviewed", other: "Other publications" };
   // Fallback order; pubs.json "atypes" follows the sheet's Article type dropdown.
-  var ATYPES = ["Original research", "Review", "Perspective", "Guideline / consensus", "White paper", "Case report",
+  var ATYPES = ["Original research", "Review", "Perspective", "Quality improvement report", "Applied informatics report", "Guideline / consensus", "White paper", "Case report",
     "Editorial / commentary", "Abstract", "Preprint", "Book chapter", "Other"];
   var ROLE = { first: "First author", senior: "Senior author", co: "Co-author" };
   var PDF = { pdf: "PDF available", journal: "Journal link only" };

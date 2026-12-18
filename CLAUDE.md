@@ -153,9 +153,11 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   cells fall back to the automatic type below and are listed in the run summary
   (`report_article_types`). A value not in the dropdown is ignored with a warning.
   *Perspective* added 2026-12-18 (concept / how-to / viewpoint papers, e.g. customer service);
-  QI stays a topic, not a type. Multicenter trial and Invited left the Tags dropdown.
+  QI stays a topic, not a type. *Quality improvement report* and *Applied informatics report*
+  added the same day for papers that describe a project or a team's experience (e.g. PR-150
+  Disaster Planning); papers with measured results stay Original research. Multicenter trial and Invited left the Tags dropdown.
 - **Article types** (owner asked, 2026-12-16): `article_type` gives each paper one of
-  `ARTICLE_TYPES` (Original research, Review, Perspective, Guideline / consensus, White paper, Case report,
+  `ARTICLE_TYPES` (Original research, Review, Perspective, Quality improvement report, Applied informatics report, Guideline / consensus, White paper, Case report,
   Editorial / commentary, Abstract, Preprint, Book chapter, Other): sheet `Article type`
   column → `Whitepaper` tag (`TYPE_TAGS`; dropped from topics) → title (`title_type`: white paper /
   guidelines, recommendations, consensus, diagnostic criteria, unless `TITLE_STUDY` words or
