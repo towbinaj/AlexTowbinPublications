@@ -95,7 +95,15 @@ A GitHub Action rebuilds the site every hour (best effort), on every push to
 
 ## Keeping it up to date (owner)
 
-- **New paper:** add a row to the sheet as usual. It appears on the next build.
+- **New paper:** add a row to the sheet as usual. It appears on the next build. The daily
+  publications agent now does this itself: it gives each new paper the next CV number and
+  In CV = Y, so it posts within the hour. A Journal of Pediatric Case Reports case that
+  publishes before an earlier DOI gets the number after a saved one (e.g. 0129 → NPR-268
+  while NPR-267 waits for 0128); after 14 days the agent asks you about the missing case.
+- **Changing a CV number** (rare): just change it. The build recognizes the paper by its
+  DOI, PMID or title, so its old page forwards to the new one, its New date stays, and media
+  and award rows that still name the old number follow it (the build log says which rows to
+  update).
 - **New PDF:** drop it in the Drive folder, named with the CV number first
   (`PR-123 Author - Title.pdf`).
 - **New media item or blog post:** add a row to the media sheet's *Tracker* tab

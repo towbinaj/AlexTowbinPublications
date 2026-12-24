@@ -126,6 +126,13 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   to the 8 most common + *Show all*.
 - Each paper also gets a static page `p/<id>/` (2026-12-04): share links,
   Scholar `citation_*` meta, sitemap, no app JS.
+- **Renumbered papers forward** (owner, 2026-12-24: a CV number can change, rarely):
+  `track_moves` remembers papers by DOI / PMID / title (`_ids` in the cache; the live
+  `pubs.json` if the cache is lost), writes a forwarding page at the old `p/<id>/`
+  (`moved_page`, `moved.json`, kept for good as `_moved`), carries the New date over, and
+  media / award Paper values follow (`follow_moves`) with a warning. The daily CV agent
+  (a scheduled task, not in this repo) numbers new rows itself: next number, In CV = Y; a
+  JPCR case that skips a DOI leaves the number free for the missing case.
 - **Featured strip**: a random 6 of `Featured` = Y each visit (falls back to
   most cited) plus "All selected →" (`?selected=1`, same as the *Selected* chip).
 - **Quick chips**: *Clear all ×* (first, only while something is filtered;

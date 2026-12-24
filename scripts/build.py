@@ -2182,6 +2182,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         NAV_HIDE.add("media")
     items = sort_items(items)
     st = stats(items, cfg.get("_countries"))
+    for r in media + blog:
+        r["papers"] = follow_moves(r.get("papers") or [], cfg.get("_moved") or {})
     cfg["_news"] = link_media_papers(media, blog, {it["id"] for it in items}, {
         it["id"]: " ".join(str(x) for x in (it.get("journal"), it.get("year")) if x) for it in items})
     pub = [public_item(it) | ({"news": [{"t": r["title"], "o": r["outlet"], "d": r.get("date", ""), "u": r["url"]}
@@ -2236,6 +2238,11 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         d = OUT / "p" / it["id"]
         d.mkdir(parents=True, exist_ok=True)
         (d / "index.html").write_text(paper_page(it, pcfg, site_url, template, version))
+    moved = cfg.get("_moved") or {}
+    for old, new in moved.items():  # renumbered papers: the old address forwards
+        (OUT / "p" / old).mkdir(parents=True, exist_ok=True)
+        (OUT / "p" / old / "index.html").write_text(moved_page(old, new, site_url))
+    (OUT / "moved.json").write_text(json.dumps(moved, sort_keys=True))
     (OUT / "impact").mkdir(exist_ok=True)
     (OUT / "impact" / "index.html").write_text(impact_page(
         items, st, cfg.get("_countries"), cfg, site_url, (SITE / "impact.html").read_text(), version, years,
@@ -2268,6 +2275,82 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
 # ---------------------------------------------------------------- "new" papers
 
 NEW_DAYS = 60
+
+
+def paper_keys(it: dict) -> list[str]:
+    """What identifies a paper whatever its CV number: DOI, PMID, and its title within its tab."""
+    keys = []
+    if it.get("doi"):
+        keys.append("doi:" + str(it["doi"]).lower())
+    if it.get("pmid"):
+        keys.append(f"pmid:{it['pmid']}")
+    if title_key(it.get("title", "")):
+        keys.append(f"t:{it.get('kind', '')}:{title_key(it['title'])}")
+    return keys
+
+
+def track_moves(items: list[dict], cache: "Cache", earlier: list[dict] | None = None) -> dict[str, str]:
+    """Renumbered papers (owner, 2026-12-24: a CV number can change, rarely). Each paper is
+    remembered by its DOI / PMID / title; when one comes back under a new id, the old page
+    forwards to the new one ({old id: new id}, kept for good in the cache as `_moved` and
+    published as moved.json). `earlier` (the live site's pubs.json items) stands in for the
+    cache's `_ids` if the Actions cache was lost. A paper's first-seen date moves with it."""
+    live = {it["id"] for it in items}
+    prev = cache.data.get("_ids")
+    if not isinstance(prev, dict):
+        prev = {k: e["id"] for e in earlier or [] if e.get("id") for k in paper_keys(e)}
+    cur: dict[str, str] = {}
+    dup = set()
+    for it in items:
+        for k in paper_keys(it):
+            if cur.get(k, it["id"]) != it["id"]:
+                dup.add(k)
+            cur[k] = it["id"]
+    for k in dup:
+        cur.pop(k)
+    moved = dict(cache.data.get("_moved") or {})
+    fresh = {}
+    for k, new in cur.items():
+        old = prev.get(k)
+        if old and old != new and old not in live:
+            if moved.get(old) != new:
+                fresh[old] = new
+            moved[old] = new
+    for old in list(moved):  # follow chains (a → b, then b → c)
+        n, hops = moved[old], 0
+        while n in moved and n not in live and hops < 20:
+            n, hops = moved[n], hops + 1
+        moved[old] = n
+    moved = {o: n for o, n in moved.items() if o not in live and n in live and o != n}
+    seen = cache.data.get("_seen")
+    if isinstance(seen, dict):
+        for o, n in moved.items():
+            if o in seen:
+                seen.setdefault(n, seen[o])
+    cache.data["_ids"] = {k: v for k, v in prev.items() if v not in live and k not in cur} | cur
+    cache.data["_moved"] = moved
+    for o, n in sorted(fresh.items()):
+        warn(f"Renumbered: {o.upper()} is now {n.upper()}; p/{o}/ forwards to p/{n}/. "
+             "Update any media or award row that names the old number.")
+    return moved
+
+
+def follow_moves(ids: list[str], moved: dict[str, str]) -> list[str]:
+    """Paper columns that still name an old number point at the paper's new number."""
+    out = []
+    for p in ids:
+        p = moved.get(p, p)
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def moved_page(old: str, new: str, site_url: str) -> str:
+    url = f"{site_url}p/{new}/"
+    return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved</title>'
+            f'<meta name="robots" content="noindex"><link rel="canonical" href="{esc(url)}">'
+            f'<meta http-equiv="refresh" content="0; url=../{esc(new)}/"></head>'
+            f'<body><p>This paper\'s page moved: <a href="../{esc(new)}/">{esc(url)}</a></p></body></html>\n')
 
 
 def mark_new(items: list[dict], cache: "Cache", now: float | None = None) -> int:
@@ -3174,6 +3257,19 @@ def main(argv=None) -> int:
 
     cache = Cache()
     items = enrich(recs, cfg, cache, args.offline)
+    earlier = None
+    if not isinstance(cache.data.get("_ids"), dict) and not args.offline and site_url.startswith("https://"):
+        try:  # the Actions cache was lost: the live site still knows each paper's number
+            r = requests.get(f"{site_url}pubs.json", headers={"User-Agent": UA}, timeout=30)
+            earlier = r.json().get("items") if r.ok else None
+            r = requests.get(f"{site_url}moved.json", headers={"User-Agent": UA}, timeout=30)
+            if r.ok and isinstance(r.json(), dict):
+                cache.data.setdefault("_moved", r.json())
+        except Exception as e:
+            warn(f"Earlier paper numbers not read: {type(e).__name__}")
+    moved = cfg["_moved"] = track_moves(items, cache, earlier)
+    for a in cfg.get("_awards", []):
+        a["papers"] = follow_moves(a["papers"], moved)
     n_new = mark_new(items, cache)
     linked, sugg = link_awards(cfg.get("_awards", []), items)
     for it in items:

@@ -1202,3 +1202,26 @@ def test_impact_kinds_and_chart_axes():
     assert "?atype=Perspective" in kinds and 'title="2 publications"' in kinds
     assert "Peer-reviewed" not in body and "s1" not in kinds  # no peer/other split here (owner, 2026-12-24)
     assert "more than the 2 publications with a topic" in body
+
+
+def test_renumbered_papers_forward(tmp_path):
+    """A paper whose CV number changes keeps its old address (forwarding page) and New date."""
+    cache = build.Cache(path=tmp_path / "m.json")
+    a = {"id": "npr-266", "kind": "nonpeer", "title": "Focal Cortical Dysplasia", "doi": "10.37549/JPCR-26-0127"}
+    b = {"id": "npr-267", "kind": "nonpeer", "title": "Another Case", "doi": "10.37549/JPCR-26-0128"}
+    assert build.track_moves([a, b], cache) == {}
+    cache.data["_seen"] = {"npr-266": 100.0}
+    a2 = dict(a, id="npr-268")  # renumbered; 266 is now free
+    moved = build.track_moves([a2, b], cache)
+    assert moved == {"npr-266": "npr-268"} and cache.data["_seen"]["npr-268"] == 100.0
+    a3 = dict(a, id="npr-270", title="Focal cortical dysplasia (revised title)")  # moved again, found by DOI
+    assert build.track_moves([a3, b], cache) == {"npr-266": "npr-270", "npr-268": "npr-270"}
+    # A number reused by another paper is that paper's page, not a forward.
+    c = {"id": "npr-266", "kind": "nonpeer", "title": "New Case", "doi": "10.37549/JPCR-26-0130"}
+    assert "npr-266" not in build.track_moves([a3, b, c], cache)
+    # Lost cache: the live site's pubs.json stands in.
+    fresh = build.Cache(path=tmp_path / "n.json")
+    assert build.track_moves([dict(b, id="npr-300")], fresh, earlier=[b]) == {"npr-267": "npr-300"}
+    assert build.follow_moves(["npr-267", "pr-1", "npr-300"], {"npr-267": "npr-300"}) == ["npr-300", "pr-1"]
+    page = build.moved_page("npr-267", "npr-300", "https://x.org/")
+    assert 'url=../npr-300/' in page and 'rel="canonical" href="https://x.org/p/npr-300/"' in page
