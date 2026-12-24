@@ -1102,24 +1102,6 @@ def hbars(rows: list[tuple[str, int, str]], unit: str) -> str:
     return f'<ol class="hbars">{"".join(out)}</ol>'
 
 
-def hbars2(rows: list[tuple[str, int, int, str]], series: tuple[str, str], unit: str) -> str:
-    """Horizontal bars split in two: (label, a, b, link or '') with a + b as the bar."""
-    if not rows:
-        return ""
-    mx = max(a + b for _, a, b, _ in rows) or 1
-    out = []
-    for name, a, b, href in rows:
-        lab = f'<a href="{esc(href)}">{esc(name)}</a>' if href else esc(name)
-        tip = ", ".join(f"{n:,} {s.lower()}" for n, s in zip((a, b), series) if n)
-        segs = "".join(f'<i class="s{k}" style="width:{max(1, round(n / mx * 100, 1))}%"></i>'
-                       for k, n in enumerate((a, b)) if n)
-        out.append(f'<li><span class="hl">{lab}</span><span class="hb hb2" title="{esc(tip)}">{segs}</span>'
-                   f'<span class="hn" title="{esc(tip)}">{a + b:,}</span></li>')
-    key = (f'<p class="hkey"><span class="key s0"></span>{esc(series[0])}'
-           f'<span class="key s1"></span>{esc(series[1])}</p>')
-    return f'<ol class="hbars">{"".join(out)}</ol>{key}'
-
-
 def count_pixel(counter: str, path: str) -> str:
     """GoatCounter hit for a static page, with app.js's no-count rules
     (Do Not Track, local previews, the owner's browser via #nocount)."""
@@ -1162,29 +1144,28 @@ def impact_body(items: list[dict], st: dict, countries: dict[str, tuple[str, int
 
     out = []
     # Output
-    by_year: dict[str, tuple[int, int]] = {}
+    by_year: dict[str, int] = {}
     for it in items:
         if it.get("year"):
-            a, b = by_year.get(str(it["year"]), (0, 0))
-            by_year[str(it["year"])] = (a + 1, b) if it.get("kind") == "peer" else (a, b + 1)
+            by_year[str(it["year"])] = by_year.get(str(it["year"]), 0) + 1
     out.append(sec("output", "Output", tiles([
         ("Publications", n(st["total"]), ""),
         ("First author", n(st["first"]), ""),
         ("As formal mentor", n(st["trainee"]) if st.get("trainee") else None, ""),
         ("Senior author", n(st["senior"]), ""),
         ("Full text here", n(st["pdfs"]) if st.get("pdfs") else None, ""),
-    ]) + (f'<figure class="chart">{year_chart(by_year, "Publications per year", "publications", ("peer-reviewed", "other"))}'
-          '<figcaption>Publications per year: <span class="key s0"></span>Peer-reviewed'
-          '<span class="key s1"></span>Other</figcaption></figure>'
+    ]) + (f'<figure class="chart">{year_chart(by_year, "Publications per year", "publications")}'
+          '<figcaption>Publications per year</figcaption></figure>'
           if by_year else "")))
-    # Kinds of work (owner asked, 2026-12-18): one bar per article type, split by peer review.
-    kc: dict[str, list[int]] = {}
+    # Kinds of work (owner asked, 2026-12-18): one bar per article type. Peer-reviewed and
+    # other are not split on this page (owner, 2026-12-24: it lessens the impact).
+    kc: dict[str, int] = {}
     for it in items:
         if it.get("atype"):
-            kc.setdefault(it["atype"], [0, 0])[0 if it.get("kind") == "peer" else 1] += 1
+            kc[it["atype"]] = kc.get(it["atype"], 0) + 1
     order = [t for t in (types or ARTICLE_TYPES) if t in kc] + sorted(t for t in kc if t not in (types or ARTICLE_TYPES))
-    krows = [(t, kc[t][0], kc[t][1], f"{root}?atype={requests.utils.quote(t)}") for t in order]
-    out.append(sec("kinds", "Kinds of work", hbars2(krows, ("Peer-reviewed", "Other"), "publications"),
+    krows = [(t, kc[t], f"{root}?atype={requests.utils.quote(t)}") for t in order]
+    out.append(sec("kinds", "Kinds of work", hbars(krows, "publications"),
                    "Each publication has one article type. Tap a type to see them."))
     # Citations
     cy = cites_by_year(items, span=60)

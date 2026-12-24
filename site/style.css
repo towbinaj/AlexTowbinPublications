@@ -458,11 +458,6 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .hl a:hover { color: var(--accent); text-decoration: underline; }
 .hb { height: 8px; background: var(--sunk); border-radius: 99px; overflow: hidden; }
 .hb i { display: block; height: 100%; background: linear-gradient(to right, var(--accent), var(--accent-2)); border-radius: 99px; }
-.hb2 { display: flex; gap: 2px; background: none; }
-.hb2 i { border-radius: 2px; }
-.hb2 i.s0 { background: var(--accent); }
-.hb2 i.s1 { background: var(--kind-other); }
-.hkey { margin: 12px 0 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hn { font: 400 12.5px/1 var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 figure.worldmap { margin: 18px 0 4px; }
 .worldmap svg { display: block; width: 100%; height: auto; -webkit-tap-highlight-color: transparent; }
