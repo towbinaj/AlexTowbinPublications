@@ -1059,9 +1059,10 @@ def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) 
     val = lambda y: data.get(str(y), data.get(y, zero))
     tot = lambda v: sum(v) if isinstance(v, (tuple, list)) else v
     mx = nice_top(max([1] + [tot(val(y)) for y in ys]))
-    # Fixed drawing width so short and long spans fill the chart alike; `pad` holds the
-    # y-axis numbers (owner asked for axis labels, 2026-12-18).
-    w, h, pad = 640, 150, 40
+    # Fixed drawing width so short and long spans fill the chart alike. The y-axis numbers
+    # (owner asked, 2026-12-18) sit on their gridlines at the left; style.css sets their size
+    # per chart width, because the drawing shrinks on a phone.
+    w, h, pad, head = 640, 150, 0, 24
     slot = (w - pad) / len(ys)
     bw, gap = round(slot * .74, 1), round(slot * .26, 1)
     parts = []
@@ -1080,13 +1081,13 @@ def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) 
             g.append(f'<rect class="s9" x="{x}" y="{h - 1}" width="{bw}" height="1"/>')
         parts.append(f'<g><title>{esc(tip)}</title>{"".join(g)}</g>')
     step = 5 if len(ys) > 14 else 2 if len(ys) > 6 else 1
-    ticks = "".join(f'<text x="{round(pad + i * slot + bw / 2, 1)}" y="{h + 18}">{y}</text>'
+    ticks = "".join(f'<text x="{round(pad + i * slot + bw / 2, 1)}" y="{h + 20}">{y}</text>'
                     for i, y in enumerate(ys) if (ys[-1] - y) % step == 0)
-    grid = "".join(f'<line class="grid" x1="{pad - 4}" x2="{w}" y1="{gy}" y2="{gy}"/>'
-                   f'<text class="yl" x="{pad - 8}" y="{gy + 4}">{gv:,}</text>'
+    grid = "".join(f'<line class="grid" x1="{pad}" x2="{w}" y1="{gy}" y2="{gy}"/>'
+                   + (f'<text class="yl" x="{pad}" y="{gy - 5}">{gv:,}</text>' if gv else "")
                    for gv in grid_steps(mx) for gy in [round(h - gv / mx * (h - 4), 1)])
     summary = f"{label}, {ys[0]} to {ys[-1]}: " + ", ".join(f"{y} {tot(val(y))}" for y in ys)
-    return (f'<svg class="ychart" viewBox="0 0 {w} {h + 24}" role="img" aria-label="{esc(summary)}">{grid}{"".join(parts)}{ticks}</svg>')
+    return (f'<svg class="ychart" viewBox="0 {-head} {w} {h + 26 + head}" role="img" aria-label="{esc(summary)}">{grid}{"".join(parts)}{ticks}</svg>')
 
 
 def hbars(rows: list[tuple[str, int, str]], unit: str) -> str:

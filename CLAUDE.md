@@ -178,6 +178,13 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   descriptions, schema.org Person (`person_ld`, with alternateName) on the home page and as
   the owner's author entry on paper pages; Scholar `citation_author` for the owner is
   "Towbin, Alexander J.". The visible name stays "Alex Towbin".
+- **Calmer look** (2026-12-27, after an "unslop" review the owner amended): no colored stripe
+  beside papers or Selected cards (owner found it confusing). Badge color only for PDF, New,
+  Top 1%/10%, *Award-winning* and *In the news* (owner: keep those two colored, they're
+  uncommon); Ahead of print, Mentor and Other are plain text. Solid blue instead of
+  blue-to-green gradients; Impact figures in the text color. Journal names upright, but the
+  **Media page keeps its italics** (owner). Spacing in steps of 4, and no text under 11px.
+  Chart label size is set per chart width in style.css (`@container`), since the SVG scales.
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
   role* (between First and Senior author, same order on the Impact report).
 - New badges (first-seen dates in the cache as `_seen`, `NEW_DAYS` = 60) and
