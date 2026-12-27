@@ -55,7 +55,7 @@ Also on the site:
   (the journal list gets a find box). Topic chips use 20 colors (t0–t19 in
   `style.css`).
 - **Share image** `site/og.jpg` (1200×630) for the main page and every paper
-  page. It's a static file: if the name changes, re-render it.
+  page. It's a static file: if the name or tagline changes, re-render it.
 - Accessibility: checked with Lighthouse and axe (WCAG 2.2 AA). The year
   histogram is a mouse shortcut, and the From/To menus are the accessible
   control.
@@ -63,10 +63,7 @@ Also on the site:
   suggested papers from the words in the broken address (`/pr-76` goes
   straight to that paper). Broken incoming links are counted in GoatCounter
   under `/publications/404/…`.
-- **Blue header** with your name, photo (`Portrait.jpg` in the Drive folder), letters after
-  your name (`credentials`) and your titles (`role`, one line each). Change them in
-  `config.json`.
-- Profile links under your titles (`profiles` in `config.json`). ORCID, Google
+- Profile links under the tagline (`profiles` in `config.json`). ORCID, Google
   Scholar, Scopus, PubMed, Doximity, LinkedIn, Instagram and X show as icons (Academicons,
   SIL OFL 1.1, and Font Awesome, CC BY 4.0; see `site/ICONS-LICENSE.txt`), with the name in the tooltip; any other name shows
   as text. The same icons appear at the bottom of each paper page. Icon

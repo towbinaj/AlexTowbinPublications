@@ -7,14 +7,7 @@
   "honorific_suffix": "MD",
   "job_title": "Professor of Radiology",
   "affiliations": ["Cincinnati Children's Hospital Medical Center", "University of Cincinnati College of Medicine"],
-  "credentials": "MD, FAAP, FACR, FSIIM, FSPR",
-  "role": [
-    "Associate Chief of Staff",
-    "Associate Chief Medical Information Officer",
-    "Associate Chief, Department of Radiology (Operations and Informatics)",
-    "Neil D. Johnson Chair of Radiology Informatics",
-    "Professor of Radiology"
-  ],
+  "tagline": "Peer-reviewed research, reviews, case reports and commentary.",
   "description": "Publications by Alexander J. (Alex) Towbin, MD, pediatric radiologist at Cincinnati Children's: searchable list with abstracts, citations, and full text where open access allows.",
   "bio_tab": "About",
   "bio": [

@@ -10,7 +10,7 @@
   --sans: "Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --accent-2: #0f7a6c; --kind-other: #c27a12;
-  --cover: #174a76; --cover-2: #1f5583; --cover-3: #4d7ba3;
+  --cover: #eaf1f7;
   --t0b: #e3eefb; --t0f: #1d4f86; --t1b: #dcf3ef; --t1f: #0f6157; --t2b: #e4f4dc; --t2f: #2f6a1c;
   --t3b: #fbefd5; --t3f: #8a5a00; --t4b: #fde6da; --t4f: #9a3d12; --t5b: #fbe3ea; --t5f: #9b2350;
   --t6b: #ece6fb; --t6f: #5634a3; --t7b: #e6ebf0; --t7f: #3d5266;
@@ -26,7 +26,7 @@
     --line: #2a2d32; --line-2: #383c42; --accent: #86b7e6; --accent-ink: #0d1520; --accent-soft: #1b2733;
     --mark: #5b4a12; --warn: #e8bf6a; --warn-soft: #2e2716; --shadow: 0 10px 30px rgba(0, 0, 0, .4);
     --accent-2: #5fd0bd; --kind-other: #e8b25a;
-    --cover: #12304a; --cover-2: #1b3f5e; --cover-3: #35597a;
+    --cover: #17202a;
     --t0b: #1a2a3d; --t0f: #9cc4f0; --t1b: #14302c; --t1f: #7fd6c7; --t2b: #1c2e17; --t2f: #a3d98a;
     --t3b: #33280f; --t3f: #f0c674; --t4b: #362015; --t4f: #f4a582; --t5b: #36182a; --t5f: #f29ab9;
     --t6b: #262040; --t6f: #bba7f5; --t7b: #222a33; --t7f: #a9b8c7;
@@ -42,7 +42,7 @@
   --line: #2a2d32; --line-2: #383c42; --accent: #86b7e6; --accent-ink: #0d1520; --accent-soft: #1b2733;
   --mark: #5b4a12; --warn: #e8bf6a; --warn-soft: #2e2716; --shadow: 0 10px 30px rgba(0, 0, 0, .4);
   --accent-2: #5fd0bd; --kind-other: #e8b25a;
-  --cover: #12304a; --cover-2: #1b3f5e; --cover-3: #35597a;
+  --cover: #17202a;
   --t0b: #1a2a3d; --t0f: #9cc4f0; --t1b: #14302c; --t1f: #7fd6c7; --t2b: #1c2e17; --t2f: #a3d98a;
   --t3b: #33280f; --t3f: #f0c674; --t4b: #362015; --t4f: #f4a582; --t5b: #36182a; --t5f: #f29ab9;
   --t6b: #262040; --t6f: #bba7f5; --t7b: #222a33; --t7f: #a9b8c7;
@@ -90,24 +90,15 @@ body.has-sites .bar-sub { display: none; }
 
 /* masthead */
 .masthead { padding: 40px 0 8px; position: relative; isolation: isolate; }
-/* The blue header on every page (owner, 2026-12-27; replaced the color wash). On the main page
-   it's the masthead; elsewhere .band stretches a column's header to the full page width. */
-.cover { background: var(--cover); color: #fff; }
-.cover .eyebrow { color: #bcd6ec; }
-.cover .tagline { color: #dbe8f3; }
-.cover :focus-visible { outline-color: #fff; }
+/* One flat pale tint behind the top of every page (2026-12-28; replaced the color wash). On the
+   main page it's the masthead; elsewhere .band stretches a column's header to the page width. */
+.cover { background: var(--cover); }
+.cover .tagline { color: var(--ink-2); }
 .band { padding: 40px 0 32px; box-shadow: 0 0 0 100vmax var(--cover); clip-path: inset(0 -100vmax); }
 .masthead.cover { padding-bottom: 32px; }
 .masthead.cover .search { margin-bottom: 0; }
-.masthead.cover .search input { color: var(--ink); }
 .cover + .layout { padding-top: 32px; }
-:root .cover .plink[class] { background: var(--cover-2); border-color: var(--cover-3); color: #fff; }
-@media (hover: hover) { :root .cover .plink[class]:hover { border-color: #fff; } }
-.cover .portrait { width: 180px; height: 180px; box-shadow: none; }
-.credentials { font: 400 24px/1.3 var(--serif); margin: 12px 0 0; }
-.role { font-size: 16px; line-height: 24px; margin: 12px 0 0; color: #dbe8f3; }
-.role span { display: block; text-wrap: balance; }
-.masthead-in { display: flex; justify-content: space-between; align-items: center; gap: 32px; }
+.masthead-in { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .eyebrow { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 16px; }
 h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; margin: 0; }
 .tagline { color: var(--muted); margin: 16px 0 0; max-width: 56ch; }
@@ -239,12 +230,6 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .more:hover { background: var(--accent-soft); }
 .empty { text-align: center; padding: 60px 0; color: var(--muted); }
 
-/* phones: the photo sits beside the name, clear of the lines under it */
-@media (max-width: 600px) {
-  .masthead-in { position: relative; }
-  .cover .portrait { position: absolute; right: 16px; top: 0; width: 88px; height: 88px; }
-}
-
 /* no-JS / pre-JS static list */
 .static { margin: 0; padding-left: 1.2em; }
 .static li { margin: 0 0 12px; font-size: 16px; }
@@ -260,9 +245,6 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
   :root { --barh: 54px; }
   .wrap { padding: 0 16px; }
   .masthead, .band { padding-top: 28px; }
-  .credentials { font-size: 20px; }
-  .role { font-size: 14px; line-height: 20px; }
-  .role span + span { margin-top: 4px; }
   .bar-in { gap: 8px; }
   .bar-name { font-size: 20px; }
   .bar-search { flex: 1; }
