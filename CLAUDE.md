@@ -136,7 +136,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   (a scheduled task, not in this repo) numbers new rows itself: next number, In CV = Y; a
   JPCR case that skips a DOI leaves the number free for the missing case.
 - Paper titles use the sans font everywhere: list, Selected cards and paper pages (owner,
-  2026-12-28: the serif was hard to read); the serif is for names and section headings.
+  2026-12-28: the serif was hard to read), and so does the bio's opening paragraph; the serif is
+  for names and section headings.
 - **Featured strip**: a random 6 of `Featured` = Y each visit (falls back to
   most cited) plus "All selected →" (`?selected=1`, same as the *Selected* chip).
 - **Quick chips**: *Clear all ×* (first, only while something is filtered;

@@ -522,7 +522,7 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .bio p { max-width: 66ch; margin: 0 0 16px; font: 400 18px/1.7 var(--sans); color: var(--ink); }
 .bio a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .bio a:hover { text-decoration-color: var(--accent); }
-.bio p:first-child { font: 400 clamp(24px, 2.7vw, 28px)/1.35 var(--serif); }
+.bio p:first-child { font: 400 clamp(20px, 2vw, 22px)/1.5 var(--sans); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
 .chips .chip { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; }
 .chips .cn { font: 400 11.5px/1 var(--mono); }
