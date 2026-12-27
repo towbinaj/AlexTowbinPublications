@@ -1231,3 +1231,9 @@ def test_header_portrait_only_when_there_is_one():
     assert build.portrait_img({"name": "A"}, "about/") == ""
     img = build.portrait_img({"name": "A <b>", "_portrait": (b"1", b"2")}, "about/")
     assert 'src="about/alex-towbin-portrait.jpg"' in img and "A &lt;b&gt;" in img
+
+
+def test_header_line_text_or_list():
+    assert build.header_line({}, "role") == ""
+    assert build.header_line({"role": "A & B"}, "role") == '<p class="role"><span>A &amp; B</span></p>'
+    assert build.header_line({"role": ["A", "", "B"]}, "role").count("<span>") == 2

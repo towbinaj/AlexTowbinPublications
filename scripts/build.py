@@ -509,6 +509,13 @@ def portrait_img(cfg: dict, root: str = "") -> str:
             f'width="{px}" height="{px}" alt="Portrait of {esc(cfg["name"])}">')
 
 
+def header_line(cfg: dict, key: str) -> str:
+    """A text line of the main page's header; a list in config.json gives one line per entry."""
+    v = cfg.get(key) or []
+    lines = [esc(x) for x in ([v] if isinstance(v, str) else v) if x]
+    return f'<p class="{key}">' + "".join(f"<span>{x}</span>" for x in lines) + "</p>" if lines else ""
+
+
 def fetch_portrait_url(url: str) -> bytes | None:
     direct = dropbox_direct(url)
     if not direct:
@@ -2225,7 +2232,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     subs = {
         "{{TITLE}}": esc(f"{seo_name(cfg)} · Publications" if cfg.get("seo_name") else cfg["title"]),
         "{{NAME}}": esc(cfg["name"]), "{{PORTRAIT}}": portrait_img(cfg, "about/"),
-        **{"{{%s}}" % k.upper(): f'<p class="{k}">{esc(cfg[k])}</p>' if cfg.get(k) else "" for k in ("credentials", "role", "tagline")},
+        **{"{{%s}}" % k.upper(): header_line(cfg, k) for k in ("credentials", "role")},
         "{{DESCRIPTION}}": esc(desc), "{{SITE_URL}}": esc(site_url), "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),

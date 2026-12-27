@@ -115,13 +115,13 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   932px, About/paper 772px), eyebrow and h1 at the same spot on every page.
 - **Blue header** (owner, 2026-12-27; replaced the color wash, which looked generic, and plain
   paper, "boring"): `.cover` / `.band`, `--cover` colors, on every page except 404. The main
-  page adds the portrait (`portrait_img`), `credentials` (the owner's signature line) and `role`
-  from `config.json`. About keeps its own photo, overlapping the band's edge. Owner rejected a
+  page adds the portrait (`portrait_img`), `credentials` and `role` (the owner's
+  signature block, one title per line) from `config.json`; no tagline there. About keeps its own photo, overlapping the band's edge. Owner rejected a
   citation map there: "hard to figure out how it's related to me".
 - **Site icons** (2026-12-05): the photo site's "AT." design on the publications
   blue #1d5a8e (`site/favicon.*`, `apple-touch-icon.png`, `icon-192/512.png`,
   `site.webmanifest`). Share image `site/og.jpg` is static: re-render it if the
-  name or tagline change.
+  name changes.
 
 ### Main list
 - Search, filter sidebar (year histogram + From/To menus, type, role, full
