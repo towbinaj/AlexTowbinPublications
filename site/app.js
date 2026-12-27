@@ -933,7 +933,6 @@
     document.addEventListener("click", function (e) { // tap outside the drawer closes it
       if (document.body.classList.contains("filters-on") && !e.target.closest("#filters, #filters-open")) closeFilters();
     });
-    if (matchMedia("(max-width: 880px)").matches) $("q").placeholder = "Search publications…";
     window.addEventListener("hashchange", openHash);
   }
   function closeFilters() {

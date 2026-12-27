@@ -122,6 +122,7 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   name or tagline change.
 
 ### Main list
+- Search boxes just say *Search* on every page (owner, 2026-12-28).
 - Search, filter sidebar (year histogram + From/To menus, type, role, full
   text, topic, journal), list grouped by year. Details **expand in place**.
   CV numbers show only in the expanded details. Topic and Journal filters fold

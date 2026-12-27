@@ -1796,7 +1796,7 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None,
     tabs = "".join(f'<a href="#{sid}" class="mtab" data-s="{sid}">{label}<span class="cn">{len(rows)}</span></a>'
                    for sid, label, rows in secs)
     out = [f'<nav class="mtabs" aria-label="Sections">{tabs}</nav>' if len(secs) > 1 else ""]
-    tools = ('<div class="mtools" hidden><input type="search" id="msearch" placeholder="Search titles and outlets" '
+    tools = ('<div class="mtools" hidden><input type="search" id="msearch" placeholder="Search" '
              'aria-label="Search" autocomplete="off"><div class="quick" id="mkinds" role="group" aria-label="Type"></div>'
              '<div class="mfilters"><label><span class="sr">Outlet</span><select id="moutlet"></select></label>'
              '<label><span class="sr">Year</span><select id="myear"></select></label>'
