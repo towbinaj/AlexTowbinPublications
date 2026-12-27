@@ -63,6 +63,9 @@ Also on the site:
   suggested papers from the words in the broken address (`/pr-76` goes
   straight to that paper). Broken incoming links are counted in GoatCounter
   under `/publications/404/…`.
+- **Blue header** with your name, photo (`Portrait.jpg` in the Drive folder), letters after
+  your name (`credentials`), what you do (`role`) and the `tagline`. Change the three text
+  lines in `config.json`; an empty one (`""`) is left out.
 - Profile links under the tagline (`profiles` in `config.json`). ORCID, Google
   Scholar, Scopus, PubMed, Doximity, LinkedIn, Instagram and X show as icons (Academicons,
   SIL OFL 1.1, and Font Awesome, CC BY 4.0; see `site/ICONS-LICENSE.txt`), with the name in the tooltip; any other name shows

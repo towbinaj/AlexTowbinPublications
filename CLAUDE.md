@@ -112,8 +112,12 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
 - **Light + dark** themes (device setting, plus a toggle).
 - **One left edge on desktop** (2026-12-05): Impact, About, Media and paper
   pages use the full `.wrap` with content in a left-aligned column (Impact
-  932px, About/paper 772px), eyebrow and h1 at the same spot on every page, and
-  the main page's top color wash (`body.paper-page`).
+  932px, About/paper 772px), eyebrow and h1 at the same spot on every page.
+- **Blue header** (owner, 2026-12-27; replaced the color wash, which looked generic, and plain
+  paper, "boring"): `.cover` / `.band`, `--cover` colors, on every page except 404. The main
+  page adds the portrait (`portrait_img`), `credentials` (the owner's signature line) and `role`
+  from `config.json`. About keeps its own photo, overlapping the band's edge. Owner rejected a
+  citation map there: "hard to figure out how it's related to me".
 - **Site icons** (2026-12-05): the photo site's "AT." design on the publications
   blue #1d5a8e (`site/favicon.*`, `apple-touch-icon.png`, `icon-192/512.png`,
   `site.webmanifest`). Share image `site/og.jpg` is static: re-render it if the
@@ -183,7 +187,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   Top 1%/10%, *Award-winning* and *In the news* (owner: keep those two colored, they're
   uncommon); Ahead of print, Mentor and Other are plain text. Solid blue instead of
   blue-to-green gradients; Impact figures in the text color. Journal names upright, but the
-  **Media page keeps its italics** (owner). Spacing in steps of 4, and no text under 11px.
+  **Media page keeps its italics** (owner). Spacing in steps of 4, and no text under 11px (except the menu
+  on 320px phones).
   Chart label size is set per chart width in style.css (`@container`), since the SVG scales.
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
   role* (between First and Senior author, same order on the Impact report).

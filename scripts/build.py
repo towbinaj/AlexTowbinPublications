@@ -500,6 +500,15 @@ def dropbox_direct(url: str) -> str | None:
     return u if "dl=1" in u else u + ("&" if "?" in u else "?") + "dl=1"
 
 
+def portrait_img(cfg: dict, root: str = "") -> str:
+    """The portrait's <img>, or nothing without a portrait. `root` is the path to about/."""
+    if not cfg.get("_portrait"):
+        return ""
+    src, px = f"{root}{PORTRAIT_FILE}", PORTRAIT_PX // 2
+    return (f'<img class="portrait" src="{src}.jpg" srcset="{src}.jpg 1x, {src}@2x.jpg 2x" '
+            f'width="{px}" height="{px}" alt="Portrait of {esc(cfg["name"])}">')
+
+
 def fetch_portrait_url(url: str) -> bytes | None:
     direct = dropbox_direct(url)
     if not direct:
@@ -1302,9 +1311,7 @@ def about_page(items: list[dict], st: dict, cfg: dict, site_url: str, template: 
         "{{PAGE_URL}}": esc(f"{site_url}about/"),
         "{{DESCRIPTION}}": esc(bio_text(((cfg.get("_bio") or clean_bio(cfg.get("bio"))) or [cfg.get("description", "")])[0])[:300]),
         "{{NAV}}": page_nav("about", "../"), "{{BODY}}": about_body(items, st, cfg),
-        "{{PORTRAIT}}": (f'<img class="portrait" src="{PORTRAIT_FILE}.jpg" srcset="{PORTRAIT_FILE}.jpg 1x, {PORTRAIT_FILE}@2x.jpg 2x" '
-                         f'width="{PORTRAIT_PX // 2}" height="{PORTRAIT_PX // 2}" alt="Portrait of {esc(cfg["name"])}">'
-                         if cfg.get("_portrait") else ""),
+        "{{PORTRAIT}}": portrait_img(cfg),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{PIXEL}}": count_pixel(counter, cfg.get("goatcounter_prefix", "") + "/about/"),
@@ -2217,7 +2224,8 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
     desc = cfg.get("description", "")
     subs = {
         "{{TITLE}}": esc(f"{seo_name(cfg)} · Publications" if cfg.get("seo_name") else cfg["title"]),
-        "{{NAME}}": esc(cfg["name"]), "{{TAGLINE}}": esc(cfg.get("tagline", "")),
+        "{{NAME}}": esc(cfg["name"]), "{{PORTRAIT}}": portrait_img(cfg, "about/"),
+        **{"{{%s}}" % k.upper(): f'<p class="{k}">{esc(cfg[k])}</p>' if cfg.get(k) else "" for k in ("credentials", "role", "tagline")},
         "{{DESCRIPTION}}": esc(desc), "{{SITE_URL}}": esc(site_url), "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
         "{{STATIC_LIST}}": static_list(items), "{{JSONLD}}": json_ld(cfg, site_url),

@@ -10,7 +10,7 @@
   --sans: "Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --accent-2: #0f7a6c; --kind-other: #c27a12;
-  --wash-1: #dbe8f6; --wash-2: #f7e6d3; --wash-3: #def0ea;
+  --cover: #174a76; --cover-2: #1f5583; --cover-3: #4d7ba3;
   --t0b: #e3eefb; --t0f: #1d4f86; --t1b: #dcf3ef; --t1f: #0f6157; --t2b: #e4f4dc; --t2f: #2f6a1c;
   --t3b: #fbefd5; --t3f: #8a5a00; --t4b: #fde6da; --t4f: #9a3d12; --t5b: #fbe3ea; --t5f: #9b2350;
   --t6b: #ece6fb; --t6f: #5634a3; --t7b: #e6ebf0; --t7f: #3d5266;
@@ -26,7 +26,7 @@
     --line: #2a2d32; --line-2: #383c42; --accent: #86b7e6; --accent-ink: #0d1520; --accent-soft: #1b2733;
     --mark: #5b4a12; --warn: #e8bf6a; --warn-soft: #2e2716; --shadow: 0 10px 30px rgba(0, 0, 0, .4);
     --accent-2: #5fd0bd; --kind-other: #e8b25a;
-    --wash-1: #16263a; --wash-2: #2a1d1a; --wash-3: #13292a;
+    --cover: #12304a; --cover-2: #1b3f5e; --cover-3: #35597a;
     --t0b: #1a2a3d; --t0f: #9cc4f0; --t1b: #14302c; --t1f: #7fd6c7; --t2b: #1c2e17; --t2f: #a3d98a;
     --t3b: #33280f; --t3f: #f0c674; --t4b: #362015; --t4f: #f4a582; --t5b: #36182a; --t5f: #f29ab9;
     --t6b: #262040; --t6f: #bba7f5; --t7b: #222a33; --t7f: #a9b8c7;
@@ -42,7 +42,7 @@
   --line: #2a2d32; --line-2: #383c42; --accent: #86b7e6; --accent-ink: #0d1520; --accent-soft: #1b2733;
   --mark: #5b4a12; --warn: #e8bf6a; --warn-soft: #2e2716; --shadow: 0 10px 30px rgba(0, 0, 0, .4);
   --accent-2: #5fd0bd; --kind-other: #e8b25a;
-  --wash-1: #16263a; --wash-2: #2a1d1a; --wash-3: #13292a;
+  --cover: #12304a; --cover-2: #1b3f5e; --cover-3: #35597a;
   --t0b: #1a2a3d; --t0f: #9cc4f0; --t1b: #14302c; --t1f: #7fd6c7; --t2b: #1c2e17; --t2f: #a3d98a;
   --t3b: #33280f; --t3f: #f0c674; --t4b: #362015; --t4f: #f4a582; --t5b: #36182a; --t5f: #f29ab9;
   --t6b: #262040; --t6f: #bba7f5; --t7b: #222a33; --t7f: #a9b8c7;
@@ -90,17 +90,24 @@ body.has-sites .bar-sub { display: none; }
 
 /* masthead */
 .masthead { padding: 40px 0 8px; position: relative; isolation: isolate; }
-.masthead::before { content: ""; position: absolute; inset: 0 0 auto; height: 520px; z-index: -1; pointer-events: none;
-  background: radial-gradient(900px 360px at 88% -8%, var(--wash-1), transparent 62%),
-              radial-gradient(700px 320px at 4% -4%, var(--wash-2), transparent 60%),
-              radial-gradient(600px 260px at 50% 30%, var(--wash-3), transparent 65%); }
-/* The same wash at the top of the other pages (owner asked, 2026-12-05). */
-body.paper-page {
-  background: radial-gradient(900px 360px at 88% -8%, var(--wash-1), transparent 62%) 0 var(--barh) / 100% 520px no-repeat,
-              radial-gradient(700px 320px at 4% -4%, var(--wash-2), transparent 60%) 0 var(--barh) / 100% 520px no-repeat,
-              radial-gradient(600px 260px at 50% 30%, var(--wash-3), transparent 65%) 0 var(--barh) / 100% 520px no-repeat,
-              var(--bg); }
-.masthead-in { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+/* The blue header on every page (owner, 2026-12-27; replaced the color wash). On the main page
+   it's the masthead; elsewhere .band stretches a column's header to the full page width. */
+.cover { background: var(--cover); color: #fff; }
+.cover .eyebrow { color: #bcd6ec; }
+.cover .tagline { color: #dbe8f3; }
+.cover :focus-visible { outline-color: #fff; }
+.band { padding: 40px 0 32px; box-shadow: 0 0 0 100vmax var(--cover); clip-path: inset(0 -100vmax); }
+.masthead.cover { padding-bottom: 32px; }
+.masthead.cover .search { margin-bottom: 0; }
+.masthead.cover .search input { color: var(--ink); }
+.cover + .layout { padding-top: 32px; }
+:root .cover .plink[class] { background: var(--cover-2); border-color: var(--cover-3); color: #fff; }
+@media (hover: hover) { :root .cover .plink[class]:hover { border-color: #fff; } }
+.cover .portrait { width: 180px; height: 180px; box-shadow: none; }
+.credentials { font: 400 24px/1.3 var(--serif); margin: 12px 0 0; }
+.role { font-weight: 400; margin: 8px 0 0; }
+.role + .tagline { margin-top: 4px; }
+.masthead-in { display: flex; justify-content: space-between; align-items: center; gap: 32px; }
 .eyebrow { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 16px; }
 h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; margin: 0; }
 .tagline { color: var(--muted); margin: 16px 0 0; max-width: 56ch; }
@@ -232,6 +239,12 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .more:hover { background: var(--accent-soft); }
 .empty { text-align: center; padding: 60px 0; color: var(--muted); }
 
+/* phones: the photo sits beside the name, clear of the lines under it */
+@media (max-width: 600px) {
+  .masthead-in { position: relative; }
+  .cover .portrait { position: absolute; right: 16px; top: 0; width: 88px; height: 88px; }
+}
+
 /* no-JS / pre-JS static list */
 .static { margin: 0; padding-left: 1.2em; }
 .static li { margin: 0 0 12px; font-size: 16px; }
@@ -246,7 +259,8 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 @media (max-width: 880px) {
   :root { --barh: 54px; }
   .wrap { padding: 0 16px; }
-  .masthead { padding-top: 28px; }
+  .masthead, .band { padding-top: 28px; }
+  .credentials { font-size: 20px; }
   .bar-in { gap: 8px; }
   .bar-name { font-size: 20px; }
   .bar-search { flex: 1; }
@@ -289,6 +303,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 @media print {
   .featured, .quick, .profiles, .search, .filters, .toolbar, .theme, .more, .actions, .topbar { display: none !important; }
   body { padding-top: 0; }
+  .cover, .cover * { background: none !important; box-shadow: none !important; color: #000 !important; }
   .layout { display: block; }
   .yr { position: static; }
 }
@@ -345,8 +360,9 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .export-menu button { display: block; width: 100%; text-align: left; padding: 8px 8px; border: 0; border-radius: 7px; background: none; color: var(--ink); font-size: 14px; cursor: pointer; }
 .export-menu button:hover, .export-menu button:focus-visible { background: var(--accent-soft); }
 /* per-paper pages (p/<id>/) */
-.paper { padding-top: 40px; padding-bottom: 56px; }
-.ptitle { font: 400 clamp(28px, 4.4vw, 40px)/1.12 var(--serif); margin: 0 0 16px; letter-spacing: -.01em; }
+.paper { padding-bottom: 56px; }
+.paper > .band { margin-bottom: 24px; }
+.ptitle { font: 400 clamp(28px, 4.4vw, 40px)/1.12 var(--serif); margin: 0; letter-spacing: -.01em; }
 .paper .authors { font-size: 16px; color: var(--ink-2); margin: 0 0 8px; }
 .paper .venue { color: var(--muted); margin: 0 0 16px; }
 .paper .badges:empty { display: none; }
@@ -372,6 +388,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .missing { min-height: calc(100vh - var(--barh) - 120px); padding-bottom: 56px; }
 .missing h1 { font-size: clamp(40px, 7vw, 76px); }
 .missing .search { margin: 32px 0 0; }
+.missing .fhead { margin-bottom: 12px; }
 .missing .guess { margin: 32px 0 0; }
 .missing .profiles { margin-top: 32px; }
 /* profile icon links */
@@ -412,11 +429,12 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .impact > * { max-width: 932px; }
 
 /* impact report page (impact/) */
-.impact { padding-top: 40px; padding-bottom: 56px; }
+.impact { padding-bottom: 56px; }
 .impact > h1 { margin-bottom: 0; }
 .isec { margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--line); }
 .isec h2 { font: 400 clamp(28px, 4vw, 40px)/1 var(--serif); letter-spacing: -.01em; margin: 0 0 6px; }
 .isec h3 { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 24px 0 12px; }
+.band + .isec { margin-top: 0; border-top: 0; padding-top: 32px; }
 .ilead { color: var(--muted); margin: 4px 0 0; }
 .isec .stats { margin: 16px 0 8px; grid-template-columns: repeat(var(--cols, 4), 1fr); }
 .isec .stats { column-gap: 28px; }
@@ -482,7 +500,6 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .notes p { color: var(--muted); font-size: 14px; line-height: 1.65; max-width: 72ch; }
 .notes a { color: inherit; }
 @media (max-width: 640px) {
-  .impact { padding-top: 28px; }
   .hbars li { grid-template-columns: minmax(0, 1fr) 30% 2.6em; gap: 8px; font-size: 14px; }
   .isec .stat dd { font-size: 28px; }
   .isec .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; }  /* phone: three per row */
@@ -512,12 +529,11 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
    the eyebrow + h1 height, so the name never wraps beside it. */
 .impact.about > * { max-width: 772px; }
 .about-main h1 { white-space: nowrap; }
-.about-main .portrait { float: right; position: relative; margin: calc(-27.5px - .95 * clamp(44px, 7vw, 76px)) 0 16px 32px;
+.about-main .portrait { float: right; position: relative; margin: calc(-59.5px - .95 * clamp(44px, 7vw, 76px)) 0 16px 32px;
   shape-outside: circle(50%); shape-margin: 14px; }
 .about-main .isec { clear: both; }
 @media (max-width: 600px) {
   .about-main .portrait { width: 128px; height: 128px; margin-left: 16px; shape-margin: 10px; }
-  .paper { padding-top: 28px; }
 }
 @media (max-width: 360px) { .about-main .portrait { width: 76px; height: 76px; } }
 .bio p { max-width: 66ch; margin: 0 0 16px; font: 400 18px/1.7 var(--sans); color: var(--ink); }
@@ -630,4 +646,4 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .malso { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 .malso a { color: var(--accent); }
 @media (max-width: 640px) { .mk { margin-left: 0; padding-left: 0; flex-basis: 100%; margin-top: 3px; } .mtabs { display: flex; } .mtab { flex: 1; justify-content: center; padding: 0 8px; } }
-@media (max-width: 340px) { .bar-name { font-size: 16px; } .pagenav { gap: 6px; font-size: 11px; } }
+@media (max-width: 340px) { .bar-name { font-size: 16px; } .pagenav { gap: 4px; margin-left: 0; font-size: 10px; } .bar-in { gap: 6px; } .topbar .theme { width: 32px; height: 32px; } }

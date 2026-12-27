@@ -1225,3 +1225,9 @@ def test_renumbered_papers_forward(tmp_path):
     assert build.follow_moves(["npr-267", "pr-1", "npr-300"], {"npr-267": "npr-300"}) == ["npr-300", "pr-1"]
     page = build.moved_page("npr-267", "npr-300", "https://x.org/")
     assert 'url=../npr-300/' in page and 'rel="canonical" href="https://x.org/p/npr-300/"' in page
+
+
+def test_header_portrait_only_when_there_is_one():
+    assert build.portrait_img({"name": "A"}, "about/") == ""
+    img = build.portrait_img({"name": "A <b>", "_portrait": (b"1", b"2")}, "about/")
+    assert 'src="about/alex-towbin-portrait.jpg"' in img and "A &lt;b&gt;" in img
