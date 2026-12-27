@@ -320,7 +320,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .frow { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .fcard { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; overflow: hidden; }
 .fcard:hover { border-color: var(--accent); }
-.ftitle { font: 400 17px/1.25 var(--serif); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ftitle { font: 550 16px/1.35 var(--sans); letter-spacing: -.005em; text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .fmeta { font-size: 13px; color: var(--muted); font-style: italic; }
 .fbadges { display: flex; gap: 8px; align-items: center; margin-top: auto; }
 /* quick filter chips */

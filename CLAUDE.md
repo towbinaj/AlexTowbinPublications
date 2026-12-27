@@ -135,6 +135,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   media / award Paper values follow (`follow_moves`) with a warning. The daily CV agent
   (a scheduled task, not in this repo) numbers new rows itself: next number, In CV = Y; a
   JPCR case that skips a DOI leaves the number free for the missing case.
+- Selected card titles use the sans font like the list (owner, 2026-12-28: the serif was hard to
+  read at that size); the serif is for large headings.
 - **Featured strip**: a random 6 of `Featured` = Y each visit (falls back to
   most cited) plus "All selected →" (`?selected=1`, same as the *Selected* chip).
 - **Quick chips**: *Clear all ×* (first, only while something is filtered;
