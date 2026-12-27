@@ -174,7 +174,6 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .authors .me { color: var(--ink); font-weight: 600; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
 .venue { margin: 0; font-size: 14px; color: var(--ink-2); }
-.venue i { font-style: normal; font-weight: 400; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tag { font: 500 11.5px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); white-space: nowrap; }
 .tag.pdf { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -200,7 +199,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .ctab[aria-selected="true"] { background: var(--sunk); color: var(--ink); font-weight: 600; }
 .ctext { margin: 0 0 12px; padding: 12px; background: var(--sunk); border-radius: 8px; font: 400 13px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; }
 .crow { display: flex; gap: 8px; }
-.jfull { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+.jfull { margin: 0 0 12px; font-size: 14px; color: var(--muted); font-style: italic; }
 .abstract { max-width: 75ch; }
 .abstract h4 { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 12px; }
 .abstract p { margin: 0 0 12px; font-size: 16px; line-height: 1.65; color: var(--ink-2); }
@@ -322,7 +321,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 .fcard { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; overflow: hidden; }
 .fcard:hover { border-color: var(--accent); }
 .ftitle { font: 400 17px/1.25 var(--serif); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.fmeta { font-size: 13px; color: var(--muted); }
+.fmeta { font-size: 13px; color: var(--muted); font-style: italic; }
 .fbadges { display: flex; gap: 8px; align-items: center; margin-top: auto; }
 /* quick filter chips */
 .quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
@@ -593,7 +592,7 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .pnews ul { list-style: none; margin: 0; padding: 0; }
 .pnews li { padding: 6px 0; }
 .pnews a { color: var(--ink); font-weight: 500; }
-.pnm { display: block; font-size: 13px; color: var(--muted); }
+.pnm { display: block; font-size: 13px; color: var(--muted); font-style: italic; }
 .dnews { margin: 16px 0 4px; }
 .dnews h4 { font: 400 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 8px; }
 .dnews ul { list-style: none; margin: 0; padding: 0; }

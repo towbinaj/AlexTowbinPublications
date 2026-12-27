@@ -184,8 +184,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   beside papers or Selected cards (owner found it confusing). Badge color only for PDF, New,
   Top 1%/10%, *Award-winning* and *In the news* (owner: keep those two colored, they're
   uncommon); Ahead of print, Mentor and Other are plain text. Solid blue instead of
-  blue-to-green gradients; Impact figures in the text color. Journal names upright, but the
-  **Media page keeps its italics** (owner). Spacing in steps of 4, and no text under 11px (except the menu
+  blue-to-green gradients; Impact figures in the text color. Journal and outlet names
+  are **italic everywhere** (owner, 2026-12-28). Spacing in steps of 4, and no text under 11px (except the menu
   on 320px phones).
   Chart label size is set per chart width in style.css (`@container`), since the SVG scales.
 - `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
