@@ -107,8 +107,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   `sites` and `home_url` (the bar name links to `home_url`). Separate from the
   other alextowbin.com sites for now.
 - **Type matches photo.alextowbin.com** (2026-12-05): same font files, stacks,
-  body weight 300 + antialiased, mono labels 400 11.5px/.08em. Change both
-  sites together.
+  antialiased, mono labels 400 11.5px/.08em. Change both
+  sites together, except body weight: 400 here (owner, 2026-12-28: 300 was hard to read), 300 there.
 - **Light + dark** themes (device setting, plus a toggle).
 - **One left edge on desktop** (2026-12-05): Impact, About, Media and paper
   pages use the full `.wrap` with content in a left-aligned column (Impact

@@ -56,7 +56,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 300 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 h1, h2, h3, .ptitle, .tagline { text-wrap: balance; }
 p { text-wrap: pretty; }
 a { color: var(--accent); text-underline-offset: .18em; }
@@ -345,6 +345,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 /* per-paper pages (p/<id>/) */
 .paper { padding-bottom: 56px; }
 .paper > .band { margin-bottom: 24px; }
+.paper .eyebrow { line-height: 1.6; margin: -4px 0 12px; } /* can wrap on phones */
 .ptitle { font: 550 clamp(24px, 3vw, 32px)/1.25 var(--sans); margin: 0; letter-spacing: -.01em; }
 .paper .authors { font-size: 16px; color: var(--ink-2); margin: 0 0 8px; }
 .paper .venue { color: var(--muted); margin: 0 0 16px; }
@@ -369,7 +370,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 }
 /* 404 page */
 .missing { min-height: calc(100vh - var(--barh) - 120px); padding-bottom: 56px; }
-.missing h1 { font-size: clamp(40px, 7vw, 76px); }
+.missing .tagline { margin-bottom: 0; }
 .missing .search { margin: 32px 0 0; }
 .missing .fhead { margin-bottom: 12px; }
 .missing .guess { margin: 32px 0 0; }
@@ -396,7 +397,7 @@ h1 { font: 400 clamp(44px, 7vw, 76px)/.95 var(--serif); letter-spacing: -.01em; 
 /* standard tags (sheet "Tags" column) */
 
 /* sub-line under each impact figure */
-.ssub { display: block; margin-top: 6px; font: 300 12px/1.3 var(--sans); color: var(--muted); }
+.ssub { display: block; margin-top: 6px; font: 400 12px/1.3 var(--sans); color: var(--muted); }
 .stat { cursor: default; }
 
 /* main page: link to the impact report (replaces the old stats strip) */

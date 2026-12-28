@@ -2923,7 +2923,7 @@ def paper_page(it: dict, cfg: dict, site_url: str, template: str, version: str) 
         "{{PAGE_TITLE}}": esc(title), "{{DESCRIPTION}}": esc(desc), "{{PAGE_URL}}": esc(page_url), "{{SITE_URL}}": esc(site_url),
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{OG_TITLE}}": esc(it["title"]),
         "{{SCHOLAR}}": scholar, "{{JSONLD}}": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"),
-        "{{EYEBROW}}": esc(" · ".join(x for x in [kind, str(it.get("year") or "")] if x)),
+        "{{EYEBROW}}": esc("\u00a0· ".join(x for x in [kind, str(it.get("year") or "")] if x)),
         "{{TITLE}}": esc(it["title"]), "{{AUTHORS}}": au_html, "{{VENUE}}": venue, "{{BADGES}}": "".join(badges),
         "{{ACTIONS}}": "".join(acts), "{{ABSTRACT}}": abstract or '<p class="noabs">No abstract available.</p>',
         "{{NEWS}}": paper_awards_html(it.get("awards", [])) + paper_news_html(cfg.get("_news", {}).get(it["id"], [])),
