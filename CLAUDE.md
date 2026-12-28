@@ -138,8 +138,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   JPCR case that skips a DOI leaves the number free for the missing case.
 - Paper titles use the sans font everywhere: list, Selected cards and paper pages (owner,
   2026-12-28: the serif was hard to read), and so do the bio's opening paragraph and the Media
-  page's Featured headline and outlet names; the serif is for the owner's name, section and year
-  headings and Impact figures.
+  page's Featured headline and outlet names, and the Impact / About section headings and figures;
+  the serif is only for the owner's name and the year headings.
 - **Featured strip**: a random 6 of `Featured` = Y each visit (falls back to
   most cited) plus "All selected →" (`?selected=1`, same as the *Selected* chip).
 - **Quick chips**: *Clear all ×* (first, only while something is filtered;
