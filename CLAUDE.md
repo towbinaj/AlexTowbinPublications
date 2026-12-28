@@ -137,8 +137,9 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   (a scheduled task, not in this repo) numbers new rows itself: next number, In CV = Y; a
   JPCR case that skips a DOI leaves the number free for the missing case.
 - Paper titles use the sans font everywhere: list, Selected cards and paper pages (owner,
-  2026-12-28: the serif was hard to read), and so does the bio's opening paragraph; the serif is
-  for names and section headings.
+  2026-12-28: the serif was hard to read), and so do the bio's opening paragraph and the Media
+  page's Featured headline and outlet names; the serif is for the owner's name, section and year
+  headings and Impact figures.
 - **Featured strip**: a random 6 of `Featured` = Y each visit (falls back to
   most cited) plus "All selected →" (`?selected=1`, same as the *Selected* chip).
 - **Quick chips**: *Clear all ×* (first, only while something is filtered;
@@ -244,7 +245,7 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   youtube-nocookie, iframe only after a tap) and a **Listen** row (podcasts not
   on YouTube, text cards, link out; no embedded players).
 - *All coverage* list: **As featured in** row at its head (`media_press_html`:
-  top 8 outlets as serif names, no counts; own channels skipped via
+  top 8 outlets as larger names, no counts; own channels skipped via
   `press_skip`; tap filters, tapped name highlighted, tap again clears), then
   search, type chips, outlet and year menus (counts follow the other filters)
   and *Clear all*. No third-party images in the list.

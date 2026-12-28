@@ -555,7 +555,7 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .mfimg::after, .mvplay::after { content: ""; position: absolute; inset: 0; background: var(--accent); mix-blend-mode: soft-light; opacity: .35; pointer-events: none; transition: opacity .15s; }
 @media (hover: hover) { .mfimg:hover::after, .mvplay:hover::after { opacity: .8; } }
 .mfbody .eyebrow { margin-bottom: 12px; }
-.mft { font: 400 clamp(28px, 3vw, 32px)/1.12 var(--serif); letter-spacing: -.005em; margin: 0; text-wrap: balance; }
+.mft { font: 550 clamp(20px, 2.2vw, 24px)/1.3 var(--sans); letter-spacing: -.005em; margin: 0; text-wrap: balance; }
 .mft a { color: var(--ink); text-decoration: none; }
 .mft a:hover { color: var(--accent); }
 .mfs, .mfq { margin: 16px 0 0; color: var(--ink-2); font-size: 16px; line-height: 1.55; }
@@ -575,11 +575,11 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .mfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
 .mfilters select { height: 38px; max-width: 100%; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 0 8px; font: inherit; font-size: 14px; }
 .mfilters label { min-width: 0; }
-/* "As featured in": outlet names in the display serif, no counts or bars */
+/* "As featured in": outlet names in larger text, no counts or bars */
 .mpress { margin: 0 0 24px; }
 .mpress h3 { font: 400 13px/1.3 var(--sans); color: var(--muted); margin: 0 0 6px; }
 .mpress ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 32px; row-gap: 4px; }
-.mob { background: none; border: 0; padding: 0; text-align: left; font: 400 24px/1.15 var(--serif); letter-spacing: .005em; color: var(--ink-2); cursor: pointer; transition: color .15s; }
+.mob { background: none; border: 0; padding: 0; text-align: left; font: 500 18px/1.35 var(--sans); color: var(--ink-2); cursor: pointer; transition: color .15s; }
 /* hover color only with a mouse: phones keep :hover after a tap, which left a cleared name blue */
 @media (hover: hover) { .mob:hover { color: var(--accent); } }
 .mob:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
@@ -611,7 +611,7 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .mpmeta { margin-top: auto; font-size: 13px; color: var(--muted); }
 @media (max-width: 640px) {
   .mprow { grid-auto-columns: 64%; }
-  .mpress ul { column-gap: 24px; } .mob { font-size: 20px; }
+  .mpress ul { column-gap: 24px; } .mob { font-size: 16px; }
   .mfilters label { flex: 1 1 40%; }
   /* 16px or more, or iPhone Safari zooms the page when a menu is tapped; 44px tap height */
   .mfilters select { width: 100%; height: 44px; font-size: 16px; }
