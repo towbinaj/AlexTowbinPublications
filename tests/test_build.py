@@ -1188,10 +1188,14 @@ def test_missing_headers_are_reported():
 
 
 def test_impact_kinds_and_chart_axes():
-    assert [build.nice_top(v) for v in (0, 1, 7, 13, 23, 46, 180)] == [1, 1, 10, 20, 25, 50, 200]
-    assert build.grid_steps(20) == [0, 10, 20] and build.grid_steps(25) == [0, 25]
+    assert build.grid_steps(1210) == [0, 500, 1000, 1500]  # citations a year (owner, 2026-12-28)
+    assert build.grid_steps(99) == [0, 25, 50, 75, 100]
+    assert build.grid_steps(0) == build.grid_steps(1) == [0, 1]
+    for v in range(2, 5000):
+        g = build.grid_steps(v)
+        assert g[-1] >= v and 3 <= len(g) <= 5
     svg = build.year_chart({"2020": 4, "2021": 2}, "P", "publications")
-    assert 'class="yl"' in svg and ">5<" in svg and "2020: 4 publications" in svg
+    assert 'class="yl"' in svg and ">4<" in svg and "2020: 4 publications" in svg
     items = [{"id": "pr-1", "kind": "peer", "year": 2020, "atype": "Perspective", "topics": ["A", "B"], "title": "x"},
              {"id": "npr-1", "kind": "other", "year": 2021, "atype": "Perspective", "topics": [], "title": "y"},
              {"id": "pr-2", "kind": "peer", "year": 2021, "atype": "Review", "topics": ["A"], "title": "z"}]

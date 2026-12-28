@@ -1031,21 +1031,18 @@ def h_index(cites: list[int]) -> int:
     return sum(1 for i, x in enumerate(c, 1) if x >= i)
 
 
-def nice_top(v: float) -> int:
-    """The chart's top value: v rounded up to 1, 2, 2.5 or 5 × a power of ten."""
-    if v <= 0:
-        return 1
-    mag = 10 ** math.floor(math.log10(v))
-    for f in (1, 2, 2.5, 5, 10):
-        if v <= f * mag:
-            return max(1, int(round(f * mag)))
-    return int(v)
-
-
-def grid_steps(top: int) -> list[int]:
-    """0, the middle and the top of the y axis (whole numbers only)."""
-    mid = top / 2
-    return [0] + ([int(mid)] if mid == int(mid) and mid else []) + [top]
+def grid_steps(v: float) -> list[int]:
+    """The y axis lines, from 0 to just above v, in 1, 2, 2.5 or 5 × a power of ten. Two to
+    four steps, whichever ends closest to v, so the bars fill the chart (1,210 → 0, 500, 1,000, 1,500)."""
+    if v <= 1:
+        return [0, 1]
+    mag, best = 10 ** math.floor(math.log10(v)), None
+    for f in (20, 25, 50, 100, 200, 250, 500):
+        step = f * mag / 100
+        n = math.ceil(v / step)
+        if step == int(step) and 2 <= n <= 4 and (best is None or n * step < best[0]):
+            best = (n * step, int(step), n)
+    return [best[1] * k for k in range(best[2] + 1)]
 
 
 def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) -> str:
@@ -1058,7 +1055,8 @@ def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) 
     zero = tuple(0 for _ in series) if series else 0
     val = lambda y: data.get(str(y), data.get(y, zero))
     tot = lambda v: sum(v) if isinstance(v, (tuple, list)) else v
-    mx = nice_top(max([1] + [tot(val(y)) for y in ys]))
+    axis = grid_steps(max([1] + [tot(val(y)) for y in ys]))
+    mx = axis[-1]
     # Fixed drawing width so short and long spans fill the chart alike. The y-axis numbers
     # (owner asked, 2026-12-18) sit on their gridlines at the left; style.css sets their size
     # per chart width, because the drawing shrinks on a phone.
@@ -1085,7 +1083,7 @@ def year_chart(data: dict, label: str, unit: str, series: tuple[str, ...] = ()) 
                     for i, y in enumerate(ys) if (ys[-1] - y) % step == 0)
     grid = "".join(f'<line class="grid" x1="{pad}" x2="{w}" y1="{gy}" y2="{gy}"/>'
                    + (f'<text class="yl" x="{pad}" y="{gy - 5}">{gv:,}</text>' if gv else "")
-                   for gv in grid_steps(mx) for gy in [round(h - gv / mx * (h - 4), 1)])
+                   for gv in axis for gy in [round(h - gv / mx * (h - 4), 1)])
     summary = f"{label}, {ys[0]} to {ys[-1]}: " + ", ".join(f"{y} {tot(val(y))}" for y in ys)
     return (f'<svg class="ychart" viewBox="0 {-head} {w} {h + 26 + head}" role="img" aria-label="{esc(summary)}">{grid}{"".join(parts)}{ticks}</svg>')
 

@@ -209,7 +209,8 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   count; `world_map()`, list fallback), most cited, journals and topics. Nothing
   about media here. 2026-12-18 (owner asked): *Kinds of work* after Output (`hbars`, one
   bar per article type, dropdown order, links `?atype=`); year charts get
-  y gridlines with numbers (`nice_top`, `grid_steps`). **No peer-reviewed / other split
+  y gridlines with numbers (`grid_steps`: two to four steps ending close to the tallest
+  bar; citations every 500, owner, 2026-12-28). **No peer-reviewed / other split
   on this page** (owner, 2026-12-24: tried stacked bars, "it lessens the impact"); journals lead "N most frequent of M"; topics lead says topics overlap.
 
 ### About page
