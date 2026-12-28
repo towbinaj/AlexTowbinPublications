@@ -505,18 +505,22 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 
 /* about page (about/) */
 .bio { margin-top: 24px; }
-.portrait { width: 180px; height: 180px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
-/* The photo floats right, its top level with the eyebrow, and the bio wraps
-   around it (owner asked, 2026-12-05); eyebrow and name sit where they do on
-   the other pages. The photo follows the h1 in the markup and is pulled up by
-   the eyebrow + h1 height, so the name never wraps beside it. */
-.impact.about > * { max-width: 772px; }
+.portrait { width: 320px; height: 320px; border-radius: 12px; object-fit: cover; flex: none; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+/* About: the bio on the left, the photo beside it on the page's right edge (owner,
+   2026-12-28: the old circle hanging off the header felt off center). Narrower
+   screens: a small photo inside the header, beside the name. */
+.about-main { position: relative; }
 .about-main h1 { white-space: nowrap; }
-.about-main .portrait { float: right; position: relative; margin: calc(-59.5px - .95 * clamp(44px, 7vw, 76px)) 0 16px 32px;
-  shape-outside: circle(50%); shape-margin: 14px; }
-.about-main .isec { clear: both; }
-@media (max-width: 600px) {
-  .about-main .portrait { width: 128px; height: 128px; margin-left: 16px; shape-margin: 10px; }
+.impact.about .paper-profiles { max-width: 768px; }
+@media (min-width: 901px) {
+  .impact.about > .about-main { max-width: none; display: grid; grid-template-columns: minmax(0, 768px) 320px; justify-content: space-between; column-gap: 64px; }
+  .about-main > * { grid-column: 1; }
+  .about-main > .band { grid-column: 1 / -1; }
+  .about-main > .portrait { grid-column: 2; grid-row: 2 / span 2; margin-top: 32px; }
+  .about-main > .bio { grid-row: 2; padding-top: 8px; }
+}
+@media (max-width: 900px) {
+  .about-main .portrait { position: absolute; right: 0; top: 20px; width: 88px; height: 88px; }
 }
 @media (max-width: 360px) { .about-main .portrait { width: 76px; height: 76px; } }
 .bio p { max-width: 66ch; margin: 0 0 16px; font: 400 18px/1.7 var(--sans); color: var(--ink); }
@@ -524,8 +528,9 @@ details.countries p { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
 .bio a:hover { text-decoration-color: var(--accent); }
 .bio p:first-child { font: 400 clamp(20px, 2vw, 22px)/1.5 var(--sans); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
-.chips .chip { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; }
-.chips .cn { font: 400 11.5px/1 var(--mono); }
+.chips .chip { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: transparent; color: var(--ink-2); border: 1px solid var(--line-2); }
+@media (hover: hover) { .chips .chip:hover { color: var(--ink); border-color: var(--accent); } }
+.chips .cn { font: 400 11.5px/1 var(--mono); color: var(--muted); }
 .chips + .impact-link { margin-top: 24px; }
 /* phones: keep the 8 profile icons on one line */
 @media (max-width: 600px) { .profiles { gap: 6px; } .plink { width: 38px; height: 38px; } .plink svg { width: 19px; height: 19px; } }

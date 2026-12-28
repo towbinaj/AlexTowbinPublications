@@ -456,7 +456,7 @@ def download_portrait(gs: requests.Session, fid: str) -> bytes | None:
     return r.content if r.status_code == 200 and len(r.content) < 40_000_000 else None
 
 
-PORTRAIT_PX = 360  # shown at up to 180 css px; 1x and 2x files
+PORTRAIT_PX = 640  # shown at up to 320 css px; 1x and 2x files
 
 
 PORTRAIT_FILE = "alex-towbin-portrait"  # published as about/<name>.jpg and <name>@2x.jpg

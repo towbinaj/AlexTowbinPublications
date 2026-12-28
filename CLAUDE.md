@@ -218,11 +218,13 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   (tag chips) + Impact link, profiles. The bio is the sheet's **About** tab,
   column A, one paragraph per cell (`read_bio`); fallback `config.json` `bio`.
   Plain text, escaped; `[words](https://…)` links only (`bio_html`). The owner
-  edits it in the sheet. Photo floats right beside the name.
+  edits it in the sheet. Photo (owner, 2026-12-28, picked from two mockups): 320px, rounded
+  corners, beside the bio on the page's right edge; under 900px a small one inside the header.
+  Not a circle hanging off the header ("goofy", "off center"). Research areas are plain
+  outlined chips here, not colored.
 - Photo (owner OK'd public download): the newest `portrait*` image in the Drive
   folder (`Portrait.jpg`). `make_portrait`: square crop, 1x/2x JPEG, drops GPS,
-  camera and all tags except Artist/Copyright, adds ImageDescription. Shown as a
-  circle. `portrait_url` is an unset fallback.
+  camera and all tags except Artist/Copyright, adds ImageDescription. `portrait_url` is an unset fallback.
 
 ### Media page
 - `media/` (`site/media.html`, `media_page()`; 2026-12-06: a page on this site,
