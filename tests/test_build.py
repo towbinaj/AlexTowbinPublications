@@ -1229,3 +1229,16 @@ def test_renumbered_papers_forward(tmp_path):
     assert build.follow_moves(["npr-267", "pr-1", "npr-300"], {"npr-267": "npr-300"}) == ["npr-300", "pr-1"]
     page = build.moved_page("npr-267", "npr-300", "https://x.org/")
     assert 'url=../npr-300/' in page and 'rel="canonical" href="https://x.org/p/npr-300/"' in page
+
+
+def test_dates_use_cincinnati_time():
+    from datetime import date, datetime, timezone
+    assert build.local_today(datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc)) == date(2026, 12, 27)
+    assert build.local_today(datetime(2026, 7, 1, 4, 30, tzinfo=timezone.utc)) == date(2026, 7, 1)  # summer time
+
+
+def test_no_first_person_in_page_text():
+    site = Path(build.__file__).resolve().parent.parent / "site"
+    for f in site.glob("*.html"):
+        text = re.sub(r"<script.*?</script>|<!--.*?-->|<[^>]+>", " ", f.read_text(encoding="utf-8"), flags=re.S)
+        assert not re.search(r"\b(I|my|me)\b", text, re.I), f.name

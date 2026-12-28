@@ -40,6 +40,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import requests
@@ -59,6 +60,11 @@ META_TTL = 30 * 86400      # PubMed / Crossref records rarely change
 CITES_TTL = 20 * 3600      # OpenAlex citation counts: about once a day
 
 KINDS = {"peer": "PR", "other": "NPR"}
+
+
+def local_today(now: datetime | None = None) -> date:
+    """Today's date in Cincinnati (owner, 2026-12-28), not the build server's UTC date."""
+    return (now or datetime.now(timezone.utc)).astimezone(ZoneInfo("America/New_York")).date()
 
 
 def log(msg: str) -> None:
@@ -1218,7 +1224,7 @@ def impact_page(items: list[dict], st: dict, countries: dict[str, tuple[str, int
         "{{SITE_NAME}}": esc(cfg["title"]), "{{NAME}}": esc(cfg["name"]), "{{SITE_URL}}": esc(site_url),
         "{{PAGE_URL}}": esc(f"{site_url}impact/"),
         "{{DESCRIPTION}}": esc(f"Publication output, citations, field-weighted impact and reach for {seo_name(cfg)}."),
-        "{{UPDATED}}": esc(f"{date.today().day} {date.today():%B %Y}"), "{{BODY}}": impact_body(items, st, countries, types=type_choices(cfg)),
+        "{{UPDATED}}": esc(f"{local_today().day} {local_today():%B %Y}"), "{{BODY}}": impact_body(items, st, countries, types=type_choices(cfg)),
         "{{NAV}}": page_nav("impact", "../"),
         "{{PROFILES}}": profiles, "{{VERSION}}": version, "{{YEARS}}": esc(years),
         "{{COPYRIGHT}}": esc(cfg.get("copyright_holder", cfg["name"])),
@@ -1664,7 +1670,7 @@ def pick_featured(media: list[dict], today: date | None = None) -> dict | None:
     none, a random item from the year before the newest one. Rows marked Featured = Y win
     (random among them). The pick changes once a day (seeded by the date), so the card and its
     picture stay the same across that day's builds."""
-    today = today or date.today()
+    today = today or local_today()
     rnd = random.Random(today.isoformat())
     pool = featured_pool(media, today)
     return rnd.choice(pool) if pool else None
@@ -1673,7 +1679,7 @@ def pick_featured(media: list[dict], today: date | None = None) -> dict | None:
 def featured_pool(media: list[dict], today: date | None = None) -> list[dict]:
     """What the featured card picks from: rows marked Featured = Y; else the past year;
     else the year before the newest dated item. Newest first."""
-    today = today or date.today()
+    today = today or local_today()
     media = [r for r in media if not r.get("nofeature")]  # Featured = N: never in the card
     marked = [r for r in media if r.get("featured")]
     if marked:
@@ -1807,7 +1813,7 @@ def media_body(media: list[dict], blog: list[dict], assets: dict | None = None,
         top = ""
         if sid == "news":
             pool = featured_with_pictures(rows, assets)
-            f = random.Random(date.today().isoformat()).choice(pool) if pool else None
+            f = random.Random(local_today().isoformat()).choice(pool) if pool else None
             top = ((media_featured_html(f, assets, pool) if f else "") + media_watch_html(media_watch(rows), assets)
                    + media_listen_html(media_listen(rows)))
         arch = f'<h2 class="msub{"" if top else " mfirst"}" id="h-{sid}-all">{"All coverage" if sid == "news" else "All posts"}</h2>'
@@ -2202,7 +2208,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         (OUT / "pdf").mkdir(exist_ok=True)
         (OUT / "pdf" / "demo.pdf").write_bytes(DEMO_PDF)
 
-    year = date.today().year
+    year = local_today().year
     start = cfg.get("copyright_start_year") or year
     years = f"{start}–{year}" if start < year else str(year)
     counter = goatcounter_url(cfg)
@@ -2261,7 +2267,7 @@ def write_site(items: list[dict], cfg: dict, site_url: str, demo: bool = False) 
         (OUT / "media" / "index.html").write_text(media_page(
             media, blog, cfg, site_url, (SITE / "media.html").read_text(), version, years,
             profiles_html(cfg, all_icons, root="../"), counter))
-    today = date.today().isoformat()
+    today = local_today().isoformat()
     urls = [site_url, f"{site_url}impact/", f"{site_url}about/"] + ([f"{site_url}media/"] if media_on else [])
     urls += [f"{site_url}p/{it['id']}/" for it in pub]
     (OUT / "sitemap.xml").write_text(

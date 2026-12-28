@@ -116,6 +116,9 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
 - **Page tops** (2026-12-28): one flat pale tint (`--cover`; `.cover` / `.band`) instead of the
   color wash. Keep it simple: the owner rejected a citation map ("hard to figure out how it's
   related to me") and a deep blue header with photo, credentials and titles ("too much").
+- **No first person** anywhere on the site (owner, 2026-12-28: too informal): one short line
+  without a period under the name on Publications, Impact and Media, none on About. *Updated*
+  dates sit in the footer, in Cincinnati time (`local_today`, `cincinnati()` in app.js), not UTC.
 - **Site icons** (2026-12-05): the photo site's "AT." design on the publications
   blue #1d5a8e (`site/favicon.*`, `apple-touch-icon.png`, `icon-192/512.png`,
   `site.webmanifest`). Share image `site/og.jpg` is static: re-render it if the
@@ -193,8 +196,7 @@ look for page errors and horizontal overflow. Keep those scripts out of the repo
   are **italic everywhere** (owner, 2026-12-28). Spacing in steps of 4, and no text under 11px (except the menu
   on 320px phones).
   Chart label size is set per chart width in style.css (`@container`), since the SVG scales.
-- `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *My
-  role* (between First and Senior author, same order on the Impact report).
+- `Trainee mentorship` column → *Mentor* badge and *Formal mentor* under *Role* (between First and Senior author, same order on the Impact report).
 - New badges (first-seen dates in the cache as `_seen`, `NEW_DAYS` = 60) and
   `feed.xml` (no visible icon, 2026-12-05; kept in `<head>`). Export, Cite menu,
   citation counts and a citations-per-year sparkline.

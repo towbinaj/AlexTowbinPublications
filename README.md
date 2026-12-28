@@ -15,7 +15,7 @@ Also on the site:
   show in the strip, new on each visit; "All selected →" lists every one (same as the *Selected* chip)),
   or the six most cited if none are marked.
 - **Quick filters** (Selected, Lead author = first or senior, Last 5 years, Top 10%, Top 1%, In the news, Award-winning, 100+ citations, Full text; sorting by citations is in *Sort*; a *Clear all ×* chip leads the row whenever anything is filtered), a
-  *Formal mentor* option under *My role*, and **Export** of the papers shown (BibTeX, RIS or
+  *Formal mentor* option under *Role*, and **Export** of the papers shown (BibTeX, RIS or
   AMA text).
 - **In the news** badges on papers that news stories are about (from the media
   sheet's **Paper** column; the stories are listed under *In the news* when you open a
@@ -130,7 +130,7 @@ order doesn't matter.
 | `Featured` | `Y` | Shows the paper under *Selected publications* (the strip shows a random six on each visit; all are listed via *All selected →*). |
 | `Tags` | `Invited, Multicenter trial` | The paper's topics (multi-select dropdown in the sheet). Each tag is a choice in the *Topics* filter, quiet text in the list, a colored chip in the details, and a link on the paper page. The tag list is read from the sheet's Tags dropdown on every build, so to add a tag, just add it to the dropdown. (`config.json` `tags` is only a fallback if the dropdown can't be read.) Names not in the list are ignored with a warning in the build log. |
 | `Authors` | `Smith A, Towbin AJ` | Optional. The full author list, used only when PubMed and Crossref have no record (filled from the CV for the Applied Radiology case reports). |
-| `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *My role*). |
+| `Trainee mentorship` | `Y` | Adds a *Mentor* badge and includes it in the *Formal mentor* filter (under *Role*). |
 | `Article type` | `Review` | The paper's type (dropdown, one choice), next to Tags. **This is the final word**: filled in for every paper on 2026-12-16 (Whitepaper moved here from Tags). The list of types is read from this column's dropdown on every build, so to add a type, add it to the dropdown and pick it; it appears in the site's *Type* filter in dropdown order. A blank cell gets an automatic type (below), and the run summary lists those under *Article types to confirm*. |
 
 **Article types** (the *Type* filter, the *Original research* quick filter, the details and

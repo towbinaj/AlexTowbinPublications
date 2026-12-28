@@ -40,6 +40,13 @@
     var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
     return "t" + (h % 20);
   }
+  // "2026-12-28T01:03Z" → "27 December 2026, 8:03 PM Eastern" (Cincinnati time, owner, 2026-12-28)
+  function cincinnati(iso) {
+    var d = new Date(iso), z = "America/New_York";
+    if (isNaN(d)) return "";
+    return d.toLocaleDateString("en-GB", { timeZone: z, day: "numeric", month: "long", year: "numeric" }) + ", " +
+      d.toLocaleTimeString("en-US", { timeZone: z, hour: "numeric", minute: "2-digit" }) + " Eastern";
+  }
   function safeHref(u) { return /^(https?:\/\/|pdf\/)/.test(u || "") ? u : ""; }
   function toast(msg) {
     var t = $("toast"); t.textContent = msg; t.classList.add("on");
@@ -197,7 +204,7 @@
   // ------------------------------------------------------------ rendering: header
   // The impact strip is written by the build (stats_html in build.py).
   function renderStats() {
-    if (DATA.generated) $("updated").textContent = "Updated " + DATA.generated.replace("T", " ").replace("Z", " UTC") + (DATA.demo ? " · demo data" : "");
+    if (DATA.generated) $("updated").textContent = "Updated " + cincinnati(DATA.generated) + (DATA.demo ? " · demo data" : "");
   }
 
   // Profile icons (scripts/icons.json, put in the page config by the build):
@@ -762,7 +769,7 @@
     facet("f-pdf", "pdf", PDF, ["pdf", "journal"]);
     facet("f-topic", "topic", null, DATA.topics || [], { fold: true, noun: "topic" });
     facet("f-journal", "journal", null, JOURNALS, { fold: true, noun: "journal", title: function (v) { return JFULL[v] || ""; } });
-    if (ITEMS.some(function (it) { return it.trainee; })) facet("f-trainee", "trainee", TRAINEE, ["trainee"]);  // under My role (owner asked, 2026-12-05)
+    if (ITEMS.some(function (it) { return it.trainee; })) facet("f-trainee", "trainee", TRAINEE, ["trainee"]);  // under Role (owner asked, 2026-12-05)
     renderQuick();
     var f = $("featured"); if (f && f.dataset.ready) f.hidden = !!(activeCount() || state.q || state.sort !== "new");
     renderHist();
